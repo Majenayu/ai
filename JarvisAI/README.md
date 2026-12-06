@@ -1,29 +1,69 @@
-# LiveKit Assistant
+# Sunday
 
-First, create a virtual environment, update pip, and install the required packages:
+Sunday is a Windows voice assistant. Its wake-word detector and speech
+synthesis run locally. Speech-to-text for commands still uses Google's web
+Speech Recognition service, and chat responses use OpenRouter's free models.
 
-```
-$ python3 -m venv .venv
-$ source .venv/bin/activate
-$ pip install -U pip
-$ pip install -r requirements.txt
-```
+## Setup
 
-You need to set up the following environment variables:
+Use Python 3.11 in PowerShell, from this `JarvisAI` directory. PyAudio is
+required by the existing command-capture path and is not yet available as a
+wheel for every Python version.
 
-```
-LIVEKIT_URL=...
-LIVEKIT_API_KEY=...
-LIVEKIT_API_SECRET=...
-DEEPGRAM_API_KEY=...
-OPENAI_API_KEY=...
-```
-
-Then, run the assistant:
-
-```
-$ python3 assistant.py download-files
-$ python3 assistant.py start
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
-Finally, you can load the [hosted playground](https://agents-playground.livekit.io/) and connect it.
+Edit `.env` and set `OPENROUTER_API_KEY`. The key stays in the ignored `.env`
+file; do not put it in source code.
+
+Download a Piper voice once:
+
+```powershell
+python -m piper_tts.download_voices --data-dir voices en_US-lessac-medium
+```
+
+Start the existing GUI with:
+
+```powershell
+python gui.py
+```
+
+The pretrained openWakeWord model detects **“Hey Jarvis”** locally. Sunday
+does not have a pretrained model in openWakeWord, so this pass uses the
+available Hey Jarvis phrase rather than cloud recognition for the wake word.
+After activation, command transcription continues to use Google's online
+service. Piper is used for local speech output when its voice is installed;
+Windows SAPI remains the fallback if Piper is missing or fails.
+
+## Configuration
+
+Set these optional values in `.env`:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `OPENROUTER_MODELS` | `openrouter/free,google/gemma-4-26b-a4b-it:free` | Comma-separated primary and fallback free models. |
+| `SUNDAY_MEMORY_TURNS` | `6` | Number of recent user/assistant turns sent to the model. |
+| `SUNDAY_PIPER_VOICE` | `en_US-lessac-medium` | Piper voice name downloaded into the voice directory. |
+| `SUNDAY_PIPER_DATA_DIR` | `voices` beside `assistant1.py` | Directory containing Piper voice files. |
+| `SUNDAY_WAKE_WORD_THRESHOLD` | `0.5` | openWakeWord detection threshold; tune for the microphone and room. |
+
+OpenRouter's free-model availability and rate limits vary by model and account,
+and providers may retire model IDs. Sunday retries transient failures with
+backoff and tries the next configured model after a model error or rate limit.
+If both configured models are unavailable, update `OPENROUTER_MODELS` to IDs
+currently listed as free by OpenRouter. Free service is not guaranteed to be
+uninterrupted.
+
+## Notes
+
+- The openWakeWord model is included with its Python package. Download the
+  Piper voice once; both are used locally after setup.
+- A microphone is required for voice mode. `SpeechRecognition` uses PyAudio
+  for command capture.
+- `assistant1.py` is the assistant launched by the existing GUI. The alternate
+  `assistant.py` is not part of this setup.

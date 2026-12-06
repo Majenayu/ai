@@ -8,23 +8,49 @@ import subprocess
 import webbrowser
 import time
 import threading
+import tempfile
+import sys
 from datetime import datetime
 
 # === CONFIGURATION ===
 from dotenv import load_dotenv
-load_dotenv()
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 API_KEY = os.getenv("OPENROUTER_API_KEY", "")
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
+MODELS = [
+    model.strip()
+    for model in os.getenv(
+        "OPENROUTER_MODELS",
+        "openrouter/free,google/gemma-4-26b-a4b-it:free"
+    ).split(",")
+    if model.strip()
+]
+MEMORY_TURNS = max(1, int(os.getenv("SUNDAY_MEMORY_TURNS", "6")))
+WAKE_WORD_THRESHOLD = float(os.getenv("SUNDAY_WAKE_WORD_THRESHOLD", "0.5"))
+PIPER_VOICE = os.getenv("SUNDAY_PIPER_VOICE", "en_US-lessac-medium")
+PIPER_DATA_DIR = os.getenv(
+    "SUNDAY_PIPER_DATA_DIR",
+    "voices"
+)
+if not os.path.isabs(PIPER_DATA_DIR):
+    PIPER_DATA_DIR = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), PIPER_DATA_DIR
+    )
+chat_history_file = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "chat_history.json"
+)
 HEADERS = {
     "Authorization": f"Bearer {API_KEY}",
     "Content-Type": "application/json",
-    "HTTP-Referer": "https://your-site-or-project.com",
+    "HTTP-Referer": "https://github.com/Majenayu/ai",
     "X-Title": "Sunday Assistant"
 }
 
 # === GLOBAL VARIABLES ===
 tts_engine = None
 recognizer = None
+wakeword_model = None
+wakeword_model_name = None
 is_speaking = False
 is_listening = False
 last_status_timestamp = 0
@@ -49,7 +75,11 @@ def load_chat_history():
         if os.path.exists(chat_history_file):
             with open(chat_history_file, 'r') as f:
                 content = f.read().strip()
-                return json.loads(content) if content else []
+                history = json.loads(content) if content else []
+                if isinstance(history, list):
+                    return history
+                print("Chat history has an unexpected format; starting with an empty history.")
+                return []
         return []
     except Exception as e:
         print(f"Error loading chat history: {e}")
@@ -112,7 +142,7 @@ def notify_gui(action, user_command=None, ai_response=None, mode=None):
 
 # === IMPROVED TTS SETUP ===
 def init_tts():
-    """Initialize TTS engine with optimized settings"""
+    """Initialize the Windows SAPI fallback; Piper is loaded when speaking."""
     global tts_engine
     try:
         tts_engine = pyttsx3.init(driverName='sapi5')
@@ -138,7 +168,7 @@ def init_tts():
         return False
 
 def speak(text):
-    """Optimized speak function with multiple fallback methods"""
+    """Use local Piper first, then fall back to Windows SAPI."""
     global is_speaking
     
     if not text or not text.strip():
@@ -153,9 +183,11 @@ def speak(text):
     
     success = False
     if not success:
-        success = speak_powershell(clean_text)
+        success = speak_piper(clean_text)
     if not success:
         success = speak_pyttsx3(clean_text)
+    if not success:
+        success = speak_powershell(clean_text)
     if not success:
         success = speak_windows_sapi(clean_text)
     
@@ -166,6 +198,43 @@ def speak(text):
         print("❌ All TTS methods failed")
     
     return success
+
+def speak_piper(text):
+    """Synthesize and play a local Piper voice when its model is installed."""
+    audio_path = None
+    try:
+        import winsound
+
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as audio_file:
+            audio_path = audio_file.name
+
+        result = subprocess.run(
+            [
+                sys.executable, "-m", "piper_tts",
+                "-m", PIPER_VOICE,
+                "--data-dir", PIPER_DATA_DIR,
+                "-f", audio_path,
+                "--", text,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30
+        )
+        if result.returncode != 0:
+            print(f"Piper TTS failed: {result.stderr.strip() or result.returncode}")
+            return False
+
+        winsound.PlaySound(audio_path, winsound.SND_FILENAME)
+        return True
+    except Exception as e:
+        print(f"Piper TTS unavailable; trying Windows SAPI: {e}")
+        return False
+    finally:
+        if audio_path and os.path.exists(audio_path):
+            try:
+                os.remove(audio_path)
+            except OSError as e:
+                print(f"Could not remove temporary Piper audio file: {e}")
 
 def clean_text_for_tts(text):
     """Clean text for better TTS performance"""
@@ -272,32 +341,65 @@ def init_speech_recognition():
         print(f"❌ Speech Recognition Error: {e}")
         return False
 
+def init_wake_word():
+    """Load openWakeWord's local, pretrained Hey Jarvis detector."""
+    global wakeword_model, wakeword_model_name
+    try:
+        import openwakeword
+        from openwakeword.model import Model
+
+        model_paths = [
+            path for path in openwakeword.get_pretrained_model_paths()
+            if os.path.basename(path).startswith("hey_jarvis_")
+        ]
+        if not model_paths:
+            raise RuntimeError("The packaged Hey Jarvis model file was not found.")
+
+        wakeword_model_name = os.path.splitext(os.path.basename(model_paths[0]))[0]
+        wakeword_model = Model(wakeword_model_paths=[model_paths[0]])
+        print("✅ Local wake-word model initialized (Hey Jarvis)")
+        return True
+    except Exception as e:
+        print(f"❌ Local wake-word initialization failed: {e}")
+        print("Check the openWakeWord installation and bundled model files.")
+        return False
+
 def listen_for_wake_word():
-    """Listen specifically for wake word with timeout"""
+    """Listen continuously for the local Hey Jarvis wake phrase."""
     global is_listening
-    
+
+    if wakeword_model is None:
+        print("❌ Local wake-word model is not initialized.")
+        return False
+
     is_listening = True
     notify_gui('listening')
-    
     try:
-        with sr.Microphone() as source:
-            recognizer.adjust_for_ambient_noise(source, duration=1.0)
-            print("👂 Listening for wake word...")
-            audio = recognizer.listen(source, timeout=30, phrase_time_limit=5)
-        notify_gui('processing')
-        query = recognizer.recognize_google(audio).lower()
-        is_listening = False
-        notify_gui('idle')
-        return "sunday" in query
-    except sr.WaitTimeoutError:
-        is_listening = False
-        notify_gui('idle')
-        return False
+        import numpy as np
+        import sounddevice as sd
+
+        print("👂 Listening locally for 'Hey Jarvis'...")
+        with sd.InputStream(
+            samplerate=16000,
+            channels=1,
+            dtype="int16",
+            blocksize=1280
+        ) as stream:
+            while True:
+                audio, overflowed = stream.read(1280)
+                if overflowed:
+                    print("Wake-word audio buffer overflowed; a frame was dropped.")
+                samples = np.asarray(audio).reshape(-1).astype(np.int16, copy=False)
+                scores = wakeword_model.predict(samples)
+                if scores.get(wakeword_model_name, 0.0) >= WAKE_WORD_THRESHOLD:
+                    notify_gui('processing')
+                    return True
     except Exception as e:
-        print(f"❌ Wake word error: {e}")
+        print(f"❌ Local wake-word error: {e}")
+        return False
+    finally:
         is_listening = False
         notify_gui('idle')
-        return False
 
 def listen_for_command():
     """Listen for user command after wake word"""
@@ -338,7 +440,7 @@ def listen_for_command():
 
 # === AI CHAT ===
 def chat_with_ai(prompt):
-    """Get AI response with retry logic and fallback"""
+    """Use recent conversation context and retry across free model options."""
     notify_gui('processing')
     
     # Expanded fallback responses for common queries
@@ -370,43 +472,73 @@ def chat_with_ai(prompt):
         print(f"❌ API Key Error: {error_msg}")
         return error_msg
     
-    # Try API with retries and exponential backoff
+    history = load_chat_history()
+    messages = []
+    for entry in history:
+        user_message = entry.get("user_command")
+        assistant_message = entry.get("ai_response")
+        if user_message:
+            messages.append({"role": "user", "content": user_message})
+        if assistant_message:
+            messages.append({"role": "assistant", "content": assistant_message})
+    if not messages or messages[-1] != {"role": "user", "content": prompt}:
+        messages.append({"role": "user", "content": prompt})
+
+    messages = messages[-(MEMORY_TURNS * 2):]
+    while messages and messages[0]["role"] != "user":
+        messages.pop(0)
+    messages.insert(0, {
+        "role": "system",
+        "content": (
+            "You are Sunday, an AI assistant created by Majen. "
+            "Keep responses conversational, helpful, and concise."
+        )
+    })
+
+    # Retry each configured free model with exponential backoff before falling back.
     retries = 3
     base_delay = 2
-    for attempt in range(retries):
-        try:
-            data = {
-                "model": "mistralai/mistral-7b-instruct:free",
-                "messages": [
-                    {"role": "system", "content": "You are Sunday, an AI assistant created by Majen. Keep responses under 30 words, conversational and helpful. No special characters or formatting."},
-                    {"role": "user", "content": prompt}
-                ],
-                "max_tokens": 50,
-                "temperature": 0.7
-            }
-            
-            response = requests.post(API_URL, headers=HEADERS, json=data, timeout=15)
-            
-            if response.status_code == 200:
-                result = response.json()
-                answer = result["choices"][0]["message"]["content"].strip()
-                answer = re.sub(r'[*_#>\[\]{}|`]', '', answer)
-                answer = re.sub(r'\s+', ' ', answer).strip()
-                notify_gui('idle', ai_response=answer)
-                return answer if answer else "I'm not sure how to respond to that."
-            else:
-                print(f"API error: Status code {response.status_code}, Body: {response.text[:500]}, Attempt {attempt + 1}/{retries}")
-        except requests.exceptions.Timeout:
-            print(f"API timeout on attempt {attempt + 1}/{retries}")
-        except requests.exceptions.ConnectionError as e:
-            print(f"Connection error on attempt {attempt + 1}/{retries}: {e}")
-        except Exception as e:
-            print(f"API error: {e}, Attempt {attempt + 1}/{retries}")
-        
-        if attempt < retries - 1:
-            delay = base_delay * (2 ** attempt)  # Exponential backoff
-            print(f"Retrying in {delay} seconds...")
-            time.sleep(delay)
+    for model in MODELS:
+        for attempt in range(retries):
+            try:
+                data = {
+                    "model": model,
+                    "messages": messages,
+                    "max_tokens": 120,
+                    "temperature": 0.7
+                }
+
+                response = requests.post(API_URL, headers=HEADERS, json=data, timeout=15)
+                if response.status_code == 200:
+                    result = response.json()
+                    answer = result["choices"][0]["message"]["content"].strip()
+                    answer = re.sub(r'[*_#>\[\]{}|`]', '', answer)
+                    answer = re.sub(r'\s+', ' ', answer).strip()
+                    if answer:
+                        notify_gui('idle', ai_response=answer)
+                        return answer
+                    print(f"Model {model} returned an empty response.")
+                else:
+                    print(
+                        f"Model {model} API error: status {response.status_code}, "
+                        f"body {response.text[:500]}, attempt {attempt + 1}/{retries}"
+                    )
+                    if 400 <= response.status_code < 500:
+                        break
+            except requests.exceptions.Timeout:
+                print(f"Model {model} API timeout on attempt {attempt + 1}/{retries}")
+            except requests.exceptions.ConnectionError as e:
+                print(f"Model {model} connection error on attempt {attempt + 1}/{retries}: {e}")
+            except Exception as e:
+                print(f"Model {model} API error: {e!r}, attempt {attempt + 1}/{retries}")
+
+            if attempt < retries - 1:
+                delay = base_delay * (2 ** attempt)
+                print(f"Retrying {model} in {delay} seconds...")
+                time.sleep(delay)
+
+    if not MODELS:
+        print("No models configured in OPENROUTER_MODELS.")
     
     error_msg = "Sorry, I'm having trouble connecting to my AI brain. Please try again later or check your internet."
     notify_gui('idle', ai_response=error_msg)
@@ -492,11 +624,13 @@ def main():
     print(f"🎚️ Initial Mode: {current_mode}")
     
     if not init_tts():
-        print("❌ TTS initialization failed")
-        return
+        print("⚠️ Windows SAPI initialization failed; Piper will still be attempted.")
     
     if not init_speech_recognition():
         print("❌ Speech recognition initialization failed")
+        return
+
+    if not init_wake_word():
         return
     
     initial_message = f"Sunday assistant is now online in {current_mode} mode."

@@ -14,5 +14,6 @@ __pycache__/
 sunday_status.json
 chat_history.json
 *.wav
+voices/
 temp/
 *.log

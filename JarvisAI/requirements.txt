@@ -1,5 +1,10 @@
-livekit-agents~=0.8
-livekit-plugins-deepgram~=0.6
-livekit-plugins-openai~=0.7
-livekit-plugins-silero~=0.6
+numpy
+onnxruntime
+openwakeword==0.4.0
+PyAudio
+piper-tts
+pyttsx3
 python-dotenv
+requests
+SpeechRecognition
+sounddevice
