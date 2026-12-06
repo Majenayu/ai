@@ -1,0 +1,260 @@
+"""Local file bridge and process helpers for the Sunday HUD."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import threading
+import time
+import uuid
+
+
+DEFAULT_SETTINGS = {
+    "wake_word_threshold": 0.5,
+    "voice_speed": 160,
+    "chime_enabled": True,
+    "always_on_top": False,
+    "start_minimized": False,
+    "reduced_motion": False,
+    "mic_device": None,
+}
+
+
+def start_process(command, popen=None, **kwargs):
+    """Start a child process through an injectable Popen factory."""
+    factory = popen or subprocess.Popen
+    return factory(command, **kwargs)
+
+
+def stop_process(process, timeout=3.0):
+    """Stop a child, escalating only when graceful termination times out."""
+    if process is None or process.poll() is not None:
+        return
+    process.terminate()
+    try:
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+class HudBridge:
+    def __init__(
+        self,
+        base_dir,
+        assistant_pid=None,
+        events_path=None,
+        status_path=None,
+        commands_dir=None,
+        window_commands_dir=None,
+        settings_path=None,
+        start_at_end=True,
+    ):
+        self.base_dir = Path(base_dir)
+        self.events_path = Path(events_path or self.base_dir / "sunday_events.jsonl")
+        self.status_path = Path(status_path or self.base_dir / "sunday_status.json")
+        self.commands_dir = Path(commands_dir or self.base_dir / "sunday_commands")
+        self.window_commands_dir = Path(
+            window_commands_dir or self.base_dir / "sunday_window_commands"
+        )
+        self.settings_path = Path(settings_path or self.base_dir / "sunday_settings.json")
+        self.history_path = self.base_dir / "chat_history.json"
+        self.assistant_pid = assistant_pid
+        self._lock = threading.Lock()
+        self._sequence = 0
+        try:
+            self.event_offset = self.events_path.stat().st_size if start_at_end else 0
+        except OSError:
+            self.event_offset = 0
+        self._metrics_updated = 0.0
+        self._metrics = {"cpu_percent": None, "memory_percent": None}
+
+    def _read_events(self):
+        events = []
+        try:
+            size = self.events_path.stat().st_size
+            if size < self.event_offset:
+                self.event_offset = 0
+            with self.events_path.open("rb") as stream:
+                stream.seek(self.event_offset)
+                while True:
+                    line = stream.readline()
+                    if not line or not line.endswith(b"\n"):
+                        break
+                    self.event_offset += len(line)
+                    try:
+                        event = json.loads(line.decode("utf-8"))
+                    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+                        print(f"Skipping invalid Sunday HUD event: {error}")
+                        continue
+                    if isinstance(event, dict):
+                        events.append(event)
+        except FileNotFoundError:
+            return events
+        except OSError as error:
+            print(f"Could not read Sunday HUD events: {error}")
+        return events
+
+    def _read_status(self):
+        try:
+            value = json.loads(self.status_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+        except (OSError, json.JSONDecodeError) as error:
+            print(f"Could not read Sunday HUD status: {error}")
+            return {}
+        if not isinstance(value, dict):
+            print("Ignoring non-object Sunday HUD status snapshot.")
+            return {}
+        return value
+
+    def _read_settings(self):
+        try:
+            value = json.loads(self.settings_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return dict(DEFAULT_SETTINGS)
+        except (OSError, json.JSONDecodeError) as error:
+            print(f"Could not read Sunday HUD settings: {error}")
+            return dict(DEFAULT_SETTINGS)
+        if not isinstance(value, dict):
+            return dict(DEFAULT_SETTINGS)
+        settings = {**DEFAULT_SETTINGS, **value}
+        try:
+            settings["wake_word_threshold"] = max(
+                0.05, min(0.99, float(settings["wake_word_threshold"]))
+            )
+            settings["voice_speed"] = max(80, min(300, int(settings["voice_speed"])))
+        except (TypeError, ValueError):
+            return dict(DEFAULT_SETTINGS)
+        for key in ("chime_enabled", "always_on_top", "start_minimized", "reduced_motion"):
+            settings[key] = bool(settings[key])
+        if settings["mic_device"] is not None:
+            settings["mic_device"] = str(settings["mic_device"]).strip()
+        return settings
+
+    def _system_metrics(self):
+        now = time.monotonic()
+        if now - self._metrics_updated >= 2.0:
+            try:
+                import psutil
+            except ImportError as error:
+                print(f"System telemetry unavailable; install psutil: {error}")
+            else:
+                self._metrics = {
+                    "cpu_percent": psutil.cpu_percent(interval=None),
+                    "memory_percent": psutil.virtual_memory().percent,
+                }
+            self._metrics_updated = now
+
+        uptime_seconds = None
+        if self.assistant_pid is not None:
+            try:
+                import psutil
+            except ImportError as error:
+                print(f"Assistant uptime unavailable: {error}")
+            else:
+                try:
+                    uptime_seconds = max(
+                        0.0,
+                        time.time() - psutil.Process(self.assistant_pid).create_time(),
+                    )
+                except (psutil.Error, OSError, ValueError) as error:
+                    print(f"Assistant uptime unavailable: {error}")
+        return {**self._metrics, "assistant_uptime_seconds": uptime_seconds}
+
+    def poll(self):
+        with self._lock:
+            events = self._read_events()
+            status = self._read_status()
+            return {
+                "events": events,
+                "status": status,
+                "telemetry": self._system_metrics(),
+            }
+
+    def get_history(self):
+        try:
+            history = json.loads(self.history_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return []
+        except (OSError, json.JSONDecodeError) as error:
+            print(f"Could not read Sunday chat history: {error}")
+            return []
+        return history if isinstance(history, list) else []
+
+    def get_settings(self):
+        return self._read_settings()
+
+    def _write_json(self, directory, value):
+        directory.mkdir(parents=True, exist_ok=True)
+        with self._lock:
+            self._sequence += 1
+            filename = (
+                f"{time.time_ns():020d}-{self._sequence:06d}-"
+                f"{uuid.uuid4().hex}.json"
+            )
+        target = directory / filename
+        temporary = target.with_suffix(".tmp")
+        temporary.write_text(json.dumps(value), encoding="utf-8")
+        os.replace(temporary, target)
+        return target
+
+    def _send_backend(self, value):
+        return str(self._write_json(self.commands_dir, value))
+
+    def _send_window(self, action):
+        return str(self._write_json(self.window_commands_dir, {"action": action}))
+
+    def send_text(self, text):
+        value = str(text or "").strip()
+        if not value:
+            return False
+        self._send_backend({"type": "send", "text": value})
+        return True
+
+    def activate_once(self):
+        self._send_backend({"type": "mute_mic", "muted": False})
+        self._send_backend({"type": "activate_once"})
+
+    def set_mic_muted(self, muted):
+        self._send_backend({"type": "mute_mic", "muted": bool(muted)})
+
+    def stop_speech(self):
+        self._send_backend({"type": "stop_speech"})
+
+    def clear_history(self):
+        self._send_backend({"type": "clear_history"})
+
+    def restart_assistant(self):
+        self._send_window("restart_assistant")
+
+    def set_settings(self, settings):
+        if not isinstance(settings, dict):
+            raise TypeError("Settings must be an object.")
+        values = {**DEFAULT_SETTINGS, **settings}
+        values["wake_word_threshold"] = max(
+            0.05, min(0.99, float(values["wake_word_threshold"]))
+        )
+        values["voice_speed"] = max(80, min(300, int(values["voice_speed"])))
+        for key in ("chime_enabled", "always_on_top", "start_minimized", "reduced_motion"):
+            values[key] = bool(values[key])
+        values["mic_device"] = (
+            str(values["mic_device"]).strip()
+            if values["mic_device"] is not None
+            else None
+        )
+        self.settings_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.settings_path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(values, indent=2), encoding="utf-8")
+        os.replace(temporary, self.settings_path)
+        self._send_backend({"type": "settings", "settings": values})
+        return values
+
+    def show_mini(self):
+        self._send_window("show_mini")
+
+    def show_hud(self):
+        self._send_window("show_hud")
+
+    def close_app(self):
+        self._send_window("close_app")

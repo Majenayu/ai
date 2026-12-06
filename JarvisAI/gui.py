@@ -12,6 +12,7 @@ from tkinter import ttk
 import uuid
 
 from gui_state import event_message, reduce_status
+from hud_bridge import start_process, stop_process
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -856,7 +857,7 @@ class SundayDashboard:
             options = {}
             if sys.platform == "win32":
                 options["creationflags"] = subprocess.CREATE_NO_WINDOW
-            self.process = subprocess.Popen(
+            self.process = start_process(
                 [sys.executable, str(BASE_DIR / "assistant1.py")],
                 cwd=str(BASE_DIR),
                 env=environment,
@@ -954,7 +955,7 @@ class SundayDashboard:
             and time.monotonic() - self._close_started_at > 15
             and self.process.poll() is None
         ):
-            self.process.terminate()
+            stop_process(self.process, timeout=0.1)
             self.root.after(500, self._poll_close)
             return
         self.root.after(100, self._poll_close)

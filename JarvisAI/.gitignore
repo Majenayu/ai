@@ -14,11 +14,13 @@ __pycache__/
 sunday_status.json
 sunday_events.jsonl
 sunday_commands/
+sunday_window_commands/
 sunday_settings.json
 chat_history.json
 *.wav
 voices/
 screenshots/
+!ui/screenshots/
 temp/
 *.log
 credentials.json
