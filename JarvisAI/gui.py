@@ -22,6 +22,7 @@ DEFAULT_SETTINGS = {
     "chime_enabled": True,
     "always_on_top": False,
     "start_minimized": False,
+    "reduced_motion": False,
     "mic_device": None,
 }
 COLORS = {
@@ -51,8 +52,12 @@ class SundayDashboard:
         self.status_file = str(BASE_DIR / "sunday_status.json")
         self.event_file = str(BASE_DIR / "sunday_events.jsonl")
         self.commands_dir = BASE_DIR / "sunday_commands"
+        self.window_commands_dir = BASE_DIR / "sunday_window_commands"
+        self.hud_control_dir = BASE_DIR / "sunday_hud_control"
+        self.hud_error_file = BASE_DIR / "sunday_hud_error.json"
         self.settings_file = BASE_DIR / "sunday_settings.json"
         self.log_file = BASE_DIR / "sunday.log"
+        self.hud_log_file = BASE_DIR / "hud.log"
         self._prepare_runtime_paths()
 
         self.settings = self._load_settings()
@@ -68,7 +73,9 @@ class SundayDashboard:
             "error": None,
         }
         self.process = None
+        self.hud_process = None
         self.log_stream = None
+        self.hud_log_stream = None
         self.event_offset = self._file_size(self.event_file)
         self.seen_messages = set()
         self.auto_scroll = True
@@ -82,11 +89,12 @@ class SundayDashboard:
         self._load_history()
         threading.Thread(target=self._command_writer, daemon=True).start()
         self.start_assistant()
+        self.start_hud()
         self._apply_always_on_top()
         self.root.after(100, self.poll_backend)
         self.root.after(150, self._animate)
         self.root.after(100, self._update_confirmation_countdown)
-        if self.settings["start_minimized"]:
+        if self.settings["start_minimized"] and not self.hud_fallback:
             self.root.after(200, self.toggle_minimize)
 
     def _set_initial_geometry(self):
@@ -103,9 +111,16 @@ class SundayDashboard:
             "SUNDAY_STATUS_FILE": self.status_file,
             "SUNDAY_EVENT_FILE": self.event_file,
             "SUNDAY_COMMANDS_DIR": str(self.commands_dir),
+            "SUNDAY_WINDOW_COMMANDS_DIR": str(self.window_commands_dir),
+            "SUNDAY_HUD_CONTROL_DIR": str(self.hud_control_dir),
+            "SUNDAY_HUD_ERROR_FILE": str(self.hud_error_file),
             "SUNDAY_SETTINGS_FILE": str(self.settings_file),
         }
         self.commands_dir.mkdir(parents=True, exist_ok=True)
+        self.window_commands_dir.mkdir(parents=True, exist_ok=True)
+        self.hud_control_dir.mkdir(parents=True, exist_ok=True)
+        self.hud_fallback = False
+        self.hud_error = None
         try:
             Path(self.status_file).write_text("", encoding="utf-8")
         except OSError as error:
@@ -128,7 +143,9 @@ class SundayDashboard:
             settings["voice_speed"] = max(
                 80, min(300, int(settings["voice_speed"]))
             )
-            for key in ("chime_enabled", "always_on_top", "start_minimized"):
+            for key in (
+                "chime_enabled", "always_on_top", "start_minimized", "reduced_motion"
+            ):
                 settings[key] = bool(settings[key])
             return settings
         except FileNotFoundError:
@@ -496,6 +513,8 @@ class SundayDashboard:
             return
         self._read_events()
         self._read_live_mic_state()
+        self._read_window_commands()
+        self._check_hud_process()
         if self.process is not None and self.process.poll() is not None:
             code = self.process.returncode
             self.process = None
@@ -514,9 +533,88 @@ class SundayDashboard:
                     },
                 )
                 self.state["error"] = error
+                self._publish_status_snapshot()
                 self._show_error(self.state["error"])
                 self._refresh_status()
         self.root.after(100, self.poll_backend)
+
+    def _read_window_commands(self):
+        for path in sorted(self.window_commands_dir.glob("*.json")):
+            try:
+                command = json.loads(path.read_text(encoding="utf-8"))
+                path.unlink()
+                if not isinstance(command, dict):
+                    raise ValueError("Window command must be a JSON object.")
+                action = command.get("action")
+                if action == "show_mini":
+                    if not self.is_minimized:
+                        self.toggle_minimize()
+                elif action == "show_hud":
+                    self._show_hud()
+                elif action == "close_app":
+                    self.on_closing()
+                elif action == "restart_assistant":
+                    self.restart_assistant()
+            except (OSError, ValueError, json.JSONDecodeError) as error:
+                print(f"Could not process Sunday window command {path}: {error}")
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+
+    def _check_hud_process(self):
+        if self.hud_fallback or self.closing:
+            return
+        if self.hud_error_file.exists():
+            try:
+                payload = json.loads(self.hud_error_file.read_text(encoding="utf-8"))
+                self.hud_error_file.unlink()
+                self.hud_error = str(payload.get("error", "WebView startup failed."))
+            except (OSError, ValueError, json.JSONDecodeError) as error:
+                print(f"Could not read Sunday HUD startup error: {error}")
+                self.hud_error = "The WebView HUD failed to start."
+            if self.hud_process is not None and self.hud_process.poll() is None:
+                stop_process(self.hud_process, timeout=0.2)
+            self.hud_process = None
+            self._activate_tk_fallback(self.hud_error)
+            return
+        if self.hud_process is not None and self.hud_process.poll() is not None:
+            code = self.hud_process.returncode
+            self.hud_process = None
+            self._activate_tk_fallback(
+                self.hud_error or f"The WebView HUD stopped unexpectedly (exit code {code})."
+            )
+
+    def _activate_tk_fallback(self, message):
+        self.hud_fallback = True
+        self.state = reduce_status(
+            self.state,
+            {"action": "error", "error": str(message)},
+        )
+        self.state["error"] = str(message)
+        self._show_error(f"Web HUD unavailable; using the classic interface. {message}")
+        if self.is_minimized:
+            self._restore_mini_window()
+        self.root.deiconify()
+        self._refresh_status()
+
+    def _send_hud_control(self, action):
+        self.hud_control_dir.mkdir(parents=True, exist_ok=True)
+        target = self.hud_control_dir / f"{time.time_ns():020d}-{uuid.uuid4().hex}.json"
+        temporary = target.with_suffix(".tmp")
+        temporary.write_text(json.dumps({"action": action}), encoding="utf-8")
+        os.replace(temporary, target)
+
+    def _show_hud(self):
+        if self.hud_fallback or self.hud_process is None:
+            if self.is_minimized:
+                self._restore_mini_window()
+            self.root.deiconify()
+            return
+        self._send_hud_control("show_hud")
+        if self.is_minimized:
+            self._restore_mini_window()
+        self.root.withdraw()
 
     def _refresh_status(self):
         self.status_label.configure(text=self.state.get("label", "Ready"))
@@ -545,6 +643,27 @@ class SundayDashboard:
         )
         self._draw_mic_meter()
         self._draw_orb()
+
+    def _publish_status_snapshot(self):
+        payload = {
+            "action": self.state.get("action", "offline"),
+            "timestamp": time.time(),
+            "mode": self.state.get("mode"),
+            "provider": self.state.get("provider"),
+            "model": self.state.get("model"),
+            "response_ms": self.state.get("response_ms"),
+            "mic_level": self.state.get("mic_level"),
+            "mic_muted": self.state.get("mic_muted"),
+            "error": self.state.get("error"),
+            "confirmation": self.state.get("confirmation"),
+        }
+        target = Path(self.status_file)
+        temporary = target.with_suffix(".tmp")
+        try:
+            temporary.write_text(json.dumps(payload), encoding="utf-8")
+            os.replace(temporary, target)
+        except OSError as error:
+            print(f"Could not publish Sunday status: {error}")
 
     def _draw_mic_meter(self):
         self.mic_meter.delete("all")
@@ -773,6 +892,7 @@ class SundayDashboard:
         chime_value = tk.BooleanVar(value=self.settings["chime_enabled"])
         top_value = tk.BooleanVar(value=self.settings["always_on_top"])
         mini_value = tk.BooleanVar(value=self.settings["start_minimized"])
+        motion_value = tk.BooleanVar(value=self.settings["reduced_motion"])
         mic_device_value = tk.StringVar(value=self.settings.get("mic_device") or "")
 
         ttk.Label(frame, text="Wake-word sensitivity", style="Sunday.TLabel").pack(anchor="w")
@@ -797,6 +917,7 @@ class SundayDashboard:
             ("Play acknowledgement chime", chime_value),
             ("Always on top", top_value),
             ("Start minimized next time", mini_value),
+            ("Reduced motion", motion_value),
         ):
             ttk.Checkbutton(frame, text=label, variable=variable).pack(anchor="w", pady=3)
 
@@ -807,6 +928,7 @@ class SundayDashboard:
                 "chime_enabled": chime_value.get(),
                 "always_on_top": top_value.get(),
                 "start_minimized": mini_value.get(),
+                "reduced_motion": motion_value.get(),
                 "mic_device": mic_device_value.get().strip(),
             }
             self._apply_always_on_top()
@@ -881,7 +1003,48 @@ class SundayDashboard:
                 self.state, {"action": "error", "error": f"Could not start assistant: {error}"}
             )
             self._show_error(self.state["error"])
+            self._publish_status_snapshot()
             self._refresh_status()
+
+    def start_hud(self):
+        if self.hud_process is not None and self.hud_process.poll() is None:
+            return
+        try:
+            self.hud_error_file.unlink(missing_ok=True)
+            environment = os.environ.copy()
+            environment.update(self.root_dir_env)
+            options = {}
+            if sys.platform == "win32":
+                options["creationflags"] = subprocess.CREATE_NO_WINDOW
+            self.hud_log_stream = open(self.hud_log_file, "a", encoding="utf-8")
+            command = [sys.executable, str(BASE_DIR / "hud.py")]
+            if self.process is not None:
+                command.extend(("--assistant-pid", str(self.process.pid)))
+            screen_width = self.root.winfo_screenwidth()
+            screen_height = self.root.winfo_screenheight()
+            command.extend((
+                "--width",
+                str(min(1440, max(760, screen_width - 40))),
+                "--height",
+                str(min(900, max(500, screen_height - 80))),
+            ))
+            if self.settings["start_minimized"]:
+                command.append("--hidden")
+            self.hud_process = start_process(
+                command,
+                cwd=str(BASE_DIR),
+                env=environment,
+                stdout=self.hud_log_stream,
+                stderr=subprocess.STDOUT,
+                **options,
+            )
+            if not self.settings["start_minimized"]:
+                self.root.withdraw()
+        except OSError as error:
+            if self.hud_log_stream is not None:
+                self.hud_log_stream.close()
+                self.hud_log_stream = None
+            self._activate_tk_fallback(f"Could not launch WebView HUD: {error}")
 
     def restart_assistant(self):
         if self.process is not None and self.process.poll() is None:
@@ -906,21 +1069,30 @@ class SundayDashboard:
             screen_width = self.root.winfo_screenwidth()
             self.root.geometry(f"160x160+{screen_width - 170}+10")
             self.mini_canvas.place(x=0, y=0)
+            self.root.deiconify()
             self._draw_orb()
         else:
-            self.is_minimized = False
-            self.mini_canvas.place_forget()
-            try:
-                self.root.wm_attributes("-transparentcolor", "")
-            except tk.TclError:
-                pass
-            self.root.configure(bg=COLORS["background"])
-            self.root.overrideredirect(False)
-            if getattr(self, "saved_geometry", None):
-                self.root.geometry(self.saved_geometry)
-            self._apply_always_on_top()
-            self.main_frame.grid()
-            self._draw_orb()
+            self._restore_mini_window()
+            if not self.hud_fallback and self.hud_process is not None:
+                self._send_hud_control("show_hud")
+                self.root.withdraw()
+            else:
+                self.root.deiconify()
+
+    def _restore_mini_window(self):
+        self.is_minimized = False
+        self.mini_canvas.place_forget()
+        try:
+            self.root.wm_attributes("-transparentcolor", "")
+        except tk.TclError:
+            pass
+        self.root.configure(bg=COLORS["background"])
+        self.root.overrideredirect(False)
+        if getattr(self, "saved_geometry", None):
+            self.root.geometry(self.saved_geometry)
+        self._apply_always_on_top()
+        self.main_frame.grid()
+        self._draw_orb()
 
     def _start_drag(self, event):
         self.drag_origin = (event.x_root, event.y_root, self.root.winfo_x(), self.root.winfo_y())
@@ -937,6 +1109,11 @@ class SundayDashboard:
         if self.closing:
             return
         self.closing = True
+        if self.hud_process is not None and self.hud_process.poll() is None:
+            try:
+                self._send_hud_control("close_hud")
+            except OSError as error:
+                print(f"Could not close Sunday HUD cleanly: {error}")
         if self.process is not None and self.process.poll() is None:
             self.outgoing_commands.put({"type": "stop_speech"})
             self.outgoing_commands.put({"type": "shutdown"})
@@ -963,12 +1140,17 @@ class SundayDashboard:
     def _destroy(self):
         if self.process is not None and self.process.poll() is not None:
             self.process = None
+        if self.hud_process is not None:
+            stop_process(self.hud_process, timeout=1.0)
+            self.hud_process = None
         try:
             self.root.destroy()
         except tk.TclError:
             pass
         if self.log_stream is not None:
             self.log_stream.close()
+        if self.hud_log_stream is not None:
+            self.hud_log_stream.close()
 
 
 def main():

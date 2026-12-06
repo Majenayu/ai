@@ -1,6 +1,7 @@
 """Local file bridge and process helpers for the Sunday HUD."""
 
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -47,8 +48,11 @@ class HudBridge:
         status_path=None,
         commands_dir=None,
         window_commands_dir=None,
+        hud_control_dir=None,
         settings_path=None,
         start_at_end=True,
+        demo=False,
+        demo_state=None,
     ):
         self.base_dir = Path(base_dir)
         self.events_path = Path(events_path or self.base_dir / "sunday_events.jsonl")
@@ -57,9 +61,17 @@ class HudBridge:
         self.window_commands_dir = Path(
             window_commands_dir or self.base_dir / "sunday_window_commands"
         )
+        self.hud_control_dir = Path(
+            hud_control_dir or self.base_dir / "sunday_hud_control"
+        )
         self.settings_path = Path(settings_path or self.base_dir / "sunday_settings.json")
         self.history_path = self.base_dir / "chat_history.json"
         self.assistant_pid = assistant_pid
+        self.demo = bool(demo)
+        self.demo_state = demo_state
+        self.window = None
+        self._demo_started = time.monotonic()
+        self._demo_stage = None
         self._lock = threading.Lock()
         self._sequence = 0
         try:
@@ -163,6 +175,8 @@ class HudBridge:
         return {**self._metrics, "assistant_uptime_seconds": uptime_seconds}
 
     def poll(self):
+        if self.demo:
+            return self._poll_demo()
         with self._lock:
             events = self._read_events()
             status = self._read_status()
@@ -172,7 +186,86 @@ class HudBridge:
                 "telemetry": self._system_metrics(),
             }
 
+    def _poll_demo(self):
+        states = (
+            ("idle", 1.5),
+            ("listening", 2.0),
+            ("recognizing", 1.4),
+            ("thinking", 2.0),
+            ("speaking", 2.4),
+            ("confirmation", 2.0),
+            ("error", 2.0),
+            ("offline", 1.5),
+        )
+        elapsed = time.monotonic() - self._demo_started
+        if self.demo_state in {state for state, _duration in states}:
+            action = self.demo_state
+            stage_elapsed = 0.0
+        else:
+            cycle = sum(duration for _state, duration in states)
+            stage_time = elapsed % cycle
+            action = states[-1][0]
+            stage_elapsed = 0.0
+            for state, duration in states:
+                if stage_time < duration:
+                    action = state
+                    stage_elapsed = stage_time
+                    break
+                stage_time -= duration
+
+        status = {
+            "action": action,
+            "timestamp": time.time(),
+            "mode": "speak",
+            "mic_level": (
+                max(0.0, min(1.0, 0.25 + 0.18 * math.sin(elapsed * 6)))
+                if action == "listening"
+                else 0.0
+            ),
+            "mic_muted": False,
+            "provider": None,
+            "model": None,
+            "response_ms": None,
+            "demo": True,
+        }
+        event = None
+        if action != self._demo_stage:
+            event = dict(status)
+            if action == "thinking":
+                event["user_command"] = "What is the current system status?"
+            elif action == "speaking":
+                event["ai_response"] = "All systems are responding normally."
+            elif action == "confirmation":
+                event["confirmation"] = {
+                    "action": "restart this computer",
+                    "expires_at": time.time() + 30,
+                }
+            elif action == "error":
+                event["error"] = "Demo-only error state."
+            self._demo_stage = action
+        if action == "speaking":
+            status["ai_response"] = "All systems are responding normally."
+        elif action == "confirmation":
+            status["confirmation"] = {
+                "action": "restart this computer",
+                "expires_at": time.time() + max(0.0, 30.0 - stage_elapsed),
+            }
+        elif action == "error":
+            status["error"] = "Demo-only error state."
+        return {
+            "events": [event] if event else [],
+            "status": status,
+            "telemetry": {
+                "cpu_percent": None,
+                "memory_percent": None,
+                "assistant_uptime_seconds": None,
+            },
+            "demo": True,
+        }
+
     def get_history(self):
+        if self.demo:
+            return []
         try:
             history = json.loads(self.history_path.read_text(encoding="utf-8"))
         except FileNotFoundError:
@@ -200,33 +293,37 @@ class HudBridge:
         return target
 
     def _send_backend(self, value):
+        if self.demo:
+            return False
         return str(self._write_json(self.commands_dir, value))
 
     def _send_window(self, action):
+        if self.demo:
+            return False
         return str(self._write_json(self.window_commands_dir, {"action": action}))
 
     def send_text(self, text):
         value = str(text or "").strip()
         if not value:
             return False
-        self._send_backend({"type": "send", "text": value})
-        return True
+        return bool(self._send_backend({"type": "send", "text": value}))
 
     def activate_once(self):
-        self._send_backend({"type": "mute_mic", "muted": False})
-        self._send_backend({"type": "activate_once"})
+        unmute_sent = self._send_backend({"type": "mute_mic", "muted": False})
+        activation_sent = self._send_backend({"type": "activate_once"})
+        return bool(unmute_sent and activation_sent)
 
     def set_mic_muted(self, muted):
-        self._send_backend({"type": "mute_mic", "muted": bool(muted)})
+        return bool(self._send_backend({"type": "mute_mic", "muted": bool(muted)}))
 
     def stop_speech(self):
-        self._send_backend({"type": "stop_speech"})
+        return bool(self._send_backend({"type": "stop_speech"}))
 
     def clear_history(self):
-        self._send_backend({"type": "clear_history"})
+        return bool(self._send_backend({"type": "clear_history"}))
 
     def restart_assistant(self):
-        self._send_window("restart_assistant")
+        return bool(self._send_window("restart_assistant"))
 
     def set_settings(self, settings):
         if not isinstance(settings, dict):
@@ -243,18 +340,25 @@ class HudBridge:
             if values["mic_device"] is not None
             else None
         )
+        if self.demo:
+            return values
         self.settings_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.settings_path.with_suffix(".tmp")
         temporary.write_text(json.dumps(values, indent=2), encoding="utf-8")
         os.replace(temporary, self.settings_path)
         self._send_backend({"type": "settings", "settings": values})
+        if self.window is not None:
+            self.window.on_top = values["always_on_top"]
         return values
 
     def show_mini(self):
         self._send_window("show_mini")
+        if self.window is not None:
+            self.window.hide()
 
     def show_hud(self):
-        self._send_window("show_hud")
+        if not self.demo:
+            self._write_json(self.hud_control_dir, {"action": "show_hud"})
 
     def close_app(self):
-        self._send_window("close_app")
+        return bool(self._send_window("close_app"))

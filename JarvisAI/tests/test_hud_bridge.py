@@ -98,6 +98,24 @@ class HudBridgeTests(unittest.TestCase):
             self.assertFalse(bridge.get_settings()["chime_enabled"])
             self.assertFalse(bridge.get_settings()["reduced_motion"])
 
+    def test_demo_mode_uses_labelled_synthetic_events_without_writing_commands(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bridge = HudBridge(root, demo=True, demo_state="listening")
+
+            snapshot = bridge.poll()
+            self.assertTrue(snapshot["demo"])
+            self.assertEqual(snapshot["status"]["action"], "listening")
+            self.assertTrue(snapshot["events"][0]["demo"])
+            self.assertIsInstance(snapshot["status"]["mic_level"], float)
+            self.assertFalse(bridge.send_text("should not send"))
+            self.assertFalse(bridge.activate_once())
+            self.assertEqual(bridge.get_history(), [])
+            bridge.set_settings({"reduced_motion": True})
+
+            self.assertFalse((root / "sunday_commands").exists())
+            self.assertFalse((root / "sunday_settings.json").exists())
+
 
 class ProcessHelperTests(unittest.TestCase):
     def test_start_process_uses_injected_factory(self):
