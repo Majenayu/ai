@@ -15,5 +15,6 @@ sunday_status.json
 chat_history.json
 *.wav
 voices/
+screenshots/
 temp/
 *.log

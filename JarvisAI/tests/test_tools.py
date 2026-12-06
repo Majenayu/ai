@@ -12,11 +12,18 @@ from tools.registry import parse_intent
 class ToolRegistryTests(unittest.TestCase):
     def test_registered_tools_require_valid_exact_arguments(self):
         registry = create_registry()
-        self.assertIn("get_time", [tool["name"] for tool in registry.definitions()])
+        names = [tool["name"] for tool in registry.definitions()]
+        self.assertIn("get_time", names)
+        self.assertIn("launch_app", names)
+        self.assertNotIn("open_chrome", names)
         with self.assertRaises(ToolError):
             registry.run("search_web", {"query": "weather", "url": "https://example.com"})
         with self.assertRaises(ToolError):
             registry.run("search_web", {"query": 12})
+        with self.assertRaises(ToolError):
+            registry.run("launch_app", {"app": "notepad"})
+        with self.assertRaises(ToolError):
+            registry.run("control_volume", {"action": "set", "level": 101})
 
     def test_intent_parser_rejects_unregistered_tools_and_non_json(self):
         registry = create_registry()
@@ -61,6 +68,23 @@ class ConfirmationTests(unittest.TestCase):
             assistant1.handle_system_command("restart", "text")
         self.assertIsNone(assistant1.pending_confirmation)
         speak.assert_called_once_with("For safety, request this action aloud in voice mode.")
+
+    def test_closing_app_window_requires_spoken_confirmation(self):
+        with (
+            patch.object(
+                assistant1, "classify_tool_intent",
+                return_value=("close_window", {"app": "chrome"}),
+            ),
+            patch.object(assistant1, "speak") as speak,
+            patch.object(assistant1.tool_registry, "run") as run,
+        ):
+            assistant1.handle_system_command("close Chrome", "voice")
+            run.assert_not_called()
+            speak.assert_called_once_with(
+                "Please say yes to confirm close_window, or no to cancel."
+            )
+            assistant1.handle_system_command("yes", "voice")
+            run.assert_called_once_with("close_window", {"app": "chrome"})
 
 
 if __name__ == "__main__":

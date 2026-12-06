@@ -77,8 +77,11 @@ the user's direct utterance is used for intent selection. Text obtained from
 email or web pages is treated as untrusted content and is never routed back
 through tool selection.
 
-The initial tools cover local time/date, opening Chrome, web search, shutdown,
-and restart. Shutdown and restart require the user to say exactly "yes" aloud
-after Sunday asks for confirmation; typing confirmation in text mode is not
-accepted. New capabilities should be added as independent tool modules and
-registered centrally rather than added to the voice loop.
+The registered tools cover local time/date, web search, desktop apps and
+windows, volume, screenshots, shutdown, and restart. Chrome is the only
+allowlisted desktop app until the allowlist is explicitly expanded in
+`tools/apps.py`. Window closing, shutdown, and restart require the user to say
+exactly "yes" aloud after Sunday asks for confirmation; typing confirmation in
+text mode is not accepted. Screenshots are saved locally in the ignored
+`screenshots/` directory. App control requires Windows and the configured
+packages in `requirements.txt`.

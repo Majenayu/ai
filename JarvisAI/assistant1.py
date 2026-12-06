@@ -598,7 +598,7 @@ def classify_tool_intent(command):
     return None, {}
 
 
-def handle_system_command(command, confirmation_source="voice"):
+def handle_system_command(command, confirmation_source="text"):
     """Dispatch an utterance to a registered tool, requiring spoken confirmation."""
     global pending_confirmation
 

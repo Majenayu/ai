@@ -79,6 +79,9 @@ def validate_arguments(schema: dict[str, Any], arguments: Any) -> dict[str, Any]
             raise ToolError(f"Argument {key} must be an object.")
         if "enum" in spec and value not in spec["enum"]:
             raise ToolError(f"Argument {key} is not an allowed value.")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if value < spec.get("minimum", value) or value > spec.get("maximum", value):
+                raise ToolError(f"Argument {key} is outside the allowed range.")
         if isinstance(value, str):
             if len(value) > spec.get("maxLength", 2000):
                 raise ToolError(f"Argument {key} is too long.")
