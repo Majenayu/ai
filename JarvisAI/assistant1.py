@@ -19,6 +19,11 @@ from tools import ToolError, create_registry
 from tools.mail import set_email_summarizer
 from tools.registry import parse_intent
 
+# Windows consoles/pipes default to cp1252, which cannot print emoji log lines.
+for _stream in (sys.stdout, sys.stderr):
+    if _stream is not None and hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 # === CONFIGURATION ===
 from dotenv import load_dotenv
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
