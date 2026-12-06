@@ -480,9 +480,8 @@ class SundayDashboard:
             print(f"[{datetime.now().strftime('%H:%M:%S')}] AI: Sunday assistant stopped.")
 
     def start_listening(self):
-        """Simulate wake word activation"""
-        self.status_label.configure(text="Listening...")
-        self.indicator_canvas.itemconfig(self.indicator, fill='#00ff88', outline='#33ffaa')
+        """Report automatic wake-word listening without simulating microphone state."""
+        self.status_label.configure(text="Wake word detection is automatic")
 
     def start_drag(self, event):
         """Start dragging the minimized window"""
@@ -550,7 +549,14 @@ class SundayDashboard:
                     print(f"[{datetime.now().strftime('%H:%M:%S')}] Status file: action={action}, user_command='{user_command}', ai_response='{ai_response}'")
                     
                     # Update status display
-                    status_text = action.capitalize()
+                    status_text = {
+                        'idle': 'Ready',
+                        'processing': 'Thinking',
+                        'thinking': 'Thinking',
+                        'recognizing': 'Recognizing',
+                        'listening': 'Listening',
+                        'speaking': 'Speaking',
+                    }.get(action, action.capitalize())
                     self.status_label.configure(text=status_text)
                     
                     # Update state flags and vibration
@@ -582,6 +588,8 @@ class SundayDashboard:
                         'listening': ('#00ff88', '#33ffaa'),
                         'speaking': ('#00ccff', '#33eeff'),
                         'processing': ('#ffcc00', '#ffee33'),
+                        'thinking': ('#ffcc00', '#ffee33'),
+                        'recognizing': ('#ff9900', '#ffcc33'),
                         'idle': ('', '#00eeff')
                     }
                     fill, outline = colors.get(action, ('', '#00eeff'))

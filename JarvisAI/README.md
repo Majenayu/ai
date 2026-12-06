@@ -48,6 +48,10 @@ Set these optional values in `.env`:
 | --- | --- | --- |
 | `OPENROUTER_MODELS` | `openrouter/free,google/gemma-4-26b-a4b-it:free` | Comma-separated primary and fallback free models. |
 | `SUNDAY_MEMORY_TURNS` | `6` | Number of recent user/assistant turns sent to the model. |
+| `SUNDAY_TURN_TIME_BUDGET_SECONDS` | `12` | Maximum time allowed for tool classification and the chat response after speech is recognized. |
+| `SUNDAY_MODEL_REQUEST_TIMEOUT_SECONDS` | `5` | Per-request timeout for chat model calls. |
+| `SUNDAY_TOOL_CLASSIFIER_TIMEOUT_SECONDS` | `2.5` | Short timeout for model-based tool classification. |
+| `SUNDAY_MODEL_RETRY_DELAY_SECONDS` | `0.25` | Delay between retries for a chat model. |
 | `SUNDAY_PIPER_VOICE` | `en_US-lessac-medium` | Piper voice name downloaded into the voice directory. |
 | `SUNDAY_PIPER_DATA_DIR` | `voices` beside `assistant1.py` | Directory containing Piper voice files. |
 | `SUNDAY_WAKE_WORD_THRESHOLD` | `0.5` | openWakeWord detection threshold; tune for the microphone and room. |
@@ -59,6 +63,30 @@ backoff and tries the next configured model after a model error or rate limit.
 If both configured models are unavailable, update `OPENROUTER_MODELS` to IDs
 currently listed as free by OpenRouter. Free service is not guaranteed to be
 uninterrupted.
+
+## Response and audio timing
+
+Common direct commands (time, date, Chrome, web search, volume, screenshots,
+email list, shutdown, and restart) are matched locally and skip the model tool
+classifier. Other requests use a strict JSON tool-intent request before chat.
+Both steps share the turn deadline; chat requests are limited by the shorter of
+the per-request timeout and remaining turn budget. Empty or reasoning-only model
+responses, timeouts, and exhausted retries produce the spoken fallback:
+“Sorry, I didn't get a reply. Please try again.”
+
+Sunday calibrates the microphone once during startup rather than before each
+command. After online speech recognition succeeds, it plays a brief Windows
+system chime before contacting the AI. Speech recognition still uses Google's
+online service. The GUI reports `Listening` while the microphone is open,
+`Recognizing` while speech is transcribed, `Thinking` during tool/model work,
+and `Speaking` only during audio playback.
+
+The console logs timing events for wake-word detection, completed speech
+capture, recognition (including wake-word-to-text time), AI response, and
+speech synthesis/playback. These durations depend on the microphone, network,
+free-model availability, and installed voice. Automated tests use mocked HTTP
+responses; real microphone, speaker, Windows GUI, and live OpenRouter latency
+must be checked on the target PC.
 
 ## Notes
 

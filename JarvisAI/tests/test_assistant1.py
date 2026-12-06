@@ -77,6 +77,90 @@ class ChatHistoryTests(unittest.TestCase):
             request.call_args_list[1].kwargs["json"]["model"], "fallback-free"
         )
 
+    def test_empty_reasoning_only_replies_return_spoken_fallback(self):
+        class FakeResponse:
+            status_code = 200
+
+            def json(self):
+                return {
+                    "choices": [{
+                        "message": {
+                            "content": "",
+                            "reasoning": "Internal reasoning without a user-facing answer.",
+                        }
+                    }]
+                }
+
+        with (
+            patch.object(assistant1, "API_KEY", "test-key"),
+            patch.object(assistant1, "MODELS", ["free-model"]),
+            patch.object(assistant1, "MODEL_RETRY_DELAY_SECONDS", 0),
+            patch.object(assistant1.requests, "post", return_value=FakeResponse()) as request,
+            patch.object(assistant1.time, "sleep"),
+        ):
+            answer = assistant1.chat_with_ai("Tell me something")
+
+        self.assertEqual(answer, assistant1.AI_FALLBACK_RESPONSE)
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(request.call_args.kwargs["json"]["max_tokens"], 500)
+
+    def test_request_timeout_returns_spoken_fallback(self):
+        with (
+            patch.object(assistant1, "API_KEY", "test-key"),
+            patch.object(assistant1, "MODELS", ["free-model"]),
+            patch.object(assistant1, "MODEL_RETRY_DELAY_SECONDS", 0),
+            patch.object(
+                assistant1.requests,
+                "post",
+                side_effect=assistant1.requests.exceptions.Timeout("slow"),
+            ) as request,
+            patch.object(assistant1.time, "sleep"),
+        ):
+            answer = assistant1.chat_with_ai("Tell me something")
+
+        self.assertEqual(answer, assistant1.AI_FALLBACK_RESPONSE)
+        self.assertEqual(request.call_count, 2)
+
+    def test_turn_deadline_bounds_requests_and_stops_late_responses(self):
+        clock = [100.0]
+
+        class FakeResponse:
+            status_code = 429
+            text = "rate limited"
+
+        def fake_post(*args, **kwargs):
+            clock[0] += 6
+            return FakeResponse()
+
+        with (
+            patch.object(assistant1.time, "monotonic", side_effect=lambda: clock[0]),
+            patch.object(assistant1, "API_KEY", "test-key"),
+            patch.object(assistant1, "MODELS", ["first-free", "second-free"]),
+            patch.object(assistant1.requests, "post", side_effect=fake_post) as request,
+        ):
+            answer = assistant1.chat_with_ai("Tell me something", deadline=110.0)
+
+        self.assertEqual(answer, assistant1.AI_FALLBACK_RESPONSE)
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(
+            [call.kwargs["timeout"] for call in request.call_args_list],
+            [5.0, 4.0],
+        )
+        self.assertGreaterEqual(clock[0], 110.0)
+
+    def test_local_time_command_bypasses_model_classification(self):
+        with (
+            patch.object(
+                assistant1,
+                "classify_tool_intent",
+                side_effect=AssertionError("classifier should not run"),
+            ),
+            patch.object(assistant1, "speak"),
+        ):
+            handled = assistant1.handle_system_command("What time is it?")
+
+        self.assertTrue(handled)
+
 
 if __name__ == "__main__":
     unittest.main()
