@@ -1,0 +1,19 @@
+body {
+  background: #0a0a1a;
+  color: #00ffee;
+  font-family: Arial;
+  padding: 20px;
+}
+
+.email {
+  border: 1px solid #00ffee;
+  padding: 15px;
+  margin-bottom: 15px;
+  border-radius: 10px;
+}
+
+.sender {
+  font-size: 18px;
+  font-weight: bold;
+  margin-bottom: 5px;
+}
