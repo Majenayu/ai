@@ -1,0 +1,18 @@
+# Secrets
+.env
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.pyc
+
+# Local runtime artifacts
+sunday_status.json
+chat_history.json
+*.wav
+temp/
+*.log
