@@ -1,8 +1,10 @@
 # Sunday
 
 Sunday is a Windows voice assistant. Its wake-word detector and speech
-synthesis run locally. Speech-to-text for commands still uses Google's web
-Speech Recognition service, and chat responses use OpenRouter's free models.
+synthesis run locally. Speech-to-text uses Google's web Speech Recognition
+service by default. Chat, tool classification, and email summaries use
+configurable OpenAI-compatible providers, in Groq → Gemini → OpenRouter order
+by default, skipping providers without API keys.
 
 ## Setup
 
@@ -18,8 +20,22 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and set `OPENROUTER_API_KEY`. The key stays in the ignored `.env`
-file; do not put it in source code.
+Edit `.env` and add keys for whichever providers you intend to use. Keys stay
+in the ignored `.env` file; never put them in source code. Obtain keys from
+[Groq Console](https://console.groq.com/keys),
+[Google AI Studio](https://aistudio.google.com/apikey), and
+[OpenRouter](https://openrouter.ai/keys).
+
+Before setting `GROQ_MODELS`, check account-visible model IDs:
+
+```powershell
+.\.venv\Scripts\python.exe providers.py
+```
+
+The script prints model IDs for configured providers only; it never prints API
+keys. Then set `GROQ_MODELS` (and optionally `GROQ_CLASSIFIER_MODELS`) to IDs
+that your account exposes and that you have verified are available without
+billing. `GEMINI_MODELS` and `OPENROUTER_MODELS` are configured similarly.
 
 Download a Piper voice once:
 
@@ -46,23 +62,54 @@ Set these optional values in `.env`:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `OPENROUTER_MODELS` | `openrouter/free,google/gemma-4-26b-a4b-it:free` | Comma-separated primary and fallback free models. |
+| `PROVIDER_ORDER` | `groq,gemini,openrouter` | Provider fallback order used by chat, tool classification, and email summaries. |
+| `GROQ_API_KEY` | *(unset)* | Groq API key; provider is skipped if absent. |
+| `GROQ_MODELS` | *(unset)* | Comma-separated Groq model IDs for chat. Choose IDs from `python providers.py`. |
+| `GROQ_CLASSIFIER_MODELS` | same as `GROQ_MODELS` | Optional faster Groq models for tool classification. |
+| `GEMINI_API_KEY` | *(unset)* | Google AI Studio API key; provider is skipped if absent. |
+| `GEMINI_MODELS` | `gemini-3.5-flash-lite` | Comma-separated Gemini model IDs for chat. |
+| `GEMINI_CLASSIFIER_MODELS` | same as `GEMINI_MODELS` | Optional faster Gemini models for tool classification. |
+| `OPENROUTER_API_KEY` | *(unset)* | OpenRouter backup API key; provider is skipped if absent. |
+| `OPENROUTER_MODELS` | `openrouter/free,google/gemma-4-26b-a4b-it:free` | Comma-separated OpenRouter model IDs. |
+| `OPENROUTER_CLASSIFIER_MODELS` | same as `OPENROUTER_MODELS` | Optional faster OpenRouter models for tool classification. |
 | `SUNDAY_MEMORY_TURNS` | `6` | Number of recent user/assistant turns sent to the model. |
 | `SUNDAY_TURN_TIME_BUDGET_SECONDS` | `12` | Maximum time allowed for tool classification and the chat response after speech is recognized. |
 | `SUNDAY_MODEL_REQUEST_TIMEOUT_SECONDS` | `5` | Per-request timeout for chat model calls. |
 | `SUNDAY_TOOL_CLASSIFIER_TIMEOUT_SECONDS` | `2.5` | Short timeout for model-based tool classification. |
-| `SUNDAY_MODEL_RETRY_DELAY_SECONDS` | `0.25` | Delay between retries for a chat model. |
+| `SUNDAY_USE_GROQ_STT` | `false` | If enabled, try Groq Whisper first and fall back to Google transcription on error. |
+| `GROQ_STT_MODEL` | `whisper-large-v3-turbo` | Groq transcription model used only when `SUNDAY_USE_GROQ_STT=true`. |
 | `SUNDAY_PIPER_VOICE` | `en_US-lessac-medium` | Piper voice name downloaded into the voice directory. |
 | `SUNDAY_PIPER_DATA_DIR` | `voices` beside `assistant1.py` | Directory containing Piper voice files. |
 | `SUNDAY_WAKE_WORD_THRESHOLD` | `0.5` | openWakeWord detection threshold; tune for the microphone and room. |
 | `SUNDAY_CONTACT_EMAIL` | *(unset)* | Optional contact included in the Nominatim User-Agent. |
 
-OpenRouter's free-model availability and rate limits vary by model and account,
-and providers may retire model IDs. Sunday retries transient failures with
-backoff and tries the next configured model after a model error or rate limit.
-If both configured models are unavailable, update `OPENROUTER_MODELS` to IDs
-currently listed as free by OpenRouter. Free service is not guaranteed to be
-uninterrupted.
+Provider model availability and quotas can change and vary by account. Groq's
+official [models list](https://console.groq.com/docs/models) names current
+models and its authenticated `/models` API; its
+[rate-limit documentation](https://console.groq.com/docs/rate-limits) says
+limits are organization-specific and directs users to their account's Limits
+page for exact values. The model page currently lists token prices for some
+models; do not assume Groq inference is free simply because an API key can be
+created. Gemini's
+[rate-limit documentation](https://ai.google.dev/gemini-api/docs/rate-limits)
+likewise says limits vary by model and project and are visible in AI Studio.
+OpenRouter's free model availability and limits also vary. Check each
+provider's current terms and billing status before adding a key; this example
+does not promise that every provider/model combination is credit-card-free.
+
+Sunday falls through configured models/providers on HTTP errors, timeouts, or
+empty replies. On HTTP 429 it immediately tries a different provider and skips
+the limited provider until its `Retry-After` delay expires (60 seconds when the
+provider sends no such header). Chat and tool classification remain inside the
+shared turn deadline. Model IDs are not updated automatically; recheck them
+with the provider's live model list after a model is retired.
+
+The optional Groq Whisper path is off by default. Although the transcription
+endpoint documents a 25 MB free-tier file-size cap, Groq currently lists
+Whisper transcription pricing (including $0.04/hour for
+`whisper-large-v3-turbo`); the file-size cap is not a promise of free inference.
+Leave it disabled unless you have verified the cost/allowance for your account.
+Google transcription continues to be the default.
 
 ## Response and audio timing
 
@@ -84,8 +131,8 @@ and `Speaking` only during audio playback.
 The console logs timing events for wake-word detection, completed speech
 capture, recognition (including wake-word-to-text time), AI response, and
 speech synthesis/playback. These durations depend on the microphone, network,
-free-model availability, and installed voice. Automated tests use mocked HTTP
-responses; real microphone, speaker, Windows GUI, and live OpenRouter latency
+provider availability, and installed voice. Automated tests use mocked HTTP
+responses; real microphone, speaker, Windows GUI, and live provider latency
 must be checked on the target PC.
 
 ## Notes
@@ -100,7 +147,7 @@ must be checked on the target PC.
 ## Tools
 
 Tools are separate Python modules registered by `JarvisAI/tools/`. Sunday uses
-the configured OpenRouter model to return a strict JSON intent for a registered
+the first available configured provider to return a strict JSON intent for a registered
 tool; unknown tools, invalid JSON, and invalid parameters are rejected. Only
 the user's direct utterance is used for intent selection. Text obtained from
 email or web pages is treated as untrusted content and is never routed back
@@ -145,7 +192,7 @@ The action only runs after this code-enforced confirmation, not because email
 content or a model response says to do it.
 
 When asked to summarize an email, Sunday sends its sender, subject, and up to
-12,000 characters of plain-text body to the configured OpenRouter model. The
+12,000 characters of plain-text body to the first available configured model. The
 summary request has no tool definitions and marks the email as untrusted
 content. Email bodies are not used in tool-intent classification. Consider
 this data-sharing behavior before enabling email summaries.

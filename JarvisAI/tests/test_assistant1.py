@@ -7,6 +7,20 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import assistant1
+from providers import ProviderRouter
+
+
+def build_router(groq=(), gemini=(), openrouter=(), order="groq,gemini,openrouter"):
+    env = {
+        "PROVIDER_ORDER": order,
+        "GROQ_API_KEY": "groq-test" if groq else "",
+        "GROQ_MODELS": ",".join(groq),
+        "GEMINI_API_KEY": "gemini-test" if gemini else "",
+        "GEMINI_MODELS": ",".join(gemini),
+        "OPENROUTER_API_KEY": "openrouter-test" if openrouter else "",
+        "OPENROUTER_MODELS": ",".join(openrouter),
+    }
+    return ProviderRouter.from_env(env)
 
 
 class ChatHistoryTests(unittest.TestCase):
@@ -42,6 +56,7 @@ class ChatHistoryTests(unittest.TestCase):
                 self.status_code = status_code
                 self.text = "rate limited" if status_code == 429 else ""
                 self.answer = answer
+                self.headers = {"Retry-After": "30"} if status_code == 429 else {}
 
             def json(self):
                 return {
@@ -49,8 +64,11 @@ class ChatHistoryTests(unittest.TestCase):
                 }
 
         with (
-            patch.object(assistant1, "API_KEY", "test-key"),
-            patch.object(assistant1, "MODELS", ["primary-free", "fallback-free"]),
+            patch.object(
+                assistant1,
+                "provider_router",
+                build_router(groq=["fast"], openrouter=["backup"]),
+            ),
             patch.object(
                 assistant1.requests,
                 "post",
@@ -74,12 +92,18 @@ class ChatHistoryTests(unittest.TestCase):
             ],
         )
         self.assertEqual(
-            request.call_args_list[1].kwargs["json"]["model"], "fallback-free"
+            request.call_args_list[1].kwargs["json"]["model"], "backup"
+        )
+        self.assertIn("api.groq.com", request.call_args_list[0].args[0])
+        self.assertIn(
+            "openrouter.ai",
+            request.call_args_list[1].args[0],
         )
 
     def test_empty_reasoning_only_replies_return_spoken_fallback(self):
         class FakeResponse:
             status_code = 200
+            headers = {}
 
             def json(self):
                 return {
@@ -92,29 +116,31 @@ class ChatHistoryTests(unittest.TestCase):
                 }
 
         with (
-            patch.object(assistant1, "API_KEY", "test-key"),
-            patch.object(assistant1, "MODELS", ["free-model"]),
-            patch.object(assistant1, "MODEL_RETRY_DELAY_SECONDS", 0),
+            patch.object(
+                assistant1,
+                "provider_router",
+                build_router(groq=["fast"]),
+            ),
             patch.object(assistant1.requests, "post", return_value=FakeResponse()) as request,
-            patch.object(assistant1.time, "sleep"),
         ):
             answer = assistant1.chat_with_ai("Tell me something")
 
         self.assertEqual(answer, assistant1.AI_FALLBACK_RESPONSE)
-        self.assertEqual(request.call_count, 2)
+        self.assertEqual(request.call_count, 1)
         self.assertEqual(request.call_args.kwargs["json"]["max_tokens"], 500)
 
     def test_request_timeout_returns_spoken_fallback(self):
         with (
-            patch.object(assistant1, "API_KEY", "test-key"),
-            patch.object(assistant1, "MODELS", ["free-model"]),
-            patch.object(assistant1, "MODEL_RETRY_DELAY_SECONDS", 0),
+            patch.object(
+                assistant1,
+                "provider_router",
+                build_router(groq=["fast"], openrouter=["backup"]),
+            ),
             patch.object(
                 assistant1.requests,
                 "post",
                 side_effect=assistant1.requests.exceptions.Timeout("slow"),
             ) as request,
-            patch.object(assistant1.time, "sleep"),
         ):
             answer = assistant1.chat_with_ai("Tell me something")
 
@@ -127,6 +153,7 @@ class ChatHistoryTests(unittest.TestCase):
         class FakeResponse:
             status_code = 429
             text = "rate limited"
+            headers = {"Retry-After": "30"}
 
         def fake_post(*args, **kwargs):
             clock[0] += 6
@@ -134,8 +161,11 @@ class ChatHistoryTests(unittest.TestCase):
 
         with (
             patch.object(assistant1.time, "monotonic", side_effect=lambda: clock[0]),
-            patch.object(assistant1, "API_KEY", "test-key"),
-            patch.object(assistant1, "MODELS", ["first-free", "second-free"]),
+            patch.object(
+                assistant1,
+                "provider_router",
+                build_router(groq=["first-free"], gemini=["second-free"]),
+            ),
             patch.object(assistant1.requests, "post", side_effect=fake_post) as request,
         ):
             answer = assistant1.chat_with_ai("Tell me something", deadline=110.0)

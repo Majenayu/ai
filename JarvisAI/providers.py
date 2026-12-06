@@ -1,0 +1,174 @@
+"""Provider configuration and OpenAI-compatible chat-completion routing."""
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+import os
+import time
+from urllib.parse import urljoin
+
+import requests
+
+
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GEMINI_URL = (
+    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+)
+
+
+def _csv(value):
+    return tuple(part.strip() for part in value.split(",") if part.strip())
+
+
+@dataclass(frozen=True)
+class Provider:
+    name: str
+    api_key: str
+    endpoint: str
+    models: tuple[str, ...]
+    classifier_models: tuple[str, ...]
+
+
+class ProviderRouter:
+    def __init__(self, providers, order, clock=time.monotonic):
+        self.providers = {provider.name: provider for provider in providers}
+        self.order = tuple(name.strip().lower() for name in order if name.strip())
+        self.clock = clock
+        self.cooldowns = {}
+
+    @classmethod
+    def from_env(cls, environ=None):
+        env = os.environ if environ is None else environ
+        groq_models = _csv(env.get("GROQ_MODELS", ""))
+        gemini_models = _csv(env.get("GEMINI_MODELS", "gemini-3.5-flash-lite"))
+        openrouter_models = _csv(
+            env.get(
+                "OPENROUTER_MODELS",
+                "openrouter/free,google/gemma-4-26b-a4b-it:free",
+            )
+        )
+        providers = (
+            Provider(
+                "groq",
+                env.get("GROQ_API_KEY", "").strip(),
+                GROQ_URL,
+                groq_models,
+                _csv(env.get("GROQ_CLASSIFIER_MODELS", "")) or groq_models,
+            ),
+            Provider(
+                "gemini",
+                env.get("GEMINI_API_KEY", "").strip(),
+                GEMINI_URL,
+                gemini_models,
+                _csv(env.get("GEMINI_CLASSIFIER_MODELS", "")) or gemini_models,
+            ),
+            Provider(
+                "openrouter",
+                env.get("OPENROUTER_API_KEY", "").strip(),
+                OPENROUTER_URL,
+                openrouter_models,
+                _csv(env.get("OPENROUTER_CLASSIFIER_MODELS", "")) or openrouter_models,
+            ),
+        )
+        return cls(
+            providers,
+            _csv(env.get("PROVIDER_ORDER", "groq,gemini,openrouter")),
+        )
+
+    def candidates(self, task="chat"):
+        """Return configured, keyed, non-cooled provider/model pairs in order."""
+        for name in self.order:
+            provider = self.providers.get(name)
+            if provider is None or not provider.api_key:
+                continue
+            if self.cooldowns.get(name, 0) > self.clock():
+                continue
+            models = (
+                provider.classifier_models if task == "classifier" else provider.models
+            )
+            for model in models:
+                yield provider, model
+
+    def request(self, provider, model, payload, timeout):
+        headers = {
+            "Authorization": f"Bearer {provider.api_key}",
+            "Content-Type": "application/json",
+        }
+        if provider.name == "openrouter":
+            headers.update({
+                "HTTP-Referer": "https://github.com/Majenayu/ai",
+                "X-Title": "Sunday Assistant",
+            })
+        response = requests.post(
+            provider.endpoint,
+            headers=headers,
+            json={**payload, "model": model},
+            timeout=timeout,
+        )
+        if response.status_code == 429:
+            self.cooldowns[provider.name] = self.clock() + self._retry_after(
+                response.headers
+            )
+        return response
+
+    @staticmethod
+    def _retry_after(headers):
+        value = headers.get("Retry-After") or headers.get("retry-after")
+        if not value:
+            return 60.0
+        try:
+            return max(0.0, float(value))
+        except (TypeError, ValueError):
+            try:
+                retry_time = parsedate_to_datetime(value)
+                if retry_time.tzinfo is None:
+                    retry_time = retry_time.replace(tzinfo=timezone.utc)
+                return max(
+                    0.0,
+                    (retry_time - datetime.now(timezone.utc)).total_seconds(),
+                )
+            except (TypeError, ValueError, OverflowError):
+                return 60.0
+
+    def active_provider_names(self):
+        return tuple(
+            provider.name
+            for provider, _ in self.candidates()
+        )
+
+
+def list_live_models(provider_name, api_key, timeout=3.0):
+    """Fetch the account-visible model IDs from a provider's official endpoint."""
+    roots = {
+        "groq": "https://api.groq.com/openai/v1/",
+        "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "openrouter": "https://openrouter.ai/api/v1/",
+    }
+    if provider_name not in roots:
+        raise ValueError(f"Unknown provider: {provider_name}")
+    response = requests.get(
+        urljoin(roots[provider_name], "models"),
+        headers={"Authorization": f"Bearer {api_key}"},
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    return tuple(
+        item["id"]
+        for item in response.json().get("data", [])
+        if isinstance(item, dict) and isinstance(item.get("id"), str)
+    )
+
+
+if __name__ == "__main__":
+    router = ProviderRouter.from_env()
+    for name in router.order:
+        provider = router.providers.get(name)
+        if provider is None or not provider.api_key:
+            print(f"{name}: skipped (no API key configured)")
+            continue
+        try:
+            model_ids = list_live_models(name, provider.api_key)
+            print(f"{name}: " + ", ".join(model_ids))
+        except requests.exceptions.RequestException as error:
+            print(f"{name}: model list unavailable ({error})")

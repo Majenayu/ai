@@ -19,16 +19,9 @@ from tools.registry import parse_intent
 # === CONFIGURATION ===
 from dotenv import load_dotenv
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
-API_KEY = os.getenv("OPENROUTER_API_KEY", "")
-API_URL = "https://openrouter.ai/api/v1/chat/completions"
-MODELS = [
-    model.strip()
-    for model in os.getenv(
-        "OPENROUTER_MODELS",
-        "openrouter/free,google/gemma-4-26b-a4b-it:free"
-    ).split(",")
-    if model.strip()
-]
+from providers import ProviderRouter
+
+provider_router = ProviderRouter.from_env()
 MEMORY_TURNS = max(1, int(os.getenv("SUNDAY_MEMORY_TURNS", "6")))
 WAKE_WORD_THRESHOLD = float(os.getenv("SUNDAY_WAKE_WORD_THRESHOLD", "0.5"))
 TURN_TIME_BUDGET_SECONDS = float(os.getenv("SUNDAY_TURN_TIME_BUDGET_SECONDS", "12"))
@@ -36,7 +29,11 @@ MODEL_REQUEST_TIMEOUT_SECONDS = float(os.getenv("SUNDAY_MODEL_REQUEST_TIMEOUT_SE
 TOOL_CLASSIFIER_TIMEOUT_SECONDS = float(
     os.getenv("SUNDAY_TOOL_CLASSIFIER_TIMEOUT_SECONDS", "2.5")
 )
-MODEL_RETRY_DELAY_SECONDS = float(os.getenv("SUNDAY_MODEL_RETRY_DELAY_SECONDS", "0.25"))
+USE_GROQ_STT = os.getenv("SUNDAY_USE_GROQ_STT", "false").strip().lower() in {
+    "1", "true", "yes", "on"
+}
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_STT_MODEL = os.getenv("GROQ_STT_MODEL", "whisper-large-v3-turbo").strip()
 PIPER_VOICE = os.getenv("SUNDAY_PIPER_VOICE", "en_US-lessac-medium")
 PIPER_DATA_DIR = os.getenv(
     "SUNDAY_PIPER_DATA_DIR",
@@ -49,13 +46,6 @@ if not os.path.isabs(PIPER_DATA_DIR):
 chat_history_file = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "chat_history.json"
 )
-HEADERS = {
-    "Authorization": f"Bearer {API_KEY}",
-    "Content-Type": "application/json",
-    "HTTP-Referer": "https://github.com/Majenayu/ai",
-    "X-Title": "Sunday Assistant"
-}
-
 # === GLOBAL VARIABLES ===
 tts_engine = None
 recognizer = None
@@ -125,7 +115,15 @@ def save_mode(mode):
         print(f"Error saving mode: {e}")
 
 # === GUI COMMUNICATION ===
-def notify_gui(action, user_command=None, ai_response=None, mode=None):
+def notify_gui(
+    action,
+    user_command=None,
+    ai_response=None,
+    mode=None,
+    provider=None,
+    model=None,
+    response_ms=None,
+):
     """Send status updates to GUI with thread-safe file handling"""
     global last_status_timestamp, command_id, last_logged_message
     status_file = os.environ.get('SUNDAY_STATUS_FILE')
@@ -140,7 +138,10 @@ def notify_gui(action, user_command=None, ai_response=None, mode=None):
                 'command_id': command_id,
                 'user_command': user_command,
                 'ai_response': ai_response,
-                'mode': mode or current_mode
+                'mode': mode or current_mode,
+                'provider': provider,
+                'model': model,
+                'response_ms': response_ms,
             }
             if user_command is not None:
                 command_id += 1
@@ -495,6 +496,34 @@ def play_ack_chime():
     except (ImportError, OSError, RuntimeError) as e:
         print(f"Acknowledgement chime unavailable: {e}")
 
+
+def recognize_command_audio(audio):
+    """Optionally try Groq transcription, then use the existing Google backend."""
+    if USE_GROQ_STT and GROQ_API_KEY:
+        try:
+            response = requests.post(
+                "https://api.groq.com/openai/v1/audio/transcriptions",
+                headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
+                data={"model": GROQ_STT_MODEL, "language": "en"},
+                files={
+                    "file": (
+                        "command.wav",
+                        audio.get_wav_data(),
+                        "audio/wav",
+                    )
+                },
+                timeout=8,
+            )
+            response.raise_for_status()
+            transcript = response.json().get("text", "").strip()
+            if transcript:
+                return transcript
+            print("Groq transcription returned empty text; trying Google.")
+        except (requests.exceptions.RequestException, KeyError, TypeError, ValueError) as e:
+            print(f"Groq transcription failed; trying Google: {e}")
+    return recognizer.recognize_google(audio)
+
+
 def listen_for_command():
     """Listen for user command after wake word"""
     global is_listening
@@ -511,7 +540,7 @@ def listen_for_command():
         timing_log("speech_capture_finished", started_at=capture_started_at)
         notify_gui("recognizing")
         recognition_started_at = time.monotonic()
-        query = recognizer.recognize_google(audio)
+        query = recognize_command_audio(audio)
         if query and isinstance(query, str) and query.strip():
             start_turn()
             wake_to_text_ms = (
@@ -570,9 +599,24 @@ def _format_spoken_reply(text):
     return text
 
 
-def _publish_ai_reply(answer, source, started_at=None):
-    timing_log("ai_reply_received", started_at=started_at, detail=f"source={source}")
-    notify_gui("thinking", ai_response=answer)
+def _publish_ai_reply(answer, source, started_at=None, provider=None, model=None):
+    elapsed_ms = (
+        max(0, time.monotonic() - started_at) * 1000
+        if started_at is not None
+        else None
+    )
+    timing_log(
+        "ai_reply_received",
+        started_at=started_at,
+        detail=f"provider={provider or source} model={model or 'n/a'}",
+    )
+    notify_gui(
+        "thinking",
+        ai_response=answer,
+        provider=provider,
+        model=model,
+        response_ms=elapsed_ms,
+    )
     return answer
 
 
@@ -607,8 +651,11 @@ def chat_with_ai(prompt, deadline=None):
         if key in prompt_lower:
             return _publish_ai_reply(answer, "local", chat_started_at)
 
-    if not API_KEY:
-        return _spoken_fallback("OPENROUTER_API_KEY is not configured.", chat_started_at)
+    candidates = list(provider_router.candidates("chat"))
+    if not candidates:
+        return _spoken_fallback(
+            "No configured AI provider has an API key.", chat_started_at
+        )
 
     history = load_chat_history()
     messages = []
@@ -638,75 +685,80 @@ def chat_with_ai(prompt, deadline=None):
             "the turn time budget expired before a chat request.", chat_started_at
         )
 
-    retries = 2
-    for model in MODELS:
-        for attempt in range(retries):
-            remaining = remaining_turn_seconds(deadline)
-            if remaining <= 0:
+    rate_limited = set()
+    last_error = "all configured models failed, timed out, or returned empty content."
+    for provider, model in candidates:
+        if provider.name in rate_limited:
+            continue
+        remaining = remaining_turn_seconds(deadline)
+        if remaining <= 0:
+            return _spoken_fallback(
+                "the turn time budget expired while waiting for a model.",
+                chat_started_at,
+            )
+        try:
+            response = provider_router.request(
+                provider,
+                model,
+                {
+                    "messages": messages,
+                    "max_tokens": 500,
+                    "temperature": 0.5,
+                },
+                timeout=min(MODEL_REQUEST_TIMEOUT_SECONDS, remaining),
+            )
+            if time.monotonic() > deadline:
                 return _spoken_fallback(
-                    "the turn time budget expired while waiting for a model.",
+                    f"{provider.name}/{model} returned after the turn time budget.",
                     chat_started_at,
                 )
-            try:
-                response = requests.post(
-                    API_URL,
-                    headers=HEADERS,
-                    json={
-                        "model": model,
-                        "messages": messages,
-                        "max_tokens": 500,
-                        "temperature": 0.5,
-                    },
-                    timeout=min(MODEL_REQUEST_TIMEOUT_SECONDS, remaining),
+            if response.status_code == 429:
+                rate_limited.add(provider.name)
+                last_error = f"{provider.name} was rate limited; trying the next provider."
+                print(last_error)
+                continue
+            if response.status_code != 200:
+                last_error = (
+                    f"{provider.name}/{model} returned HTTP {response.status_code}."
                 )
-                if time.monotonic() > deadline:
-                    return _spoken_fallback(
-                        f"{model} returned after the turn time budget.", chat_started_at
-                    )
-                if response.status_code == 200:
-                    result = response.json()
-                    message = result["choices"][0]["message"]
-                    answer = _format_spoken_reply(_extract_response_content(message))
-                    if answer:
-                        return _publish_ai_reply(answer, model, chat_started_at)
-                    has_reasoning = bool(
-                        message.get("reasoning") or message.get("reasoning_content")
-                    )
-                    print(
-                        f"Model {model} returned empty content "
-                        f"(reasoning_present={has_reasoning}, attempt={attempt + 1})."
-                    )
-                else:
-                    print(
-                        f"Model {model} API error: status {response.status_code}, "
-                        f"attempt {attempt + 1}/{retries}"
-                    )
-                    if 400 <= response.status_code < 500:
-                        break
-            except requests.exceptions.Timeout:
-                print(f"Model {model} timed out on attempt {attempt + 1}/{retries}.")
-            except requests.exceptions.ConnectionError as e:
-                print(f"Model {model} connection error: {e}")
-            except (KeyError, IndexError, TypeError, ValueError) as e:
-                print(f"Invalid response from model {model}: {e}")
-            except requests.exceptions.RequestException as e:
-                print(f"Request to model {model} failed: {e}")
+                print(last_error)
+                continue
+            result = response.json()
+            message = result["choices"][0]["message"]
+            answer = _format_spoken_reply(_extract_response_content(message))
+            if answer:
+                return _publish_ai_reply(
+                    answer, provider.name, chat_started_at, provider.name, model
+                )
+            has_reasoning = bool(
+                message.get("reasoning") or message.get("reasoning_content")
+            )
+            last_error = (
+                f"{provider.name}/{model} returned empty content "
+                f"(reasoning_present={has_reasoning})."
+            )
+            print(last_error)
+        except requests.exceptions.Timeout:
+            last_error = f"{provider.name}/{model} timed out."
+            print(last_error)
+        except requests.exceptions.ConnectionError as e:
+            last_error = f"{provider.name}/{model} connection error: {e}"
+            print(last_error)
+        except (KeyError, IndexError, TypeError, ValueError) as e:
+            last_error = f"Invalid response from {provider.name}/{model}: {e}"
+            print(last_error)
+        except requests.exceptions.RequestException as e:
+            last_error = f"Request to {provider.name}/{model} failed: {e}"
+            print(last_error)
 
-            if attempt < retries - 1:
-                remaining = remaining_turn_seconds(deadline)
-                if remaining > MODEL_RETRY_DELAY_SECONDS:
-                    time.sleep(min(MODEL_RETRY_DELAY_SECONDS, remaining))
-
-    return _spoken_fallback(
-        "all configured models failed, timed out, or returned empty content.",
-        chat_started_at,
-    )
+    return _spoken_fallback(last_error, chat_started_at)
 
 
 def summarize_untrusted_email(sender, subject, body):
     """Summarize email content in a model request with no tools or action context."""
-    if not API_KEY:
-        raise ToolError("Set OPENROUTER_API_KEY before requesting an email summary.")
+    candidates = list(provider_router.candidates("chat"))
+    if not candidates:
+        raise ToolError("Configure an AI provider API key before requesting a summary.")
 
     messages = [
         {
@@ -727,31 +779,40 @@ def summarize_untrusted_email(sender, subject, body):
             ),
         },
     ]
-    for model in MODELS:
+    rate_limited = set()
+    for provider, model in candidates:
+        if provider.name in rate_limited:
+            continue
         try:
-            response = requests.post(
-                API_URL,
-                headers=HEADERS,
-                json={
-                    "model": model,
+            response = provider_router.request(
+                provider,
+                model,
+                {
                     "messages": messages,
                     "max_tokens": 180,
                     "temperature": 0.2,
                 },
                 timeout=20,
             )
-            if response.status_code != 200:
-                print(f"Email summary request failed for {model}: status {response.status_code}")
+            if response.status_code == 429:
+                rate_limited.add(provider.name)
+                print(f"Email summary rate limited by {provider.name}; trying fallback.")
                 continue
-            answer = response.json()["choices"][0]["message"]["content"].strip()
+            if response.status_code != 200:
+                print(
+                    f"Email summary request failed for {provider.name}/{model}: "
+                    f"status {response.status_code}"
+                )
+                continue
+            answer = _extract_response_content(response.json()["choices"][0]["message"])
             answer = re.sub(r"\s+", " ", answer)
             if answer:
                 return answer
         except requests.exceptions.RequestException as e:
-            print(f"Email summary request failed for {model}: {e}")
+            print(f"Email summary request failed for {provider.name}/{model}: {e}")
         except (KeyError, IndexError, TypeError, ValueError) as e:
-            print(f"Could not read email summary response from {model}: {e}")
-    raise ToolError("Email summary is unavailable from the configured free models.")
+            print(f"Could not read email summary response from {provider.name}/{model}: {e}")
+    raise ToolError("Email summary is unavailable from the configured providers.")
 
 
 set_email_summarizer(summarize_untrusted_email)
@@ -807,7 +868,8 @@ def local_tool_intent(command):
 
 def classify_tool_intent(command, deadline=None):
     """Ask the model for one strict JSON tool intent from the direct user utterance."""
-    if not API_KEY:
+    candidates = list(provider_router.candidates("classifier"))
+    if not candidates:
         return None, {}
     if deadline is None:
         deadline = time.monotonic() + TURN_TIME_BUDGET_SECONDS
@@ -822,17 +884,19 @@ def classify_tool_intent(command, deadline=None):
         + json.dumps(tool_registry.definitions(), ensure_ascii=True)
     )
     classification_started_at = time.monotonic()
-    for model in MODELS:
+    rate_limited = set()
+    for provider, model in candidates:
+        if provider.name in rate_limited:
+            continue
         remaining = remaining_turn_seconds(deadline)
         if remaining <= 0:
             print("Tool intent skipped: turn time budget expired.")
             break
         try:
-            response = requests.post(
-                API_URL,
-                headers=HEADERS,
-                json={
-                    "model": model,
+            response = provider_router.request(
+                provider,
+                model,
+                {
                     "messages": [
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": command},
@@ -841,14 +905,20 @@ def classify_tool_intent(command, deadline=None):
                     "max_tokens": 250,
                     "temperature": 0,
                 },
-                timeout=min(TOOL_CLASSIFIER_TIMEOUT_SECONDS, remaining),
+                timeout=min(
+                    TOOL_CLASSIFIER_TIMEOUT_SECONDS, remaining
+                ),
             )
             if time.monotonic() > deadline:
                 print("Tool intent response arrived after the turn time budget.")
                 break
+            if response.status_code == 429:
+                rate_limited.add(provider.name)
+                print(f"Tool intent rate limited by {provider.name}; trying fallback.")
+                continue
             if response.status_code != 200:
                 print(
-                    f"Tool intent API error for {model}: status "
+                    f"Tool intent API error for {provider.name}/{model}: status "
                     f"{response.status_code}, body {response.text[:300]}"
                 )
                 continue
@@ -857,15 +927,15 @@ def classify_tool_intent(command, deadline=None):
             timing_log(
                 "tool_intent_checked",
                 started_at=classification_started_at,
-                detail=f"tool={intent[0] or 'none'}",
+                detail=f"provider={provider.name} model={model} tool={intent[0] or 'none'}",
             )
             return intent
         except ToolError as e:
-            print(f"Rejected invalid tool intent from {model}: {e}")
+            print(f"Rejected invalid tool intent from {provider.name}/{model}: {e}")
         except requests.exceptions.RequestException as e:
-            print(f"Tool intent request failed for {model}: {e}")
+            print(f"Tool intent request failed for {provider.name}/{model}: {e}")
         except (KeyError, IndexError, TypeError, ValueError) as e:
-            print(f"Could not read tool intent response from {model}: {e}")
+            print(f"Could not read tool intent response from {provider.name}/{model}: {e}")
     timing_log("tool_intent_checked", started_at=classification_started_at)
     return None, {}
 
