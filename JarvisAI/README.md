@@ -81,6 +81,7 @@ Set these optional values in `.env`:
 | `SUNDAY_PIPER_VOICE` | `en_US-lessac-medium` | Piper voice name downloaded into the voice directory. |
 | `SUNDAY_PIPER_DATA_DIR` | `voices` beside `assistant1.py` | Directory containing Piper voice files. |
 | `SUNDAY_WAKE_WORD_THRESHOLD` | `0.5` | openWakeWord detection threshold; tune for the microphone and room. |
+| `SUNDAY_MIC_DEVICE` | *(automatic)* | PyAudio device index or name substring. Automatic selection skips virtual/loopback devices and maps the chosen physical device by name to both audio backends. |
 | `SUNDAY_CONTACT_EMAIL` | *(unset)* | Optional contact included in the Nominatim User-Agent. |
 
 Provider model availability and quotas can change and vary by account. Groq's
@@ -150,8 +151,35 @@ The GUI and assistant exchange local append-only JSONL state events and
 atomically queued command files under `JarvisAI/`; this avoids losing rapid
 updates in the older single-snapshot status file. GUI settings are stored in
 the ignored `sunday_settings.json` and include wake-word threshold, voice
-speed, acknowledgement chime, always-on-top, and next-launch mini mode. Runtime
-events and assistant output are local in `sunday_events.jsonl` and `sunday.log`.
+speed, microphone device (blank for automatic selection, or a PyAudio device
+index/name), acknowledgement chime, always-on-top, and next-launch mini mode.
+Runtime events and assistant output are local in `sunday_events.jsonl` and
+`sunday.log`.
+
+Sunday selects one physical microphone for both PyAudio command capture and
+sounddevice wake-word detection. Automatic selection ignores names containing
+DroidCam, Oculus, Stereo Mix, Loopback, or Virtual. Set `SUNDAY_MIC_DEVICE` in
+`.env` to a PyAudio microphone index or a distinctive name substring if the
+default is not the desired mic; the GUI Settings field can override it. The
+wake listener opens the device at its native sounddevice rate and channels,
+then downmixes/resamples each block into exact 16 kHz, mono, signed int16
+1280-sample frames for openWakeWord. The speech recognizer calibrates its
+energy threshold from one second of measured room noise at startup. The
+microphone meter is updated during both wake-word listening and command capture.
+
+To list devices and inspect five seconds of RMS, peak, and Hey Jarvis model
+scores before starting Sunday:
+
+```powershell
+.\.venv\Scripts\python.exe mic_test.py
+```
+
+Say “Hey Jarvis” clearly several times while it records. An optional
+`--device 1` or `--device "Realtek"` overrides `SUNDAY_MIC_DEVICE` for that
+test. The diagnostic reports measured scores; use those results before changing
+`SUNDAY_WAKE_WORD_THRESHOLD` rather than guessing a new threshold. The GUI
+“Activate once” button remains available to capture a voice command without
+the wake word.
 
 ## Notes
 

@@ -18,6 +18,12 @@ from datetime import datetime
 from tools import ToolError, create_registry
 from tools.mail import set_email_summarizer
 from tools.registry import parse_intent
+from audio_devices import (
+    calibrated_energy_threshold,
+    discover_input_device,
+    pcm_rms_peak,
+    pcm_to_16k_mono,
+)
 
 # Windows consoles/pipes default to cp1252, which cannot print emoji log lines.
 for _stream in (sys.stdout, sys.stderr):
@@ -32,6 +38,8 @@ from providers import ProviderRouter
 provider_router = ProviderRouter.from_env()
 MEMORY_TURNS = max(1, int(os.getenv("SUNDAY_MEMORY_TURNS", "6")))
 WAKE_WORD_THRESHOLD = float(os.getenv("SUNDAY_WAKE_WORD_THRESHOLD", "0.5"))
+ENV_MIC_DEVICE_SETTING = os.getenv("SUNDAY_MIC_DEVICE", "").strip()
+MIC_DEVICE_SETTING = ENV_MIC_DEVICE_SETTING
 TURN_TIME_BUDGET_SECONDS = float(os.getenv("SUNDAY_TURN_TIME_BUDGET_SECONDS", "12"))
 MODEL_REQUEST_TIMEOUT_SECONDS = float(os.getenv("SUNDAY_MODEL_REQUEST_TIMEOUT_SECONDS", "5"))
 TOOL_CLASSIFIER_TIMEOUT_SECONDS = float(
@@ -77,6 +85,7 @@ command_id = 0
 status_file_lock = threading.Lock()
 gui_command_queue = queue.Queue()
 shutdown_event = threading.Event()
+microphone_reconfigure_event = threading.Event()
 speech_cancel_event = threading.Event()
 event_id = 0
 backend_session_id = uuid.uuid4().hex
@@ -94,6 +103,8 @@ turn_number = 0
 current_turn_started_at = None
 current_turn_deadline = None
 last_wake_word_at = None
+selected_microphone = None
+microphone_error = None
 
 AI_FALLBACK_RESPONSE = "Sorry, I didn't get a reply. Please try again."
 _NOT_SET = object()
@@ -236,6 +247,7 @@ def remaining_turn_seconds(deadline):
 
 def _process_gui_control(command):
     global mic_muted, WAKE_WORD_THRESHOLD, CHIME_ENABLED, VOICE_SPEED
+    global MIC_DEVICE_SETTING, selected_microphone
     command_type = command.get("type")
     if command_type == "stop_speech":
         interrupt_speech()
@@ -260,6 +272,10 @@ def _process_gui_control(command):
                 80, min(300, int(settings.get("voice_speed", VOICE_SPEED)))
             )
             CHIME_ENABLED = bool(settings.get("chime_enabled", CHIME_ENABLED))
+            if settings.get("mic_device") is not None:
+                MIC_DEVICE_SETTING = str(settings["mic_device"]).strip()
+                selected_microphone = None
+                microphone_reconfigure_event.set()
             if tts_engine is not None:
                 tts_engine.setProperty("rate", VOICE_SPEED)
             notify_gui("idle", mic_muted=mic_muted)
@@ -272,6 +288,39 @@ def _process_gui_control(command):
         notify_gui("clear_history")
         return
     gui_command_queue.put(command)
+
+
+def get_microphone_device():
+    """Resolve the same physical microphone for PyAudio and sounddevice."""
+    global selected_microphone
+    if selected_microphone is not None:
+        return selected_microphone
+
+    selected_microphone = discover_input_device(MIC_DEVICE_SETTING)
+    print(
+        f"🎙️ Microphone: {selected_microphone.name} "
+        f"(PyAudio {selected_microphone.pyaudio_index}, "
+        f"sounddevice {selected_microphone.sounddevice_index}, "
+        f"PyAudio {selected_microphone.sample_rate} Hz / "
+        f"sounddevice {selected_microphone.sounddevice_sample_rate} Hz, "
+        f"{selected_microphone.channels} channel(s))"
+    )
+    return selected_microphone
+
+
+class _MeteredAudioStream:
+    def __init__(self, stream, sample_width, callback):
+        self.stream = stream
+        self.sample_width = sample_width
+        self.callback = callback
+
+    def read(self, size):
+        data = self.stream.read(size)
+        self.callback(data, self.sample_width)
+        return data
+
+    def __getattr__(self, name):
+        return getattr(self.stream, name)
 
 
 def _gui_command_listener():
@@ -354,6 +403,16 @@ def _finish_speaking():
         timing_log("speech_finished")
         is_speaking = False
         notify_gui("idle")
+        reset_wake_word_model()
+
+
+def reset_wake_word_model():
+    reset = getattr(wakeword_model, "reset", None)
+    if callable(reset):
+        try:
+            reset()
+        except Exception as error:
+            print(f"Wake-word model state could not be reset: {error}")
 
 
 def interrupt_speech():
@@ -543,26 +602,58 @@ def speak_windows_sapi(text):
 
 # === SPEECH RECOGNITION ===
 def init_speech_recognition():
-    """Initialize speech recognition with optimized settings"""
-    global recognizer, is_listening
+    """Initialize speech capture on the selected mic and measure room noise."""
+    global recognizer, is_listening, microphone_error
     try:
+        import math
+
+        microphone = get_microphone_device()
         recognizer = sr.Recognizer()
-        recognizer.energy_threshold = 250
+        recognizer.energy_threshold = 0
         recognizer.dynamic_energy_threshold = True
+        recognizer.dynamic_energy_adjustment_damping = 0.15
+        recognizer.dynamic_energy_ratio = 1.5
         recognizer.pause_threshold = 0.6
         recognizer.non_speaking_duration = 0.4
         recognizer.phrase_time_limit = 8
         recognizer.operation_timeout = 5
-        with sr.Microphone() as source:
+        with sr.Microphone(
+            device_index=microphone.pyaudio_index,
+            sample_rate=microphone.sample_rate,
+            chunk_size=1024,
+        ) as source:
             is_listening = True
             notify_gui("listening")
-            recognizer.adjust_for_ambient_noise(source, duration=0.5)
+            print("🎚️ Measuring microphone background noise for 1 second...")
+            chunk_count = max(
+                1,
+                int(math.ceil(source.SAMPLE_RATE / source.CHUNK)),
+            )
+            total_squared = 0.0
+            total_samples = 0
+            for _ in range(chunk_count):
+                data = source.stream.read(source.CHUNK)
+                rms, _peak = pcm_rms_peak(data, source.SAMPLE_WIDTH)
+                sample_count = len(data) // source.SAMPLE_WIDTH
+                total_squared += rms * rms * sample_count
+                total_samples += sample_count
+            noise_rms = math.sqrt(total_squared / max(1, total_samples))
+            recognizer.energy_threshold = calibrated_energy_threshold(
+                noise_rms,
+                recognizer.dynamic_energy_ratio,
+            )
+            print(
+                f"🎚️ Background RMS={noise_rms:.0f}; "
+                f"speech threshold={recognizer.energy_threshold:.0f}"
+            )
         is_listening = False
         notify_gui("idle")
         print("✅ Speech Recognition initialized")
+        microphone_error = None
         return True
     except Exception as e:
         is_listening = False
+        microphone_error = str(e)
         notify_gui("idle")
         print(f"❌ Speech Recognition Error: {e}")
         return False
@@ -594,10 +685,29 @@ def listen_for_wake_word():
     """Listen continuously for the local Hey Jarvis wake phrase."""
     global is_listening, last_wake_word_at, pending_gui_command
 
-    if wakeword_model is None:
-        print("❌ Local wake-word model is not initialized.")
+    if microphone_reconfigure_event.is_set():
         return False
     if mic_muted or shutdown_event.is_set():
+        return False
+
+    try:
+        command = gui_command_queue.get_nowait()
+    except queue.Empty:
+        command = None
+    if command is not None:
+        if command.get("type") == "activate_once":
+            pending_gui_command = {"source": "voice"}
+            last_wake_word_at = time.monotonic()
+            timing_log("gui_activation_received")
+            return True
+        if command.get("type") == "send":
+            text = str(command.get("text", "")).strip()
+            if text:
+                pending_gui_command = {"source": "text", "text": text}
+                return True
+
+    if wakeword_model is None:
+        print("❌ Local wake-word model is not initialized; use Activate once.")
         return False
 
     wake_listening_started = time.monotonic()
@@ -607,17 +717,26 @@ def listen_for_wake_word():
         import numpy as np
         import sounddevice as sd
 
+        microphone = get_microphone_device()
+        reset_wake_word_model()
         print("👂 Listening locally for 'Hey Jarvis'...")
         with sd.InputStream(
-            samplerate=16000,
-            channels=1,
+            device=microphone.sounddevice_index,
+            samplerate=microphone.sounddevice_sample_rate,
+            channels=microphone.channels,
             dtype="int16",
-            blocksize=1280
+            blocksize=max(1, int(round(microphone.sounddevice_sample_rate * 0.08))),
         ) as stream:
             is_listening = True
             notify_gui("listening")
+            model_samples = []
+            input_blocksize = max(
+                1, int(round(microphone.sounddevice_sample_rate * 0.08))
+            )
             while True:
                 if shutdown_event.is_set() or mic_muted:
+                    break
+                if microphone_reconfigure_event.is_set():
                     break
                 try:
                     command = gui_command_queue.get_nowait()
@@ -633,24 +752,44 @@ def listen_for_wake_word():
                             break
                 except queue.Empty:
                     pass
-                audio, overflowed = stream.read(1280)
+                audio, overflowed = stream.read(input_blocksize)
                 if overflowed:
                     print("Wake-word audio buffer overflowed; a frame was dropped.")
-                samples = np.asarray(audio).reshape(-1).astype(np.int16, copy=False)
+                input_samples = np.asarray(audio)
+                sample_dtype = input_samples.dtype
+                converted = pcm_to_16k_mono(
+                    input_samples,
+                    microphone.sounddevice_sample_rate,
+                    microphone.channels,
+                    dtype_kind=sample_dtype.kind,
+                    dtype_bits=sample_dtype.itemsize * 8,
+                )
+                model_samples.extend(converted)
                 now = time.monotonic()
                 if now - last_meter_update >= 0.2:
-                    level = float(
-                        np.sqrt(np.mean(samples.astype(np.float32) ** 2)) / 32768.0
+                    rms, _peak = pcm_rms_peak(
+                        input_samples.astype(np.int16, copy=False).tobytes(),
+                        2,
                     )
                     notify_gui(
                         "listening",
-                        mic_level=max(0.0, min(1.0, level)),
+                        mic_level=max(0.0, min(1.0, rms / 4096.0)),
                         record_event=False,
                     )
                     last_meter_update = now
-                scores = wakeword_model.predict(samples)
-                if scores.get(wakeword_model_name, 0.0) >= WAKE_WORD_THRESHOLD:
-                    detected = True
+                while len(model_samples) >= 1280:
+                    frame = np.asarray(model_samples[:1280], dtype=np.int16)
+                    del model_samples[:1280]
+                    scores = wakeword_model.predict(frame)
+                    score = float(scores.get(wakeword_model_name, 0.0))
+                    if score >= WAKE_WORD_THRESHOLD:
+                        print(
+                            f"✅ Hey Jarvis detected (score={score:.3f}, "
+                            f"threshold={WAKE_WORD_THRESHOLD:.2f})"
+                        )
+                        detected = True
+                        break
+                if detected:
                     break
         is_listening = False
         if detected:
@@ -666,6 +805,8 @@ def listen_for_wake_word():
             print("Microphone muted; wake-word listening is paused.")
     except Exception as e:
         print(f"❌ Local wake-word error: {e}")
+        notify_gui("error", error=f"Microphone wake-word input failed: {e}")
+        time.sleep(1)
         return False
     finally:
         if is_listening:
@@ -719,11 +860,36 @@ def listen_for_command():
 
     capture_started_at = time.monotonic()
     recognized = False
+    last_meter_update = 0.0
     try:
-        with sr.Microphone() as source:
+        microphone = get_microphone_device()
+        with sr.Microphone(
+            device_index=microphone.pyaudio_index,
+            sample_rate=microphone.sample_rate,
+            chunk_size=1024,
+        ) as source:
             is_listening = True
             notify_gui("listening")
             print("🎤 Listening for command...")
+
+            def update_mic_meter(data, sample_width):
+                nonlocal last_meter_update
+                now = time.monotonic()
+                if now - last_meter_update < 0.2:
+                    return
+                rms, _peak = pcm_rms_peak(data, sample_width)
+                notify_gui(
+                    "listening",
+                    mic_level=max(0.0, min(1.0, rms / 4096.0)),
+                    record_event=False,
+                )
+                last_meter_update = now
+
+            source.stream = _MeteredAudioStream(
+                source.stream,
+                source.SAMPLE_WIDTH,
+                update_mic_meter,
+            )
             audio = recognizer.listen(source, timeout=8, phrase_time_limit=8)
         is_listening = False
         timing_log("speech_capture_finished", started_at=capture_started_at)
@@ -1302,8 +1468,11 @@ def main():
         print("❌ Speech recognition initialization failed")
         notify_gui(
             "error",
-            error="No microphone is available or speech recognition could not initialize.",
-            ai_response="Microphone unavailable. Connect or select a microphone, then restart Sunday.",
+            error=f"Microphone initialization failed: {microphone_error}",
+            ai_response=(
+                "Microphone unavailable. Check the selected input device and "
+                "restart Sunday."
+            ),
         )
         return
 
@@ -1311,9 +1480,11 @@ def main():
         notify_gui(
             "error",
             error="The local Hey Jarvis wake-word engine could not initialize.",
-            ai_response="Wake-word engine unavailable. Check the openWakeWord installation, then restart Sunday.",
+            ai_response=(
+                "Wake-word engine unavailable. Use Activate once to speak "
+                "without the wake word, or check openWakeWord and restart."
+            ),
         )
-        return
     
     if not provider_router.active_provider_names():
         has_provider_key = bool(provider_router.configured_provider_names())
@@ -1345,7 +1516,21 @@ def main():
                     continue
                 print("\n🌙 Waiting for wake phrase 'Hey Jarvis'...")
                 activated = listen_for_wake_word()
+                if microphone_reconfigure_event.is_set():
+                    microphone_reconfigure_event.clear()
+                    if not init_speech_recognition():
+                        notify_gui(
+                            "error",
+                            error=f"Microphone reconfiguration failed: {microphone_error}",
+                            ai_response=(
+                                "The selected microphone could not be opened. "
+                                "Check Settings and try again."
+                            ),
+                        )
+                        time.sleep(1)
+                    continue
                 if not activated:
+                    time.sleep(0.1)
                     continue
                 current_command = pending_gui_command
                 pending_gui_command = None

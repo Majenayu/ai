@@ -194,6 +194,27 @@ class ChatHistoryTests(unittest.TestCase):
 
 
 class GuiEventTests(unittest.TestCase):
+    def test_activate_once_bypasses_missing_wake_word_model(self):
+        commands = assistant1.queue.Queue()
+        commands.put({"type": "activate_once"})
+        assistant1.pending_gui_command = None
+
+        with (
+            patch.object(assistant1, "gui_command_queue", commands),
+            patch.object(assistant1, "wakeword_model", None),
+            patch.object(assistant1, "mic_muted", False),
+            patch.object(assistant1, "shutdown_event", assistant1.threading.Event()),
+            patch.object(assistant1, "timing_log"),
+        ):
+            activated = assistant1.listen_for_wake_word()
+
+        self.assertTrue(activated)
+        self.assertEqual(
+            assistant1.pending_gui_command,
+            {"source": "voice"},
+        )
+        assistant1.pending_gui_command = None
+
     def test_local_reply_reports_local_provider(self):
         with patch.object(assistant1, "notify_gui") as notify:
             answer = assistant1._publish_ai_reply("It is noon.", "local")

@@ -21,6 +21,7 @@ DEFAULT_SETTINGS = {
     "chime_enabled": True,
     "always_on_top": False,
     "start_minimized": False,
+    "mic_device": None,
 }
 COLORS = {
     "background": "#0a0a1a",
@@ -771,6 +772,7 @@ class SundayDashboard:
         chime_value = tk.BooleanVar(value=self.settings["chime_enabled"])
         top_value = tk.BooleanVar(value=self.settings["always_on_top"])
         mini_value = tk.BooleanVar(value=self.settings["start_minimized"])
+        mic_device_value = tk.StringVar(value=self.settings.get("mic_device") or "")
 
         ttk.Label(frame, text="Wake-word sensitivity", style="Sunday.TLabel").pack(anchor="w")
         ttk.Scale(
@@ -782,6 +784,14 @@ class SundayDashboard:
             frame, from_=80, to=300, variable=speed_value, orient=tk.HORIZONTAL,
             length=300,
         ).pack(fill=tk.X, pady=(2, 12))
+        ttk.Label(
+            frame,
+            text="Microphone device (blank=auto, PyAudio index, or name)",
+            style="Sunday.TLabel",
+        ).pack(anchor="w")
+        ttk.Entry(frame, textvariable=mic_device_value, width=42).pack(
+            fill=tk.X, pady=(2, 12)
+        )
         for label, variable in (
             ("Play acknowledgement chime", chime_value),
             ("Always on top", top_value),
@@ -796,6 +806,7 @@ class SundayDashboard:
                 "chime_enabled": chime_value.get(),
                 "always_on_top": top_value.get(),
                 "start_minimized": mini_value.get(),
+                "mic_device": mic_device_value.get().strip(),
             }
             self._apply_always_on_top()
             self.send_backend_command({
