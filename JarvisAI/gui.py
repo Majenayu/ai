@@ -1,4 +1,5 @@
 import json
+import math
 import os
 from pathlib import Path
 import queue
@@ -350,7 +351,7 @@ class SundayDashboard:
         self.clear_button.grid(row=0, column=3, sticky="ew", padx=(4, 0))
 
         self.mini_canvas = tk.Canvas(
-            self.root, width=150, height=150, bg="black",
+            self.root, width=160, height=160, bg="black",
             highlightthickness=0, bd=0,
         )
         self.mini_canvas.bind("<Button-1>", self._start_drag)
@@ -567,8 +568,79 @@ class SundayDashboard:
             "idle": COLORS["cyan"],
         }.get(action, COLORS["muted"])
 
+    @staticmethod
+    def _faded(color, alpha):
+        color = color.lstrip("#")
+        r, g, b = (int(color[i:i + 2], 16) for i in (0, 2, 4))
+        return f"#{int(r * alpha):02x}{int(g * alpha):02x}{int(b * alpha):02x}"
+
+    def _draw_mini_orb(self):
+        """Classic floating mini orb (from the original Sunday GUI), driven by live state."""
+        canvas = self.mini_canvas
+        if canvas is None or not canvas.winfo_exists():
+            return
+        canvas.delete("all")
+        now = time.time()
+        cx = cy = 80
+        action = self.state.get("action")
+        speaking = action == "speaking"
+        listening = action in {"listening", "recognizing"}
+        if speaking:
+            main, ring, glow = "#0040ff", "#4080ff", "#2060ff"  # blue
+        elif listening:
+            main, ring, glow = "#ff0040", "#ff4080", "#ff2060"  # red
+        elif action in {"offline", "error"}:
+            main, ring, glow = "#ffd700", "#ffe55c", "#ffd733"  # gold
+        else:
+            main, ring, glow = "#00ff88", "#40ffaa", "#20ff99"  # green
+        active = speaking or listening or action in {"thinking", "processing"}
+        offset = 0.0
+        if speaking or listening:
+            wave_speed = 35 if speaking else 20
+            for i in range(10 if speaking else 6):
+                phase = (now * wave_speed + i * 0.8) % (2 * math.pi)
+                wave_radius = 25 + (phase / (2 * math.pi)) * 70
+                alpha = max(0.1, 0.9 - phase / (2 * math.pi))
+                if wave_radius < 70:
+                    if speaking:
+                        wave_radius += math.sin(now * 40 + i) * 3
+                        width = max(2, int(6 * alpha))
+                    else:
+                        width = max(1, int(4 * alpha))
+                    canvas.create_oval(
+                        cx - wave_radius, cy - wave_radius, cx + wave_radius, cy + wave_radius,
+                        outline=self._faded(main, alpha), width=width,
+                    )
+            if speaking:
+                offset = math.sin(now * 25) * 2
+                pulse = 2 + abs(math.sin(now * 20)) * 2
+                for n in range(3):
+                    r = 38 + n * 5 + pulse
+                    if r < 65:
+                        canvas.create_oval(
+                            cx - r, cy - r, cx + r, cy + r,
+                            outline=self._faded(main, 0.7 - n * 0.2), width=2,
+                        )
+        elif action in {"thinking", "processing"}:
+            canvas.create_arc(
+                cx - 45, cy - 45, cx + 45, cy + 45,
+                start=(now * 240) % 360, extent=115, style=tk.ARC, outline=ring, width=3,
+            )
+        bx, by = cx + offset, cy + offset * 0.3
+        g = 45 + (4 if active else 0)
+        canvas.create_oval(bx - g, by - g, bx + g, by + g, outline=self._faded(glow, 0.3), width=1)
+        canvas.create_oval(bx - 38, by - 38, bx + 38, by + 38, outline=ring, width=2)
+        canvas.create_oval(bx - 30, by - 30, bx + 30, by + 30, fill=main, outline="white", width=2)
+        canvas.create_oval(bx - 25, by - 25, bx + 25, by + 25, outline="white", width=1)
+        canvas.create_text(bx, by - 2, text="SUN", fill="white", font=("Orbitron", 8, "bold"))
+        dot = 3 if active else 2
+        canvas.create_oval(bx - dot, by + 8 - dot, bx + dot, by + 8 + dot, fill="white", outline="")
+
     def _draw_orb(self):
-        canvas = self.mini_canvas if self.is_minimized else self.orb
+        if self.is_minimized:
+            self._draw_mini_orb()
+            return
+        canvas = self.orb
         if canvas is None or not canvas.winfo_exists():
             return
         canvas.delete("all")
@@ -613,7 +685,10 @@ class SundayDashboard:
     def _animate(self):
         if not self.closing:
             self._draw_orb()
-            self.root.after(150, self._animate)
+            fast = self.is_minimized and self.state.get("action") in {
+                "speaking", "listening", "recognizing", "thinking", "processing"
+            }
+            self.root.after(30 if fast else 150, self._animate)
 
     def _show_error(self, message):
         if message:
@@ -807,16 +882,30 @@ class SundayDashboard:
     def toggle_minimize(self, _event=None):
         if not self.is_minimized:
             self.is_minimized = True
+            self.saved_geometry = self.root.geometry()
             self.main_frame.grid_remove()
             self.root.overrideredirect(True)
+            self.root.configure(bg="black")
+            try:
+                self.root.wm_attributes("-transparentcolor", "black")  # Windows only
+            except tk.TclError:
+                pass
             self.root.attributes("-topmost", True)
-            self.root.geometry("150x150+40+40")
+            screen_width = self.root.winfo_screenwidth()
+            self.root.geometry(f"160x160+{screen_width - 170}+10")
             self.mini_canvas.place(x=0, y=0)
             self._draw_orb()
         else:
             self.is_minimized = False
             self.mini_canvas.place_forget()
+            try:
+                self.root.wm_attributes("-transparentcolor", "")
+            except tk.TclError:
+                pass
+            self.root.configure(bg=COLORS["background"])
             self.root.overrideredirect(False)
+            if getattr(self, "saved_geometry", None):
+                self.root.geometry(self.saved_geometry)
             self._apply_always_on_top()
             self.main_frame.grid()
             self._draw_orb()
