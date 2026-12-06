@@ -168,6 +168,10 @@ def list_live_models(provider_name, api_key, timeout=3.0):
 
 
 if __name__ == "__main__":
+    import os
+    from dotenv import load_dotenv
+
+    load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
     router = ProviderRouter.from_env()
     for name in router.order:
         provider = router.providers.get(name)
