@@ -85,3 +85,12 @@ exactly "yes" aloud after Sunday asks for confirmation; typing confirmation in
 text mode is not accepted. Screenshots are saved locally in the ignored
 `screenshots/` directory. App control requires Windows and the configured
 packages in `requirements.txt`.
+
+Map tools use OpenStreetMap Nominatim for geocoding, the public OSRM demo
+server for driving routes, and Overpass for nearby amenities. These services
+need no API key or account, but are public community services with usage
+policies, shared location queries, and no uptime guarantee. Nominatim requests
+are serialized and limited to at most one per second. Set the optional
+`SUNDAY_CONTACT_EMAIL` to include a contact address in the Nominatim
+User-Agent. Do not use the free endpoints for high-volume or business-critical
+traffic.
