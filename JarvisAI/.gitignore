@@ -18,3 +18,7 @@ voices/
 screenshots/
 temp/
 *.log
+credentials.json
+credentials.json.*
+token.json
+token.json.*

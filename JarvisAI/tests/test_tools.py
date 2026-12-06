@@ -53,12 +53,27 @@ class ConfirmationTests(unittest.TestCase):
             patch.object(assistant1.tool_registry, "run") as run,
         ):
             self.assertTrue(assistant1.handle_system_command("shut down", "voice"))
-            speak.assert_called_once_with("Please say yes to confirm shutdown, or no to cancel.")
+            speak.assert_called_once_with(
+                "Please say yes to shut down this computer, or no to cancel."
+            )
             run.assert_not_called()
             assistant1.handle_system_command("yes", "text")
             run.assert_not_called()
             assistant1.handle_system_command("yes", "voice")
             run.assert_called_once_with("shutdown", {})
+
+    def test_expired_confirmation_cannot_execute(self):
+        with (
+            patch.object(assistant1, "classify_tool_intent", return_value=("shutdown", {})),
+            patch.object(assistant1, "speak"),
+            patch.object(assistant1.tool_registry, "run") as run,
+            patch.object(assistant1.time, "monotonic", side_effect=[100.0, 131.0]),
+        ):
+            assistant1.handle_system_command("shut down", "voice")
+            assistant1.handle_system_command("yes", "voice")
+
+        run.assert_not_called()
+        self.assertIsNone(assistant1.pending_confirmation)
 
     def test_sensitive_action_is_not_staged_from_text_mode(self):
         with (
@@ -81,7 +96,7 @@ class ConfirmationTests(unittest.TestCase):
             assistant1.handle_system_command("close Chrome", "voice")
             run.assert_not_called()
             speak.assert_called_once_with(
-                "Please say yes to confirm close_window, or no to cancel."
+                "Please say yes to close the chrome window, or no to cancel."
             )
             assistant1.handle_system_command("yes", "voice")
             run.assert_called_once_with("close_window", {"app": "chrome"})

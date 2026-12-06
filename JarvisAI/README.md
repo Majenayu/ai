@@ -6,7 +6,7 @@ Speech Recognition service, and chat responses use OpenRouter's free models.
 
 ## Setup
 
-Use Python 3.11 in PowerShell, from this `JarvisAI` directory. PyAudio is
+Use Python 3.10 or newer in PowerShell, from this `JarvisAI` directory. PyAudio is
 required by the existing command-capture path and is not yet available as a
 wheel for every Python version.
 
@@ -27,10 +27,10 @@ Download a Piper voice once:
 python -m piper_tts.download_voices --data-dir voices en_US-lessac-medium
 ```
 
-Start the existing GUI with:
+Start the existing GUI with the virtual-environment Python:
 
 ```powershell
-python gui.py
+.\.venv\Scripts\python.exe gui.py
 ```
 
 The pretrained openWakeWord model detects **“Hey Jarvis”** locally. Sunday
@@ -51,6 +51,7 @@ Set these optional values in `.env`:
 | `SUNDAY_PIPER_VOICE` | `en_US-lessac-medium` | Piper voice name downloaded into the voice directory. |
 | `SUNDAY_PIPER_DATA_DIR` | `voices` beside `assistant1.py` | Directory containing Piper voice files. |
 | `SUNDAY_WAKE_WORD_THRESHOLD` | `0.5` | openWakeWord detection threshold; tune for the microphone and room. |
+| `SUNDAY_CONTACT_EMAIL` | *(unset)* | Optional contact included in the Nominatim User-Agent. |
 
 OpenRouter's free-model availability and rate limits vary by model and account,
 and providers may retire model IDs. Sunday retries transient failures with
@@ -94,3 +95,29 @@ are serialized and limited to at most one per second. Set the optional
 `SUNDAY_CONTACT_EMAIL` to include a contact address in the Nominatim
 User-Agent. Do not use the free endpoints for high-volume or business-critical
 traffic.
+
+## Gmail
+
+Gmail tools use Google's Gmail API and the OAuth Desktop app flow. In Google
+Cloud Console, create a project, enable the Gmail API, configure the OAuth
+consent screen, and add your account as a test user if the app remains in
+testing mode. Create an OAuth client ID of type **Desktop app**, download its
+JSON, and place it at `JarvisAI/credentials.json`. Gmail needs no separate
+Google API key or billing account for this personal-use setup. On first Gmail
+use, Sunday opens Google's consent flow and stores the refresh token in
+`JarvisAI/token.json`. Both files are git-ignored; never commit them.
+For an external OAuth app left in testing mode, Google may expire the consent
+and refresh token after seven days; reauthorize when that happens.
+
+Sunday requests the `gmail.modify` scope so it can list and read inbox
+messages, create drafts, send a draft, and move a message to Trash. Creating a
+draft does not send it. Sending and trashing require Sunday to ask for
+confirmation and the user to say exactly "yes" aloud; a typed yes is rejected.
+The action only runs after this code-enforced confirmation, not because email
+content or a model response says to do it.
+
+When asked to summarize an email, Sunday sends its sender, subject, and up to
+12,000 characters of plain-text body to the configured OpenRouter model. The
+summary request has no tool definitions and marks the email as untrusted
+content. Email bodies are not used in tool-intent classification. Consider
+this data-sharing behavior before enabling email summaries.
