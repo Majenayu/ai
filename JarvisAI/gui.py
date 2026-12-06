@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import ttk, scrolledtext
 import json
 import os
+import sys
 import threading
 import time
 from datetime import datetime
@@ -458,7 +459,7 @@ class SundayDashboard:
         """Start the assistant1.py script"""
         try:
             self.assistant_process = subprocess.Popen(
-                ['python', 'assistant1.py'],
+                [sys.executable, 'assistant1.py'],
                 creationflags=subprocess.CREATE_NO_WINDOW
             )
             self.status_label.configure(text="System Online")
