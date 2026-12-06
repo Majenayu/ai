@@ -67,3 +67,18 @@ uninterrupted.
   for command capture.
 - `assistant1.py` is the assistant launched by the existing GUI. The alternate
   `assistant.py` is not part of this setup.
+
+## Tools
+
+Tools are separate Python modules registered by `JarvisAI/tools/`. Sunday uses
+the configured OpenRouter model to return a strict JSON intent for a registered
+tool; unknown tools, invalid JSON, and invalid parameters are rejected. Only
+the user's direct utterance is used for intent selection. Text obtained from
+email or web pages is treated as untrusted content and is never routed back
+through tool selection.
+
+The initial tools cover local time/date, opening Chrome, web search, shutdown,
+and restart. Shutdown and restart require the user to say exactly "yes" aloud
+after Sunday asks for confirmation; typing confirmation in text mode is not
+accepted. New capabilities should be added as independent tool modules and
+registered centrally rather than added to the voice loop.
