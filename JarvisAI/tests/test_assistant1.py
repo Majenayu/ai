@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -244,6 +245,40 @@ class GuiEventTests(unittest.TestCase):
         self.assertEqual(events[0]["user_command"], "First")
         self.assertEqual(events[1]["ai_response"], "Second")
         self.assertNotEqual(events[0]["session_id"], "")
+
+    def test_status_event_includes_resolved_microphone_name(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            event_path = os.path.join(temp_dir, "events.jsonl")
+            with (
+                patch.dict(os.environ, {"SUNDAY_EVENT_FILE": event_path}),
+                patch.object(
+                    assistant1,
+                    "selected_microphone",
+                    SimpleNamespace(name="Realtek Microphone Array"),
+                ),
+            ):
+                assistant1.notify_gui("listening", mic_level=0.25)
+
+            with open(event_path, encoding="utf-8") as event_file:
+                event = json.loads(event_file.readline())
+
+        self.assertEqual(event["mic_device"], "Realtek Microphone Array")
+
+    def test_settings_can_clear_mic_override_and_reselect_automatically(self):
+        with (
+            patch.object(assistant1, "MIC_DEVICE_SETTING", "Realtek"),
+            patch.object(assistant1, "selected_microphone", object()),
+            patch.object(assistant1, "microphone_reconfigure_event") as reconfigure,
+            patch.object(assistant1, "notify_gui"),
+        ):
+            assistant1._process_gui_control({
+                "type": "settings",
+                "settings": {"mic_device": None},
+            })
+
+            self.assertEqual(assistant1.MIC_DEVICE_SETTING, "")
+            self.assertIsNone(assistant1.selected_microphone)
+            reconfigure.set.assert_called_once_with()
 
     def test_missing_provider_key_stays_in_error_state(self):
         router = Mock()

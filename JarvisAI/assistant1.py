@@ -189,6 +189,11 @@ def notify_gui(
                 'response_ms': response_ms,
                 'mic_level': mic_level,
                 'mic_muted': mic_muted,
+                'mic_device': (
+                    selected_microphone.name
+                    if selected_microphone is not None
+                    else None
+                ),
                 'error': error,
                 'session_id': backend_session_id,
             }
@@ -272,8 +277,8 @@ def _process_gui_control(command):
                 80, min(300, int(settings.get("voice_speed", VOICE_SPEED)))
             )
             CHIME_ENABLED = bool(settings.get("chime_enabled", CHIME_ENABLED))
-            if settings.get("mic_device") is not None:
-                MIC_DEVICE_SETTING = str(settings["mic_device"]).strip()
+            if "mic_device" in settings:
+                MIC_DEVICE_SETTING = str(settings["mic_device"] or "").strip()
                 selected_microphone = None
                 microphone_reconfigure_event.set()
             if tts_engine is not None:

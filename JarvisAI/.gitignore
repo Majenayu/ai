@@ -15,7 +15,9 @@ sunday_status.json
 sunday_events.jsonl
 sunday_commands/
 sunday_window_commands/
+sunday_hud_control/
 sunday_settings.json
+sunday_hud_error.json
 chat_history.json
 *.wav
 voices/

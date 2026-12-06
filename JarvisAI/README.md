@@ -138,23 +138,46 @@ must be checked on the target PC.
 
 ## Desktop interface
 
-The Tkinter GUI uses a resizable, non-fullscreen layout and displays separate
-timestamped conversation bubbles. It follows backend state events, shows
-provider/model and response duration, reflects the live wake-listener mic level,
-and displays a confirmation countdown for actions that require a spoken yes.
-Typed messages use the same tool dispatcher as voice input; a typed yes cannot
-confirm a protected action. “Activate once” opens the mic for one voice request,
-“Deactivate mic” pauses microphone listening, and “Stop speech” interrupts
-active playback. The draggable mini orb restores on double-click.
+On Windows, `gui.py` starts the assistant and the full-size local WebView HUD
+as separate processes. Install the
+[Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
+if it is not already available. The HTML, CSS, JavaScript, and licensed fonts
+are bundled under `ui/`; the HUD makes no CDN requests. `pywebview` hosts the
+local page, and `psutil` provides host CPU/RAM and assistant uptime telemetry.
 
-The GUI and assistant exchange local append-only JSONL state events and
-atomically queued command files under `JarvisAI/`; this avoids losing rapid
-updates in the older single-snapshot status file. GUI settings are stored in
-the ignored `sunday_settings.json` and include wake-word threshold, voice
-speed, microphone device (blank for automatic selection, or a PyAudio device
-index/name), acknowledgement chime, always-on-top, and next-launch mini mode.
-Runtime events and assistant output are local in `sunday_events.jsonl` and
-`sunday.log`.
+The HUD reads backend events and history and writes commands through the
+existing local JSON files. Typed messages use the same tool dispatcher as
+voice input; a typed “yes” cannot confirm a protected action. “Activate” opens
+the microphone for one voice request, “Mute mic” toggles microphone listening,
+and “Stop speech” interrupts active playback. The confirmation panel uses the
+backend action and expiry time. Provider/model, response duration, turn timing,
+microphone device/level, uptime, and host resource values show a dash when the
+backend has no value to report.
+
+The classic draggable Tk mini orb is retained. The HUD's Mini button hides the
+WebView and shows the orb; double-clicking the orb restores the HUD. If
+`pywebview` or WebView2 cannot start, Sunday shows the existing Tk interface
+with a startup error and Restart control instead. Closing the HUD or fallback
+interface shuts down the assistant process.
+
+Run the explicitly labelled visual demo without starting the assistant:
+
+```powershell
+.\.venv\Scripts\python.exe hud.py --demo
+.\.venv\Scripts\python.exe hud.py --demo --demo-state speaking
+```
+
+Demo data is synthetic and cannot send commands or change settings. The
+captured state previews at 1366×768 and 1920×1080 are in `ui/screenshots/`.
+The original design brief, inspiration references, and bundled-font license
+notices are in `ui/DESIGN.md` and `ui/THIRD_PARTY_NOTICES.md`.
+
+HUD settings are saved locally in the ignored `sunday_settings.json`. They
+include wake-word threshold, voice speed, microphone device (blank for
+automatic selection, or a PyAudio device index/name), acknowledgement chime,
+always-on-top, start minimized, and reduced motion. Backend state events,
+commands, and assistant output stay local in `sunday_events.jsonl`,
+`sunday_commands/`, and `sunday.log`.
 
 Sunday selects one physical microphone for both PyAudio command capture and
 sounddevice wake-word detection. Automatic selection ignores names containing
@@ -187,7 +210,7 @@ the wake word.
   Piper voice once; both are used locally after setup.
 - A microphone is required for voice mode. `SpeechRecognition` uses PyAudio
   for command capture.
-- `assistant1.py` is the assistant launched by the existing GUI. The alternate
+- `assistant1.py` is the assistant launched by the desktop UI. The alternate
   `assistant.py` is not part of this setup.
 
 ## Tools
