@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>S.U.N.D.A.Y. // Control System</title>
+  <link rel="stylesheet" href="hud.css">
+  <script defer src="hud.js"></script>
+</head>
+<body data-state="idle">
+  <div class="hud-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">S</div>
+        <div>
+          <div class="brand-title">S.U.N.D.A.Y.</div>
+          <div class="brand-subtitle">PERSONAL INTELLIGENCE SYSTEM</div>
+        </div>
+      </div>
+      <div class="topbar-center">
+        <span class="live-indicator" id="connectionDot"></span>
+        <span id="connectionLabel">CONNECTING</span>
+        <span class="topbar-divider"></span>
+        <span id="modeLabel">VOICE MODE</span>
+      </div>
+      <div class="topbar-right">
+        <span id="dateText">—</span>
+        <span class="clock" id="clockText">--:--:--</span>
+        <button class="icon-button" id="miniButton" title="Show classic mini orb" aria-label="Show mini orb">◉</button>
+        <button class="icon-button close-button" id="closeButton" title="Close Sunday" aria-label="Close Sunday">×</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="panel conversation-panel" aria-label="Conversation">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">01 / INTERFACE</span>
+            <h1>Conversation</h1>
+          </div>
+          <button class="quiet-button" id="clearButton" title="Clear conversation">CLEAR</button>
+        </div>
+        <div class="conversation-scroll" id="conversationScroll">
+          <div class="conversation-list" id="conversationList">
+            <div class="empty-chat">
+              <div class="empty-chat-mark">S</div>
+              <div class="empty-chat-title">SESSION READY</div>
+              <div class="empty-chat-subtitle">Speak after the wake phrase or type a message below.</div>
+            </div>
+          </div>
+        </div>
+        <div class="conversation-foot">
+          <span class="tiny-dot"></span>
+          <span>LOCAL SESSION</span>
+          <span class="foot-rule"></span>
+          <span id="messageCount">0 MESSAGES</span>
+        </div>
+      </section>
+
+      <section class="core-panel" aria-label="Assistant state">
+        <div class="core-topline">
+          <span class="eyebrow">02 / CORE SYSTEM</span>
+          <span class="core-coordinate">LOCAL &nbsp; / &nbsp; EVENT-DRIVEN</span>
+        </div>
+        <div class="core-stage">
+          <canvas id="coreCanvas" aria-label="Live assistant state visualizer"></canvas>
+          <div class="core-label">
+            <span class="core-state" id="coreState">READY</span>
+            <span class="core-caption" id="coreCaption">AWAITING INPUT</span>
+          </div>
+          <div class="thinking-budget hidden" id="thinkingBudget">
+            <div><span>TURN BUDGET</span><strong id="thinkingElapsed">0.0 / 12 s</strong></div>
+            <div class="thinking-track"><span id="thinkingProgress"></span></div>
+          </div>
+        </div>
+        <div class="core-readout">
+          <div class="readout-block">
+            <span class="eyebrow">INPUT LEVEL</span>
+            <div class="signal-meter"><span id="signalFill"></span></div>
+            <span class="readout-value" id="signalValue">—</span>
+          </div>
+          <div class="readout-block align-right">
+            <span class="eyebrow">WAKE PHRASE</span>
+            <span class="readout-value">HEY JARVIS</span>
+          </div>
+        </div>
+        <div class="confirmation-card hidden" id="confirmationCard">
+          <span class="confirm-symbol">!</span>
+          <div>
+            <span class="eyebrow">VOICE CONFIRMATION REQUIRED</span>
+            <div id="confirmationText">—</div>
+          </div>
+          <span class="confirm-countdown" id="confirmationCountdown">—</span>
+        </div>
+        <div class="error-card hidden" id="errorCard">
+          <span class="error-symbol">×</span>
+          <div class="error-copy">
+            <span class="eyebrow">SYSTEM NOTICE</span>
+            <div id="errorText">—</div>
+          </div>
+          <button class="button button-danger" id="restartButton">RESTART</button>
+        </div>
+      </section>
+
+      <aside class="panel telemetry-panel" aria-label="System telemetry">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">03 / TELEMETRY</span>
+            <h2>System status</h2>
+          </div>
+          <span class="telemetry-live"><span class="tiny-dot"></span> LIVE</span>
+        </div>
+
+        <div class="telemetry-section provider-section">
+          <span class="eyebrow">AI PROVIDER</span>
+          <div class="provider-name" id="providerName">—</div>
+          <div class="model-name" id="modelName">MODEL UNAVAILABLE</div>
+        </div>
+
+        <div class="metric-row">
+          <div class="metric-cell">
+            <span class="eyebrow">LAST RESPONSE</span>
+            <span class="metric-value" id="responseTime">—</span>
+          </div>
+          <div class="metric-cell">
+            <span class="eyebrow">MODE</span>
+            <span class="metric-value metric-small" id="modeValue">—</span>
+          </div>
+        </div>
+
+        <div class="telemetry-section">
+          <div class="section-title">
+            <span class="eyebrow">TURN TIMING</span>
+            <span class="section-note">LAST TURN</span>
+          </div>
+          <div class="timing-list">
+            <div><span>RECOGNIZED</span><strong id="recognizedTime">—</strong></div>
+            <div><span>AI REPLY</span><strong id="aiReplyTime">—</strong></div>
+            <div><span>SPEECH START</span><strong id="speechStartTime">—</strong></div>
+          </div>
+        </div>
+
+        <div class="telemetry-section mic-section">
+          <div class="section-title">
+            <span class="eyebrow">MICROPHONE</span>
+            <span class="mic-status" id="micStatus">OFF</span>
+          </div>
+          <div class="device-name" id="micDevice">—</div>
+          <div class="meter-track"><span id="micMeter"></span></div>
+          <div class="meter-scale"><span>INPUT LEVEL</span><strong id="micLevelText">—</strong></div>
+        </div>
+
+        <div class="metric-row compact-row">
+          <div class="metric-cell">
+            <span class="eyebrow">ASSISTANT UPTIME</span>
+            <span class="metric-value metric-small" id="uptimeValue">—</span>
+          </div>
+          <div class="metric-cell">
+            <span class="eyebrow">WAKE WORD</span>
+            <span class="metric-value metric-small">HEY JARVIS</span>
+          </div>
+        </div>
+
+        <div class="telemetry-section resources">
+          <div class="section-title">
+            <span class="eyebrow">HOST RESOURCES</span>
+            <span class="section-note">2 SEC REFRESH</span>
+          </div>
+          <div class="resource-row">
+            <span>CPU</span>
+            <div class="resource-track"><span id="cpuBar"></span></div>
+            <strong id="cpuValue">—</strong>
+          </div>
+          <div class="resource-row">
+            <span>RAM</span>
+            <div class="resource-track"><span id="ramBar"></span></div>
+            <strong id="ramValue">—</strong>
+          </div>
+        </div>
+
+        <div class="telemetry-footer">
+          <span class="tiny-dot"></span>
+          <span>LOCAL PROCESS</span>
+          <span class="foot-rule"></span>
+          <span id="connectionDetail">—</span>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="command-dock">
+      <div class="command-label">
+        <span class="eyebrow">COMMAND LINE</span>
+        <span class="command-hint">ENTER TO TRANSMIT</span>
+      </div>
+      <div class="command-input-wrap">
+        <span class="input-prompt" aria-hidden="true">›</span>
+        <input id="commandInput" type="text" autocomplete="off" maxlength="2000"
+          placeholder="Ask Sunday anything…" aria-label="Type a message">
+        <button class="button button-primary" id="sendButton">SEND <span>↗</span></button>
+      </div>
+      <div class="dock-actions">
+        <button class="dock-button" id="activateButton"><span class="button-glyph">◉</span> ACTIVATE</button>
+        <button class="dock-button" id="muteButton"><span class="button-glyph">◌</span> MUTE MIC</button>
+        <button class="dock-button" id="stopButton"><span class="button-glyph">■</span> STOP SPEECH</button>
+        <button class="dock-button" id="settingsButton"><span class="button-glyph">⚙</span> SETTINGS</button>
+      </div>
+    </footer>
+
+    <div class="demo-ribbon hidden" id="demoRibbon">DEMO MODE · SYNTHETIC VISUAL DATA</div>
+    <div class="toast hidden" id="toast"></div>
+  </div>
+
+  <dialog class="settings-dialog" id="settingsDialog">
+    <form method="dialog" id="settingsForm">
+      <div class="dialog-heading">
+        <div><span class="eyebrow">LOCAL CONFIGURATION</span><h2>Settings</h2></div>
+        <button class="icon-button" value="cancel" aria-label="Close settings">×</button>
+      </div>
+      <label class="setting-row">
+        <span>Wake-word sensitivity <strong id="thresholdValue">0.50</strong></span>
+        <input type="range" min="0.05" max="0.99" step="0.01" id="thresholdSetting">
+      </label>
+      <label class="setting-row">
+        <span>Voice speed <strong id="speedValue">160</strong></span>
+        <input type="range" min="80" max="300" step="1" id="speedSetting">
+      </label>
+      <label class="setting-row text-setting">
+        <span>Microphone device <small>blank uses the default physical mic</small></span>
+        <input type="text" id="micDeviceSetting" placeholder="PyAudio index or device name">
+      </label>
+      <div class="setting-checks">
+        <label><input type="checkbox" id="chimeSetting"> Acknowledgement chime</label>
+        <label><input type="checkbox" id="topSetting"> Always on top</label>
+        <label><input type="checkbox" id="miniSetting"> Start minimized</label>
+        <label><input type="checkbox" id="motionSetting"> Reduced motion</label>
+      </div>
+      <div class="dialog-actions">
+        <button class="button button-quiet" value="cancel">CANCEL</button>
+        <button class="button button-primary" id="saveSettingsButton" value="save">SAVE SETTINGS</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
