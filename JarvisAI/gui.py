@@ -1,644 +1,880 @@
-import tkinter as tk
-from tkinter import ttk, scrolledtext
 import json
 import os
+from pathlib import Path
+import queue
+import subprocess
 import sys
 import threading
 import time
-from datetime import datetime
-import subprocess
-from PIL import Image, ImageTk
-import queue
-import math
-import random
+import tkinter as tk
+from tkinter import ttk
+import uuid
 
-# === Enhanced JARVIS-Inspired Dashboard with Vibrating Circular Button and Conversation Log ===
+from gui_state import event_message, reduce_status
+
+
+BASE_DIR = Path(__file__).resolve().parent
+DEFAULT_SETTINGS = {
+    "wake_word_threshold": 0.5,
+    "voice_speed": 160,
+    "chime_enabled": True,
+    "always_on_top": False,
+    "start_minimized": False,
+}
+COLORS = {
+    "background": "#0a0a1a",
+    "surface": "#111a2b",
+    "panel": "#162238",
+    "cyan": "#00e5ee",
+    "green": "#33ffbb",
+    "text": "#d9f7ff",
+    "muted": "#8192a8",
+    "warning": "#b9a36b",
+    "user_bubble": "#153a4a",
+    "assistant_bubble": "#17273a",
+    "error": "#a65a62",
+}
+
+
 class SundayDashboard:
     def __init__(self, root):
         self.root = root
-        self.root.title("Sunday Assistant - JARVIS Interface")
-        self.root.attributes('-fullscreen', True)  # Full-screen mode
-        self.root.configure(bg="#0a0a1a")
-        
-        # Queue for thread-safe updates
-        self.queue = queue.Queue()
-        
-        # Status file for communication with assistant
-        self.status_file = "sunday_status.json"
-        os.environ['SUNDAY_STATUS_FILE'] = self.status_file
-        
-        # Animation variables
-        self.vibration_active = False
-        self.vibration_offset = 0
-        self.animation_time = 0
-        self.particles = []
-        self.is_speaking = False
-        self.is_listening = False
-        self.is_minimized = False
-        self.drag_start_x = 0
-        self.drag_start_y = 0
-        self.last_user_input = None  # Track last user input
-        self.last_ai_response = None  # Track last AI response
-        self.last_timestamp = 0  # Track last processed timestamp
-        
-        # Initialize GUI elements
-        self.setup_styles()
-        self.create_widgets()
-        
-        # Start assistant process
-        self.assistant_process = None
-        self.start_assistant()
-        
-        # Start animations and status monitoring
-        self.animate_button()
-        self.animate_particles()
-        self.monitor_status()
-        
-        # Handle window close
+        self.root.title("Sunday Assistant")
+        self.root.configure(bg=COLORS["background"])
         self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
-        self.root.bind('<Escape>', lambda e: self.on_closing())  # Exit fullscreen with Escape
+        self.root.bind("<Escape>", lambda _event: self.on_closing())
+        self._set_initial_geometry()
 
-    def setup_styles(self):
-        """Configure enhanced JARVIS-inspired styles"""
+        self.status_file = str(BASE_DIR / "sunday_status.json")
+        self.event_file = str(BASE_DIR / "sunday_events.jsonl")
+        self.commands_dir = BASE_DIR / "sunday_commands"
+        self.settings_file = BASE_DIR / "sunday_settings.json"
+        self.log_file = BASE_DIR / "sunday.log"
+        self._prepare_runtime_paths()
+
+        self.settings = self._load_settings()
+        self.state = {
+            "action": "offline",
+            "label": "Offline",
+            "provider": None,
+            "model": None,
+            "response_ms": None,
+            "mic_level": 0.0,
+            "mic_muted": False,
+            "confirmation": None,
+            "error": None,
+        }
+        self.process = None
+        self.log_stream = None
+        self.event_offset = self._file_size(self.event_file)
+        self.seen_messages = set()
+        self.auto_scroll = True
+        self.is_minimized = False
+        self.drag_origin = None
+        self.closing = False
+        self.restart_after_exit = False
+        self.command_sequence = 0
+        self.outgoing_commands = queue.Queue()
+        self._build_ui()
+        self._load_history()
+        threading.Thread(target=self._command_writer, daemon=True).start()
+        self.start_assistant()
+        self._apply_always_on_top()
+        self.root.after(100, self.poll_backend)
+        self.root.after(150, self._animate)
+        self.root.after(100, self._update_confirmation_countdown)
+        if self.settings["start_minimized"]:
+            self.root.after(200, self.toggle_minimize)
+
+    def _set_initial_geometry(self):
+        self.root.update_idletasks()
+        screen_width = self.root.winfo_screenwidth()
+        screen_height = self.root.winfo_screenheight()
+        width = min(1100, max(760, screen_width - 40))
+        height = min(740, max(520, screen_height - 80))
+        self.root.geometry(f"{width}x{height}")
+        self.root.minsize(min(760, width), min(520, height))
+
+    def _prepare_runtime_paths(self):
+        self.root_dir_env = {
+            "SUNDAY_STATUS_FILE": self.status_file,
+            "SUNDAY_EVENT_FILE": self.event_file,
+            "SUNDAY_COMMANDS_DIR": str(self.commands_dir),
+            "SUNDAY_SETTINGS_FILE": str(self.settings_file),
+        }
+        self.commands_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            Path(self.status_file).write_text("", encoding="utf-8")
+        except OSError as error:
+            print(f"Could not initialize status file: {error}")
+
+    @staticmethod
+    def _file_size(path):
+        try:
+            return os.path.getsize(path)
+        except OSError:
+            return 0
+
+    def _load_settings(self):
+        try:
+            raw = json.loads(self.settings_file.read_text(encoding="utf-8"))
+            settings = {**DEFAULT_SETTINGS, **raw}
+            settings["wake_word_threshold"] = max(
+                0.05, min(0.99, float(settings["wake_word_threshold"]))
+            )
+            settings["voice_speed"] = max(
+                80, min(300, int(settings["voice_speed"]))
+            )
+            for key in ("chime_enabled", "always_on_top", "start_minimized"):
+                settings[key] = bool(settings[key])
+            return settings
+        except FileNotFoundError:
+            return dict(DEFAULT_SETTINGS)
+        except (OSError, ValueError, TypeError, json.JSONDecodeError) as error:
+            print(f"Could not read Sunday settings: {error}")
+            return dict(DEFAULT_SETTINGS)
+
+    def _load_history(self):
+        history_file = BASE_DIR / "chat_history.json"
+        try:
+            entries = json.loads(history_file.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            print(f"Could not load conversation history: {error}")
+            return
+        if not isinstance(entries, list):
+            return
+        for entry_index, entry in enumerate(entries):
+            if not isinstance(entry, dict):
+                continue
+            timestamp = entry.get("timestamp", "")
+            if entry.get("user_command"):
+                message = event_message({
+                    "action": entry.get("type", "idle"),
+                    "user_command": entry["user_command"],
+                })
+                if message:
+                    message["timestamp"] = str(timestamp)
+                    message["command_id"] = ("history", entry_index, "user")
+                    self._add_message(message)
+            if entry.get("ai_response"):
+                message = event_message({
+                    "action": entry.get("type", "idle"),
+                    "ai_response": entry["ai_response"],
+                })
+                if message:
+                    message["timestamp"] = str(timestamp)
+                    message["command_id"] = ("history", entry_index, "assistant")
+                    self._add_message(message)
+
+    def _build_ui(self):
         style = ttk.Style()
-        style.theme_use('clam')
-        
-        # Configure styles
-        style.configure('TFrame', background='#0a0a1a')
-        style.configure('TLabel', background='#0a0a1a', foreground='#00eeff', font=('Orbitron', 14))
-        style.configure('Header.TLabel', font=('Orbitron', 32, 'bold'), foreground='#00ffcc')
-        style.configure('Status.TLabel', font=('Orbitron', 18), foreground='#33ffcc')
-        style.configure('TButton', 
-                       background='#00ccff', 
-                       foreground='#000000',
-                       font=('Orbitron', 14, 'bold'),
-                       padding=15,
-                       borderwidth=0)
-        style.map('TButton',
-                 background=[('active', '#00aaff')],
-                 foreground=[('active', '#000000')])
-        
-        # Custom style for indicators and titlebar buttons
-        style.configure('Indicator.TFrame', background='#0a0a1a')
-        style.configure('Titlebar.TButton',
-                       background='#0a0a1a',
-                       foreground='#00eeff',
-                       font=('Orbitron', 12))
-        style.map('Titlebar.TButton',
-                 background=[('active', '#1a1a2a')],
-                 foreground=[('active', '#33ffcc')])
-
-    def create_widgets(self):
-        """Create and layout enhanced JARVIS-inspired widgets"""
-        # Titlebar frame
-        titlebar_frame = ttk.Frame(self.root, style='Indicator.TFrame')
-        titlebar_frame.pack(fill=tk.X)
-
-        # Titlebar buttons
-        close_button = ttk.Button(titlebar_frame, text="✕", command=self.on_closing,
-                                style='Titlebar.TButton', width=3)
-        close_button.pack(side=tk.RIGHT, padx=5, pady=5)
-
-        minimize_button = ttk.Button(titlebar_frame, text="—", command=self.toggle_minimize,
-                                  style='Titlebar.TButton', width=3)
-        minimize_button.pack(side=tk.RIGHT, padx=5)
-
-        # Main container
-        self.main_frame = ttk.Frame(self.root, padding=30, style='Indicator.TFrame')
-        self.main_frame.pack(fill=tk.BOTH, expand=True)
-
-        # Header with glowing effect
-        header_label = ttk.Label(self.main_frame, text="S.U.N.D.A.Y.", style='Header.TLabel')
-        header_label.pack(pady=20)
-
-        # Circle Canvas for animated button
-        self.circle_canvas = tk.Canvas(self.main_frame, width=300, height=300, bg='#0a0a1a', highlightthickness=0)
-        self.circle_canvas.pack(pady=20)
-
-        # Status frame
-        status_frame = ttk.Frame(self.main_frame, style='Indicator.TFrame')
-        status_frame.pack(fill=tk.X, pady=15)
-
-        # Status indicator
-        self.status_label = ttk.Label(status_frame, text="Initializing...", style='Status.TLabel')
-        self.status_label.pack(side=tk.LEFT, padx=30)
-        
-        # Voice activity ring
-        self.indicator_canvas = tk.Canvas(status_frame, width=40, height=40, bg='#0a0a1a', highlightthickness=0)
-        self.indicator_canvas.pack(side=tk.RIGHT, padx=30)
-        self.indicator = self.indicator_canvas.create_oval(5, 5, 35, 35, fill='', outline='#00eeff', width=3)
-
-        # Conversation log
-        history_frame = ttk.Frame(self.main_frame)
-        history_frame.pack(fill=tk.BOTH, expand=True, pady=15)
-
-        ttk.Label(history_frame, text="Conversation Log", font=('Orbitron', 14)).pack(anchor=tk.W)
-        self.history_text = scrolledtext.ScrolledText(
-            history_frame,
-            height=10,
-            bg='#1a1a2a',
-            fg='#00eeff',
-            font=('Orbitron', 12),
-            insertbackground='#00eeff',
-            relief=tk.FLAT,
-            wrap=tk.WORD
+        style.theme_use("clam")
+        style.configure(
+            "Sunday.TFrame",
+            background=COLORS["background"],
         )
-        self.history_text.pack(fill=tk.BOTH, expand=True, pady=10)
-        self.history_text.config(state='disabled')
+        style.configure(
+            "Sunday.TLabel",
+            background=COLORS["background"],
+            foreground=COLORS["text"],
+            font=("Segoe UI", 10),
+        )
+        style.configure(
+            "Title.TLabel",
+            background=COLORS["background"],
+            foreground=COLORS["green"],
+            font=("Segoe UI", 19, "bold"),
+        )
+        style.configure(
+            "State.TLabel",
+            background=COLORS["background"],
+            foreground=COLORS["cyan"],
+            font=("Segoe UI", 13, "bold"),
+        )
+        style.configure(
+            "Sunday.TButton",
+            background=COLORS["panel"],
+            foreground=COLORS["cyan"],
+            padding=(10, 6),
+            borderwidth=0,
+        )
+        style.map(
+            "Sunday.TButton",
+            background=[("active", "#214257"), ("disabled", COLORS["surface"])],
+            foreground=[("disabled", COLORS["muted"])],
+        )
 
-        # Control buttons with holographic effect
-        button_frame = ttk.Frame(self.main_frame)
-        button_frame.pack(fill=tk.X, pady=20)
+        self.root.columnconfigure(0, weight=1)
+        self.root.rowconfigure(0, weight=1)
+        self.main_frame = ttk.Frame(self.root, style="Sunday.TFrame", padding=(14, 8))
+        self.main_frame.grid(row=0, column=0, sticky="nsew")
+        self.main_frame.columnconfigure(0, weight=1)
+        self.main_frame.rowconfigure(2, weight=1)
 
-        ttk.Button(button_frame, text="Activate", command=self.start_listening).pack(side=tk.LEFT, padx=15)
-        ttk.Button(button_frame, text="Deactivate", command=self.stop_assistant).pack(side=tk.LEFT, padx=15)
-        ttk.Button(button_frame, text="Clear Log", command=self.clear_history).pack(side=tk.LEFT, padx=15)
+        header = ttk.Frame(self.main_frame, style="Sunday.TFrame")
+        header.grid(row=0, column=0, sticky="ew", pady=(0, 5))
+        header.columnconfigure(0, weight=1)
+        ttk.Label(header, text="S.U.N.D.A.Y.", style="Title.TLabel").grid(
+            row=0, column=0, sticky="w"
+        )
+        ttk.Button(
+            header, text="Settings", style="Sunday.TButton", command=self.open_settings
+        ).grid(row=0, column=1, padx=(4, 0))
+        ttk.Button(
+            header, text="Mini", style="Sunday.TButton", command=self.toggle_minimize
+        ).grid(row=0, column=2, padx=(4, 0))
+        ttk.Button(
+            header, text="×", style="Sunday.TButton", command=self.on_closing
+        ).grid(row=0, column=3, padx=(4, 0))
 
-        # Minimized view canvas
-        self.minimized_canvas = tk.Canvas(self.root, width=160, height=160, bg='black', highlightthickness=0, bd=0)
-        self.minimized_canvas.bind('<Button-1>', self.start_drag)
-        self.minimized_canvas.bind('<B1-Motion>', self.drag_window)
-        self.minimized_canvas.bind('<Double-Button-1>', self.toggle_minimize)
-        self.minimized_canvas.place_forget()
+        state_panel = ttk.Frame(
+            self.main_frame, style="Sunday.TFrame", padding=(8, 2)
+        )
+        state_panel.grid(row=1, column=0, sticky="ew")
+        state_panel.columnconfigure(1, weight=1)
+        self.orb = tk.Canvas(
+            state_panel, width=110, height=110,
+            bg=COLORS["background"], highlightthickness=0,
+        )
+        self.orb.grid(row=0, column=0, rowspan=2, sticky="w", padx=(0, 14))
+        info = ttk.Frame(state_panel, style="Sunday.TFrame")
+        info.grid(row=0, column=1, sticky="nsew")
+        info.columnconfigure(0, weight=1)
+        self.status_label = ttk.Label(info, text="Starting…", style="State.TLabel")
+        self.status_label.grid(row=0, column=0, sticky="w")
+        self.mic_label = ttk.Label(info, text="Mic: off", style="Sunday.TLabel")
+        self.mic_label.grid(row=0, column=1, sticky="e")
+        self.mute_button = ttk.Button(
+            info, text="Mute mic", style="Sunday.TButton", command=self.toggle_mic
+        )
+        self.mute_button.grid(row=0, column=2, sticky="e", padx=(8, 0))
+        self.mic_meter = tk.Canvas(
+            info, height=12, bg=COLORS["surface"], highlightthickness=0
+        )
+        self.mic_meter.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 3))
+        self.provider_label = ttk.Label(
+            info, text="Provider: waiting", style="Sunday.TLabel"
+        )
+        self.provider_label.grid(row=2, column=0, sticky="w", pady=(3, 0))
+        self.response_label = ttk.Label(
+            info, text="Last response: —", style="Sunday.TLabel"
+        )
+        self.response_label.grid(row=2, column=1, sticky="e", pady=(3, 0))
+        self.speaking_text = ttk.Label(
+            info, text="", style="Sunday.TLabel", wraplength=650
+        )
+        self.speaking_text.grid(row=3, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        self.confirmation_frame = tk.Frame(
+            info, bg="#3b3426", padx=8, pady=5
+        )
+        self.confirmation_label = tk.Label(
+            self.confirmation_frame, bg="#3b3426", fg="#f0d58b",
+            font=("Segoe UI", 10, "bold"),
+        )
+        self.confirmation_label.pack(side=tk.LEFT, anchor="w")
+        self.confirmation_frame.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+        self.confirmation_frame.grid_remove()
+        self.error_frame = tk.Frame(info, bg="#44272d", padx=8, pady=6)
+        self.error_label = tk.Label(
+            self.error_frame, bg="#44272d", fg="#ffc4c4",
+            font=("Segoe UI", 10), wraplength=600, justify=tk.LEFT,
+        )
+        self.error_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        self.restart_button = ttk.Button(
+            self.error_frame, text="Restart", style="Sunday.TButton",
+            command=self.restart_assistant,
+        )
+        self.restart_button.pack(side=tk.RIGHT, padx=(8, 0))
+        self.error_frame.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+        self.error_frame.grid_remove()
 
-    def draw_circular_button(self):
-        """Draw large vibrating circular button with ripple effects"""
-        self.circle_canvas.delete("all")
-        
-        self.animation_time = time.time()
-        center_x = 150
-        center_y = 150
-        
-        # Color determination
-        if self.is_speaking:
-            main_color = '#0040ff'  # Blue for speaking
-            ring_color = '#4080ff'
-            glow_color = '#2060ff'
-        elif self.is_listening:
-            main_color = '#ff0040'  # Red for listening
-            ring_color = '#ff4080'
-            glow_color = '#ff2060'
-        elif self.assistant_process and self.assistant_process.poll() is None:
-            main_color = '#00ff88'  # Green for online
-            ring_color = '#40ffaa'
-            glow_color = '#20ff99'
+        chat_panel = ttk.Frame(
+            self.main_frame, style="Sunday.TFrame", padding=(0, 5, 0, 5)
+        )
+        chat_panel.grid(row=2, column=0, sticky="nsew")
+        chat_panel.columnconfigure(0, weight=1)
+        chat_panel.rowconfigure(0, weight=1)
+        self.chat_canvas = tk.Canvas(
+            chat_panel, bg=COLORS["surface"], highlightthickness=0
+        )
+        self.chat_canvas.grid(row=0, column=0, sticky="nsew")
+        self.chat_scrollbar = ttk.Scrollbar(
+            chat_panel, orient=tk.VERTICAL, command=self._scroll_chat
+        )
+        self.chat_scrollbar.grid(row=0, column=1, sticky="ns")
+        self.chat_canvas.configure(yscrollcommand=self._chat_scrolled)
+        self.messages_frame = tk.Frame(self.chat_canvas, bg=COLORS["surface"])
+        self.messages_window = self.chat_canvas.create_window(
+            (0, 0), window=self.messages_frame, anchor="nw"
+        )
+        self.messages_frame.bind("<Configure>", self._update_scroll_region)
+        self.chat_canvas.bind("<Configure>", self._resize_messages)
+        self.chat_canvas.bind_all("<MouseWheel>", self._mousewheel_scroll)
+        self.chat_canvas.bind_all("<Button-4>", self._linux_scroll_up)
+        self.chat_canvas.bind_all("<Button-5>", self._linux_scroll_down)
+
+        input_panel = ttk.Frame(self.main_frame, style="Sunday.TFrame")
+        input_panel.grid(row=3, column=0, sticky="ew", pady=(4, 4))
+        input_panel.columnconfigure(0, weight=1)
+        self.input = ttk.Entry(input_panel, font=("Segoe UI", 11))
+        self.input.grid(row=0, column=0, sticky="ew", ipady=7)
+        self.input.bind("<Return>", self.submit_text)
+        ttk.Button(
+            input_panel, text="Send", style="Sunday.TButton", command=self.submit_text
+        ).grid(row=0, column=1, padx=(7, 0))
+
+        controls = ttk.Frame(self.main_frame, style="Sunday.TFrame")
+        controls.grid(row=4, column=0, sticky="ew", pady=(1, 0))
+        for index in range(4):
+            controls.columnconfigure(index, weight=1)
+        self.activate_button = ttk.Button(
+            controls, text="Activate once", style="Sunday.TButton",
+            command=self.activate_once,
+        )
+        self.activate_button.grid(row=0, column=0, sticky="ew", padx=(0, 4))
+        self.deactivate_button = ttk.Button(
+            controls, text="Deactivate mic", style="Sunday.TButton",
+            command=self.deactivate_mic,
+        )
+        self.deactivate_button.grid(row=0, column=1, sticky="ew", padx=4)
+        self.stop_button = ttk.Button(
+            controls, text="Stop speech", style="Sunday.TButton",
+            command=lambda: self.send_backend_command({"type": "stop_speech"}),
+        )
+        self.stop_button.grid(row=0, column=2, sticky="ew", padx=4)
+        self.clear_button = ttk.Button(
+            controls, text="Clear log", style="Sunday.TButton", command=self.clear_history
+        )
+        self.clear_button.grid(row=0, column=3, sticky="ew", padx=(4, 0))
+
+        self.mini_canvas = tk.Canvas(
+            self.root, width=150, height=150, bg="black",
+            highlightthickness=0, bd=0,
+        )
+        self.mini_canvas.bind("<Button-1>", self._start_drag)
+        self.mini_canvas.bind("<B1-Motion>", self._drag_mini)
+        self.mini_canvas.bind("<Double-Button-1>", self.toggle_minimize)
+        self.mini_canvas.place_forget()
+        self._refresh_status()
+
+    def _update_scroll_region(self, _event=None):
+        self.chat_canvas.configure(scrollregion=self.chat_canvas.bbox("all"))
+        if self.auto_scroll:
+            self.chat_canvas.after_idle(lambda: self.chat_canvas.yview_moveto(1.0))
+
+    def _resize_messages(self, event):
+        self.chat_canvas.itemconfigure(self.messages_window, width=event.width)
+
+    def _chat_scrolled(self, first, last):
+        self.chat_scrollbar.set(first, last)
+        self.auto_scroll = float(last) >= 0.98
+
+    def _scroll_chat(self, *args):
+        self.chat_canvas.yview(*args)
+        first, last = self.chat_canvas.yview()
+        self.auto_scroll = last >= 0.98
+
+    def _mousewheel_scroll(self, event):
+        widget = self.root.winfo_containing(event.x_root, event.y_root)
+        while widget is not None and widget is not self.chat_canvas:
+            if widget is self.root:
+                return
+            widget = getattr(widget, "master", None)
+        if widget is None:
+            return
+        self.chat_canvas.yview_scroll(int(-event.delta / 120), "units")
+        self.auto_scroll = self.chat_canvas.yview()[1] >= 0.98
+
+    def _linux_scroll_up(self, _event):
+        self.chat_canvas.yview_scroll(-3, "units")
+        self.auto_scroll = False
+
+    def _linux_scroll_down(self, _event):
+        self.chat_canvas.yview_scroll(3, "units")
+        self.auto_scroll = self.chat_canvas.yview()[1] >= 0.98
+
+    def _add_message(self, message):
+        role = message["role"]
+        text = message["text"]
+        key = (message.get("command_id"), role, text)
+        if key in self.seen_messages:
+            return
+        self.seen_messages.add(key)
+        right_aligned = role == "user"
+        if role == "user":
+            bubble_color, text_color, label = COLORS["user_bubble"], "#b9f4ff", "You"
+        elif role == "warning":
+            bubble_color, text_color, label = "#302d25", COLORS["warning"], "Sunday · notice"
         else:
-            main_color = '#ffd700'  # Gold for offline
-            ring_color = '#ffe55c'
-            glow_color = '#ffd733'
-        
-        # Ripple animation for speaking/listening
-        if (self.is_speaking or self.is_listening) and self.vibration_active:
-            wave_speed = 35 if self.is_speaking else 20
-            wave_count = 10 if self.is_speaking else 6
-            max_radius = 130
-            
-            for i in range(wave_count):
-                wave_phase = (self.animation_time * wave_speed + i * 0.8) % (2 * math.pi)
-                wave_radius = 60 + (wave_phase / (2 * math.pi)) * max_radius
-                wave_alpha = max(0.1, 0.9 - (wave_phase / (2 * math.pi)))
-                
-                if wave_radius < max_radius:
-                    if self.is_speaking:
-                        wave_radius += math.sin(self.animation_time * 40 + i) * 5
-                        wave_width = max(2, int(6 * wave_alpha))
-                    else:
-                        wave_width = max(1, int(4 * wave_alpha))
-                    
-                    wave_color = self.get_faded_color(main_color, wave_alpha)
-                    
-                    self.circle_canvas.create_oval(
-                        center_x - wave_radius, center_y - wave_radius,
-                        center_x + wave_radius, center_y + wave_radius,
-                        fill='', outline=wave_color, width=wave_width,
-                        tags="ripple"
+            bubble_color, text_color, label = COLORS["assistant_bubble"], COLORS["text"], "Sunday"
+        row = tk.Frame(self.messages_frame, bg=COLORS["surface"])
+        row.pack(fill=tk.X, padx=10, pady=5)
+        bubble = tk.Frame(row, bg=bubble_color, padx=10, pady=7)
+        bubble.pack(anchor="e" if right_aligned else "w")
+        width = max(180, min(620, int(max(300, self.chat_canvas.winfo_width()) * 0.72)))
+        tk.Label(
+            bubble, text=label, bg=bubble_color, fg=COLORS["cyan"] if role != "warning" else text_color,
+            font=("Segoe UI", 9, "bold"), anchor="w",
+        ).pack(fill=tk.X)
+        tk.Label(
+            bubble, text=text, bg=bubble_color, fg=text_color,
+            font=("Segoe UI", 10), wraplength=width, justify=tk.LEFT,
+            anchor="w",
+        ).pack(fill=tk.X, pady=(2, 2))
+        tk.Label(
+            bubble, text=message.get("timestamp", ""), bg=bubble_color,
+            fg=COLORS["muted"], font=("Segoe UI", 8), anchor="e",
+        ).pack(fill=tk.X)
+        if self.auto_scroll:
+            self.chat_canvas.after_idle(lambda: self.chat_canvas.yview_moveto(1.0))
+
+    def _apply_event(self, event):
+        message = event_message(event)
+        if message is not None:
+            message["command_id"] = (
+                event.get("session_id"),
+                event.get("command_id"),
+            )
+            self._add_message(message)
+        if event.get("action") == "clear_history":
+            self._clear_visible_messages()
+        previous_error = self.state.get("error")
+        self.state = reduce_status(self.state, event)
+        if event.get("action") == "idle" and (
+            event.get("ai_response") or ""
+        ).startswith("Sunday assistant is now online"):
+            self.state["error"] = None
+        if self.state.get("error") != previous_error or self.state.get("error"):
+            self._show_error(self.state["error"])
+        if event.get("action") == "speaking":
+            self.speaking_text.configure(text=event.get("ai_response") or "")
+        elif event.get("action") in {"idle", "offline", "error"}:
+            self.speaking_text.configure(text="")
+        self._refresh_status()
+
+    def _read_events(self):
+        try:
+            with open(self.event_file, "rb") as event_stream:
+                event_stream.seek(self.event_offset)
+                while True:
+                    line = event_stream.readline()
+                    if not line or not line.endswith(b"\n"):
+                        break
+                    self.event_offset += len(line)
+                    try:
+                        event = json.loads(line.decode("utf-8"))
+                        self._apply_event(event)
+                    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+                        print(f"Skipping invalid backend event: {error}")
+        except FileNotFoundError:
+            return
+        except OSError as error:
+            print(f"Could not read backend events: {error}")
+
+    def _read_live_mic_state(self):
+        try:
+            data = json.loads(Path(self.status_file).read_text(encoding="utf-8"))
+        except (OSError, ValueError, json.JSONDecodeError):
+            return
+        if not isinstance(data, dict):
+            print("Ignoring malformed Sunday status snapshot.")
+            return
+        if data.get("mic_level") is not None:
+            self.state["mic_level"] = data["mic_level"]
+        if data.get("mic_muted") is not None:
+            self.state["mic_muted"] = data["mic_muted"]
+        self._refresh_status()
+
+    def poll_backend(self):
+        if self.closing:
+            self._poll_close()
+            return
+        self._read_events()
+        self._read_live_mic_state()
+        if self.process is not None and self.process.poll() is not None:
+            code = self.process.returncode
+            self.process = None
+            if self.restart_after_exit:
+                self.restart_after_exit = False
+                self.start_assistant()
+            elif not self.closing:
+                error = self.state.get("error") or (
+                    f"Assistant process stopped (exit code {code})."
+                )
+                self.state = reduce_status(
+                    self.state,
+                    {
+                        "action": "offline",
+                        "error": error,
+                    },
+                )
+                self.state["error"] = error
+                self._show_error(self.state["error"])
+                self._refresh_status()
+        self.root.after(100, self.poll_backend)
+
+    def _refresh_status(self):
+        self.status_label.configure(text=self.state.get("label", "Ready"))
+        mic_muted = bool(self.state.get("mic_muted"))
+        mic_open = self.state.get("action") == "listening" and not mic_muted
+        self.mic_label.configure(
+            text="Mic: muted" if mic_muted else ("Mic: on" if mic_open else "Mic: off")
+        )
+        provider = self.state.get("provider")
+        model = self.state.get("model")
+        if provider and model:
+            self.provider_label.configure(text=f"AI: {provider} / {model}")
+        elif self.process and self.process.poll() is None:
+            self.provider_label.configure(text="AI: ready")
+        else:
+            self.provider_label.configure(text="AI: unavailable")
+        response_ms = self.state.get("response_ms")
+        self.response_label.configure(
+            text=f"Last response: {response_ms:.0f} ms"
+            if isinstance(response_ms, (int, float))
+            else "Last response: —"
+        )
+        self.mute_button.configure(text="Unmute mic" if mic_muted else "Mute mic")
+        self.stop_button.configure(
+            state=tk.NORMAL if self.state.get("action") == "speaking" else tk.DISABLED
+        )
+        self._draw_mic_meter()
+        self._draw_orb()
+
+    def _draw_mic_meter(self):
+        self.mic_meter.delete("all")
+        width = max(1, self.mic_meter.winfo_width())
+        height = max(1, self.mic_meter.winfo_height())
+        level = max(0.0, min(1.0, float(self.state.get("mic_level", 0.0) or 0.0)))
+        color = COLORS["green"] if not self.state.get("mic_muted") else COLORS["muted"]
+        self.mic_meter.create_rectangle(
+            0, 0, width * level, height, fill=color, outline=""
+        )
+
+    def _state_color(self):
+        action = self.state.get("action")
+        return {
+            "listening": COLORS["green"],
+            "recognizing": "#ffac4a",
+            "thinking": "#ffd166",
+            "processing": "#ffd166",
+            "speaking": "#438bff",
+            "confirmation": "#d7b765",
+            "error": "#ff656d",
+            "offline": "#566273",
+            "idle": COLORS["cyan"],
+        }.get(action, COLORS["muted"])
+
+    def _draw_orb(self):
+        canvas = self.mini_canvas if self.is_minimized else self.orb
+        if canvas is None or not canvas.winfo_exists():
+            return
+        canvas.delete("all")
+        width = max(1, canvas.winfo_width())
+        height = max(1, canvas.winfo_height())
+        center_x, center_y = width / 2, height / 2
+        radius = min(width, height) * (0.25 if self.is_minimized else 0.30)
+        color = self._state_color()
+        action = self.state.get("action")
+        if action == "listening":
+            level = max(0.0, min(1.0, float(self.state.get("mic_level", 0.0) or 0.0)))
+            halo = radius + 7 + level * 14
+            canvas.create_oval(
+                center_x - halo, center_y - halo,
+                center_x + halo, center_y + halo,
+                outline=color, width=2,
+            )
+        elif action in {"thinking", "processing"}:
+            phase = (time.monotonic() * 240) % 360
+            canvas.create_arc(
+                center_x - radius - 14, center_y - radius - 14,
+                center_x + radius + 14, center_y + radius + 14,
+                start=phase, extent=115, style=tk.ARC, outline=color, width=3,
+            )
+        elif action == "speaking":
+            pulse = 3 + abs(__import__("math").sin(time.monotonic() * 6)) * 7
+            canvas.create_oval(
+                center_x - radius - pulse, center_y - radius - pulse,
+                center_x + radius + pulse, center_y + radius + pulse,
+                outline=color, width=2,
+            )
+        canvas.create_oval(
+            center_x - radius, center_y - radius,
+            center_x + radius, center_y + radius,
+            fill=COLORS["surface"], outline=color, width=3,
+        )
+        canvas.create_text(
+            center_x, center_y, text="SUN", fill=COLORS["text"],
+            font=("Segoe UI", 11 if not self.is_minimized else 9, "bold"),
+        )
+
+    def _animate(self):
+        if not self.closing:
+            self._draw_orb()
+            self.root.after(150, self._animate)
+
+    def _show_error(self, message):
+        if message:
+            self.error_label.configure(text=str(message))
+            self.error_frame.grid()
+        else:
+            self.error_frame.grid_remove()
+
+    def _create_command_file(self, command):
+        self.command_sequence += 1
+        name = f"{time.time_ns():020d}-{self.command_sequence:06d}-{uuid.uuid4().hex}.json"
+        target = self.commands_dir / name
+        temporary = target.with_suffix(".tmp")
+        temporary.write_text(json.dumps(command), encoding="utf-8")
+        os.replace(temporary, target)
+
+    def _command_writer(self):
+        while True:
+            command = self.outgoing_commands.get()
+            try:
+                if command is None:
+                    return
+                if command.get("type") == "settings":
+                    temporary = self.settings_file.with_suffix(".tmp")
+                    temporary.write_text(
+                        json.dumps(command["settings"], indent=2), encoding="utf-8"
                     )
-            
-            # Pulsing rings
-            if self.is_speaking:
-                self.vibration_offset = math.sin(self.animation_time * 25) * 3
-                pulse_size = 2 + abs(math.sin(self.animation_time * 20)) * 3
-                
-                for pulse_ring in range(3):
-                    pulse_radius = 80 + pulse_ring * 8 + pulse_size
-                    pulse_alpha = 0.7 - pulse_ring * 0.2
-                    pulse_color = self.get_faded_color(main_color, pulse_alpha)
-                    
-                    if pulse_radius < 120:
-                        self.circle_canvas.create_oval(
-                            center_x - pulse_radius, center_y - pulse_radius,
-                            center_x + pulse_radius, center_y + pulse_radius,
-                            fill='', outline=pulse_color, width=2,
-                            tags="pulse"
-                        )
-        
-        # Main button with vibration
-        button_center_x = center_x + (self.vibration_offset if self.vibration_active else 0)
-        button_center_y = center_y + (self.vibration_offset * 0.3 if self.vibration_active else 0)
-        
-        # Glow effects
-        glow_size = 90 + (6 if self.vibration_active else 0)
-        self.circle_canvas.create_oval(
-            button_center_x - glow_size, button_center_y - glow_size,
-            button_center_x + glow_size, button_center_y + glow_size,
-            fill='', outline=self.get_faded_color(glow_color, 0.3), width=2
-        )
-        
-        self.circle_canvas.create_oval(
-            button_center_x - 80, button_center_y - 80,
-            button_center_x + 80, button_center_y + 80,
-            fill='', outline=ring_color, width=3
-        )
-        
-        # Main button
-        button_size = 60
-        self.circle_canvas.create_oval(
-            button_center_x - button_size, button_center_y - button_size,
-            button_center_x + button_size, button_center_y + button_size,
-            fill=main_color, outline='white', width=3
-        )
-        
-        # Inner details
-        self.circle_canvas.create_oval(
-            button_center_x - 50, button_center_y - 50,
-            button_center_x + 50, button_center_y + 50,
-            fill='', outline='white', width=2
-        )
-        
-        self.circle_canvas.create_text(
-            button_center_x, center_y, text="SUNDAY", fill='white', 
-            font=('Orbitron', 12, 'bold')
-        )
+                    os.replace(temporary, self.settings_file)
+                self._create_command_file(command)
+            except OSError as error:
+                print(f"Could not send GUI command: {error}")
+            finally:
+                self.outgoing_commands.task_done()
 
-    def draw_minimized_view(self):
-        """Draw minimized circular button with ripple effects"""
-        self.minimized_canvas.delete("all")
-        
-        self.animation_time = time.time()
-        center_x = 80
-        center_y = 80
-        
-        # Color determination
-        if self.is_speaking:
-            main_color = '#0040ff'  # Blue for speaking
-            ring_color = '#4080ff'  
-            glow_color = '#2060ff'  
-        elif self.is_listening:
-            main_color = '#ff0040'  # Red for listening
-            ring_color = '#ff4080'  
-            glow_color = '#ff2060'  
-        elif self.assistant_process and self.assistant_process.poll() is None:
-            main_color = '#00ff88'  # Green for online
-            ring_color = '#40ffaa'
-            glow_color = '#20ff99'
-        else:
-            main_color = '#ffd700'  # Gold for offline
-            ring_color = '#ffe55c'  
-            glow_color = '#ffd733'  
-        
-        # Enhanced ripple animation
-        if (self.is_speaking or self.is_listening) and self.vibration_active:
-            wave_speed = 35 if self.is_speaking else 20
-            wave_count = 10 if self.is_speaking else 6
-            max_radius = 70
-            
-            for i in range(wave_count):
-                wave_phase = (self.animation_time * wave_speed + i * 0.8) % (2 * math.pi)
-                wave_radius = 25 + (wave_phase / (2 * math.pi)) * max_radius
-                wave_alpha = max(0.1, 0.9 - (wave_phase / (2 * math.pi)))
-                
-                if wave_radius < max_radius:
-                    if self.is_speaking:
-                        wave_radius += math.sin(self.animation_time * 40 + i) * 3
-                        wave_width = max(2, int(6 * wave_alpha))
-                    else:
-                        wave_width = max(1, int(4 * wave_alpha))
-                    
-                    wave_color = self.get_faded_color(main_color, wave_alpha)
-                    
-                    self.minimized_canvas.create_oval(
-                        center_x - wave_radius, center_y - wave_radius,
-                        center_x + wave_radius, center_y + wave_radius,
-                        fill='', outline=wave_color, width=wave_width,
-                        tags="ripple"
-                    )
-            
-            # Enhanced center effects
-            if self.is_speaking:
-                self.vibration_offset = math.sin(self.animation_time * 25) * 2
-                pulse_size = 2 + abs(math.sin(self.animation_time * 20)) * 2
-                
-                for pulse_ring in range(3):
-                    pulse_radius = 38 + pulse_ring * 5 + pulse_size
-                    pulse_alpha = 0.7 - pulse_ring * 0.2
-                    pulse_color = self.get_faded_color(main_color, pulse_alpha)
-                    
-                    if pulse_radius < 65:
-                        self.minimized_canvas.create_oval(
-                            center_x - pulse_radius, center_y - pulse_radius,
-                            center_x + pulse_radius, center_y + pulse_radius,
-                            fill='', outline=pulse_color, width=2,
-                            tags="pulse"
-                        )
-        
-        # Main button
-        button_center_x = center_x + (self.vibration_offset if self.vibration_active else 0)
-        button_center_y = center_y + (self.vibration_offset * 0.3 if self.vibration_active else 0)
-        
-        # Glow effects
-        glow_size = 45 + (4 if self.vibration_active else 0)
-        self.minimized_canvas.create_oval(
-            button_center_x - glow_size, button_center_y - glow_size,
-            button_center_x + glow_size, button_center_y + glow_size,
-            fill='', outline=self.get_faded_color(glow_color, 0.3), width=1
-        )
-        
-        self.minimized_canvas.create_oval(
-            button_center_x - 38, button_center_y - 38,
-            button_center_x + 38, button_center_y + 38,
-            fill='', outline=ring_color, width=2
-        )
-        
-        # Main button
-        button_size = 30
-        self.minimized_canvas.create_oval(
-            button_center_x - button_size, button_center_y - button_size,
-            button_center_x + button_size, button_center_y + button_size,
-            fill=main_color, outline='white', width=2
-        )
-        
-        # Inner details
-        self.minimized_canvas.create_oval(
-            button_center_x - 25, button_center_y - 25,
-            button_center_x + 25, button_center_y + 25,
-            fill='', outline='white', width=1
-        )
-        
-        self.minimized_canvas.create_text(
-            button_center_x, button_center_y - 2, text="SUN", fill='white', 
-            font=('Orbitron', 8, 'bold')
-        )
-        
-        dot_size = 2 + (1 if self.vibration_active else 0)
-        self.minimized_canvas.create_oval(
-            button_center_x - dot_size, button_center_y + 8 - dot_size,
-            button_center_x + dot_size, button_center_y + 8 + dot_size,
-            fill='white', outline=''
-        )
+    def send_backend_command(self, command):
+        if not self.closing:
+            self.outgoing_commands.put(command)
 
-    def get_faded_color(self, color, alpha):
-        """Create a faded version of a color"""
-        color = color.lstrip('#')
-        r, g, b = tuple(int(color[i:i+2], 16) for i in (0, 2, 4))
-        new_r = int(r * alpha)
-        new_g = int(g * alpha)
-        new_b = int(b * alpha)
-        return f"#{new_r:02x}{new_g:02x}{new_b:02x}"
+    def submit_text(self, _event=None):
+        text = self.input.get().strip()
+        if not text:
+            return "break"
+        self.input.delete(0, tk.END)
+        self.send_backend_command({"type": "send", "text": text})
+        return "break"
 
-    def start_vibration(self):
-        """Start vibration animation"""
-        if not self.vibration_active:
-            self.vibration_active = True
-            self.animate_button()
+    def activate_once(self):
+        self.send_backend_command({"type": "mute_mic", "muted": False})
+        self.send_backend_command({"type": "activate_once"})
 
-    def stop_vibration(self):
-        """Stop vibration animation"""
-        self.vibration_active = False
+    def deactivate_mic(self):
+        self.send_backend_command({"type": "mute_mic", "muted": True})
 
-    def animate_button(self):
-        """Continuous animation loop for circular button"""
-        if self.vibration_active:
-            if self.is_minimized:
-                self.draw_minimized_view()
-            else:
-                self.draw_circular_button()
-            self.root.after(20, self.animate_button)
-        else:
-            if self.is_minimized:
-                self.draw_minimized_view()
-            else:
-                self.draw_circular_button()
-
-    def animate_particles(self):
-        """Animate particle effects around the circle"""
-        if not self.is_minimized:
-            center_x, center_y = 150, 150
-            for particle in self.particles[:]:
-                particle['angle'] += particle['speed']
-                particle['radius'] += 0.5 if particle['direction'] == 1 else -0.5
-                if particle['radius'] > 130 or particle['radius'] < 80:
-                    particle['direction'] *= -1
-                
-                x = center_x + particle['radius'] * math.cos(math.radians(particle['angle']))
-                y = center_y + particle['radius'] * math.sin(math.radians(particle['angle']))
-                self.circle_canvas.coords(particle['id'], x-3, y-3, x+3, y+3)
-            
-            # Add new particles randomly
-            if random.random() < 0.1 and len(self.particles) < 20:
-                self.add_particle(center_x, center_y)
-        
-        self.root.after(30, self.animate_particles)
-
-    def add_particle(self, center_x, center_y):
-        """Add a new particle to the circle"""
-        angle = random.randint(0, 360)
-        radius = random.randint(80, 110)
-        particle = self.circle_canvas.create_oval(
-            center_x-3, center_y-3, center_x+3, center_y+3,
-            fill='#33ffcc', outline=''
-        )
-        self.particles.append({
-            'id': particle,
-            'angle': angle,
-            'radius': radius,
-            'speed': random.uniform(1, 3),
-            'direction': 1
+    def toggle_mic(self):
+        self.send_backend_command({
+            "type": "mute_mic",
+            "muted": not bool(self.state.get("mic_muted")),
         })
 
-    def start_assistant(self):
-        """Start the assistant1.py script"""
+    def clear_history(self):
+        self._clear_visible_messages()
+        self.send_backend_command({"type": "clear_history"})
+
+    def _clear_visible_messages(self):
+        for child in self.messages_frame.winfo_children():
+            child.destroy()
+        self.seen_messages.clear()
+        self.chat_canvas.yview_moveto(0)
+
+    def open_settings(self):
+        window = tk.Toplevel(self.root)
+        window.title("Sunday Settings")
+        window.configure(bg=COLORS["background"])
+        window.transient(self.root)
+        window.resizable(False, False)
+        frame = ttk.Frame(window, style="Sunday.TFrame", padding=18)
+        frame.pack(fill=tk.BOTH, expand=True)
+        wake_value = tk.DoubleVar(value=self.settings["wake_word_threshold"])
+        speed_value = tk.IntVar(value=self.settings["voice_speed"])
+        chime_value = tk.BooleanVar(value=self.settings["chime_enabled"])
+        top_value = tk.BooleanVar(value=self.settings["always_on_top"])
+        mini_value = tk.BooleanVar(value=self.settings["start_minimized"])
+
+        ttk.Label(frame, text="Wake-word sensitivity", style="Sunday.TLabel").pack(anchor="w")
+        ttk.Scale(
+            frame, from_=0.05, to=0.99, variable=wake_value, orient=tk.HORIZONTAL,
+            length=300,
+        ).pack(fill=tk.X, pady=(2, 12))
+        ttk.Label(frame, text="Voice speed", style="Sunday.TLabel").pack(anchor="w")
+        ttk.Scale(
+            frame, from_=80, to=300, variable=speed_value, orient=tk.HORIZONTAL,
+            length=300,
+        ).pack(fill=tk.X, pady=(2, 12))
+        for label, variable in (
+            ("Play acknowledgement chime", chime_value),
+            ("Always on top", top_value),
+            ("Start minimized next time", mini_value),
+        ):
+            ttk.Checkbutton(frame, text=label, variable=variable).pack(anchor="w", pady=3)
+
+        def save():
+            self.settings = {
+                "wake_word_threshold": round(wake_value.get(), 2),
+                "voice_speed": int(speed_value.get()),
+                "chime_enabled": chime_value.get(),
+                "always_on_top": top_value.get(),
+                "start_minimized": mini_value.get(),
+            }
+            self._apply_always_on_top()
+            self.send_backend_command({
+                "type": "settings",
+                "settings": self.settings,
+            })
+            window.destroy()
+
+        ttk.Button(
+            frame, text="Save settings", style="Sunday.TButton", command=save
+        ).pack(anchor="e", pady=(15, 0))
+
+    def _apply_always_on_top(self):
         try:
-            self.assistant_process = subprocess.Popen(
-                [sys.executable, 'assistant1.py'],
-                creationflags=subprocess.CREATE_NO_WINDOW
+            self.root.attributes("-topmost", self.settings["always_on_top"])
+        except tk.TclError as error:
+            print(f"Could not update always-on-top setting: {error}")
+
+    def _update_confirmation_countdown(self):
+        confirmation = self.state.get("confirmation")
+        if confirmation:
+            remaining = max(0, int(confirmation.get("expires_at", 0) - time.time()))
+            if remaining:
+                self.confirmation_label.configure(
+                    text=f"Say “yes” aloud to {confirmation.get('action', 'confirm')} · {remaining}s"
+                )
+                self.confirmation_frame.grid()
+            else:
+                self.confirmation_frame.grid_remove()
+        else:
+            self.confirmation_frame.grid_remove()
+        if not self.closing:
+            self.root.after(100, self._update_confirmation_countdown)
+
+    def start_assistant(self):
+        if self.process is not None and self.process.poll() is None:
+            return
+        if self.log_stream is not None:
+            self.log_stream.close()
+            self.log_stream = None
+        self.state["error"] = None
+        self._show_error(None)
+        environment = os.environ.copy()
+        environment.update(self.root_dir_env)
+        try:
+            self.log_stream = open(self.log_file, "a", encoding="utf-8")
+            options = {}
+            if sys.platform == "win32":
+                options["creationflags"] = subprocess.CREATE_NO_WINDOW
+            self.process = subprocess.Popen(
+                [sys.executable, str(BASE_DIR / "assistant1.py")],
+                cwd=str(BASE_DIR),
+                env=environment,
+                stdout=self.log_stream,
+                stderr=subprocess.STDOUT,
+                **options,
             )
-            self.status_label.configure(text="System Online")
-        except Exception as e:
-            self.status_label.configure(text="System Error")
-            self.add_to_history(f"AI: Error starting assistant: {e}")
-            print(f"[{datetime.now().strftime('%H:%M:%S')}] AI: Error starting assistant: {e}")
+            self.state["action"] = "idle"
+            self.state["label"] = "Starting"
+            self._refresh_status()
+            self.send_backend_command({
+                "type": "settings",
+                "settings": self.settings,
+            })
+        except OSError as error:
+            self.process = None
+            if self.log_stream is not None:
+                self.log_stream.close()
+                self.log_stream = None
+            self.state = reduce_status(
+                self.state, {"action": "error", "error": f"Could not start assistant: {error}"}
+            )
+            self._show_error(self.state["error"])
+            self._refresh_status()
 
-    def stop_assistant(self):
-        """Stop the assistant process"""
-        if self.assistant_process:
-            self.assistant_process.terminate()
-            self.assistant_process = None
-            self.status_label.configure(text="System Offline")
-            self.indicator_canvas.itemconfig(self.indicator, fill='', outline='#ff3333')
-            self.stop_vibration()
-            self.add_to_history("AI: Sunday assistant stopped.")
-            print(f"[{datetime.now().strftime('%H:%M:%S')}] AI: Sunday assistant stopped.")
+    def restart_assistant(self):
+        if self.process is not None and self.process.poll() is None:
+            self.restart_after_exit = True
+            self.send_backend_command({"type": "stop_speech"})
+            self.send_backend_command({"type": "shutdown"})
+            return
+        self.start_assistant()
 
-    def start_listening(self):
-        """Report automatic wake-word listening without simulating microphone state."""
-        self.status_label.configure(text="Wake word detection is automatic")
-
-    def start_drag(self, event):
-        """Start dragging the minimized window"""
-        if self.is_minimized:
-            self.drag_start_x = event.x
-            self.drag_start_y = event.y
-
-    def drag_window(self, event):
-        """Drag the minimized window"""
-        if self.is_minimized:
-            x = self.root.winfo_x() + event.x - self.drag_start_x
-            y = self.root.winfo_y() + event.y - self.drag_start_y
-            self.root.geometry(f"+{x}+{y}")
-
-    def toggle_minimize(self, event=None):
-        """Toggle between minimized and full-screen view"""
+    def toggle_minimize(self, _event=None):
         if not self.is_minimized:
             self.is_minimized = True
-            self.root.attributes('-fullscreen', False)
+            self.main_frame.grid_remove()
             self.root.overrideredirect(True)
-            self.root.configure(bg='black')
-            self.root.wm_attributes("-transparentcolor", "black")
-            self.root.attributes('-topmost', True)
-            
-            # Position in top-right corner
-            screen_width = self.root.winfo_screenwidth()
-            screen_height = self.root.winfo_screenheight()
-            self.root.geometry(f"160x160+{screen_width-170}+10")
-            
-            self.main_frame.pack_forget()
-            self.minimized_canvas.place(x=0, y=0)
-            self.draw_minimized_view()
+            self.root.attributes("-topmost", True)
+            self.root.geometry("150x150+40+40")
+            self.mini_canvas.place(x=0, y=0)
+            self._draw_orb()
         else:
             self.is_minimized = False
-            self.minimized_canvas.place_forget()
-            self.root.wm_attributes("-transparentcolor", "")
-            self.root.configure(bg='#0a0a1a')
+            self.mini_canvas.place_forget()
             self.root.overrideredirect(False)
-            self.root.attributes('-fullscreen', True)
-            self.main_frame.pack(fill=tk.BOTH, expand=True)
-            self.draw_circular_button()
+            self._apply_always_on_top()
+            self.main_frame.grid()
+            self._draw_orb()
 
-    def monitor_status(self):
-        """Monitor the status file for conversation updates"""
-        try:
-            if os.path.exists(self.status_file):
-                with open(self.status_file, 'r') as f:
-                    content = f.read().strip()
-                    if not content:
-                        self.root.after(100, self.monitor_status)
-                        return
-                    data = json.loads(content)
-                    action = data.get('action', 'unknown')
-                    timestamp = data.get('timestamp', time.time())
-                    user_command = data.get('user_command', '')  # Changed from user_input
-                    ai_response = data.get('ai_response', '')
-                    
-                    # Skip if timestamp is not newer
-                    if timestamp <= self.last_timestamp:
-                        self.root.after(100, self.monitor_status)
-                        return
-                    self.last_timestamp = timestamp
-                    
-                    # Debug logging
-                    print(f"[{datetime.now().strftime('%H:%M:%S')}] Status file: action={action}, user_command='{user_command}', ai_response='{ai_response}'")
-                    
-                    # Update status display
-                    status_text = {
-                        'idle': 'Ready',
-                        'processing': 'Thinking',
-                        'thinking': 'Thinking',
-                        'recognizing': 'Recognizing',
-                        'listening': 'Listening',
-                        'speaking': 'Speaking',
-                    }.get(action, action.capitalize())
-                    self.status_label.configure(text=status_text)
-                    
-                    # Update state flags and vibration
-                    old_speaking = self.is_speaking
-                    old_listening = self.is_listening
-                    self.is_speaking = action == 'speaking'
-                    self.is_listening = action == 'listening'
-                    
-                    if self.is_speaking or self.is_listening:
-                        if not (old_speaking or old_listening):
-                            self.start_vibration()
-                    else:
-                        if old_speaking or old_listening:
-                            self.stop_vibration()
-                    
-                    # Log conversation to GUI and console
-                    if user_command and user_command != self.last_user_input:
-                        self.last_user_input = user_command
-                        self.add_to_history(f"User: {user_command}")
-                        print(f"[{datetime.now().strftime('%H:%M:%S')}] User: {user_command}")
-                    
-                    if ai_response and ai_response != self.last_ai_response:
-                        self.last_ai_response = ai_response
-                        self.add_to_history(f"AI: {ai_response}")
-                        print(f"[{datetime.now().strftime('%H:%M:%S')}] AI: {ai_response}")
-                    
-                    # Update voice activity indicator
-                    colors = {
-                        'listening': ('#00ff88', '#33ffaa'),
-                        'speaking': ('#00ccff', '#33eeff'),
-                        'processing': ('#ffcc00', '#ffee33'),
-                        'thinking': ('#ffcc00', '#ffee33'),
-                        'recognizing': ('#ff9900', '#ffcc33'),
-                        'idle': ('', '#00eeff')
-                    }
-                    fill, outline = colors.get(action, ('', '#00eeff'))
-                    self.indicator_canvas.itemconfig(self.indicator, fill=fill, outline=outline)
-                    
-                    # Clear status file only after processing
-                    try:
-                        with open(self.status_file, 'w') as f:
-                            f.write('')
-                    except Exception as e:
-                        print(f"[{datetime.now().strftime('%H:%M:%S')}] Error clearing status file: {e}")
-            
-        except json.JSONDecodeError:
-            print(f"[{datetime.now().strftime('%H:%M:%S')}] Error: Invalid JSON in status file")
-        except Exception as e:
-            print(f"[{datetime.now().strftime('%H:%M:%S')}] Error reading status file: {e}")
-        
-        self.root.after(100, self.monitor_status)
+    def _start_drag(self, event):
+        self.drag_origin = (event.x_root, event.y_root, self.root.winfo_x(), self.root.winfo_y())
 
-    def add_to_history(self, message):
-        """Add conversation message to history"""
-        self.history_text.config(state='normal')
-        timestamp = datetime.now().strftime("%H:%M:%S")
-        self.history_text.insert(tk.END, f"[{timestamp}] {message}\n")
-        self.history_text.see(tk.END)
-        self.history_text.config(state='disabled')
-
-    def clear_history(self):
-        """Clear conversation history"""
-        self.history_text.config(state='normal')
-        self.history_text.delete(1.0, tk.END)
-        self.history_text.config(state='disabled')
+    def _drag_mini(self, event):
+        if self.drag_origin is None:
+            return
+        start_x, start_y, window_x, window_y = self.drag_origin
+        self.root.geometry(
+            f"+{window_x + event.x_root - start_x}+{window_y + event.y_root - start_y}"
+        )
 
     def on_closing(self):
-        """Handle window closing"""
-        if self.assistant_process:
-            self.assistant_process.terminate()
+        if self.closing:
+            return
+        self.closing = True
+        if self.process is not None and self.process.poll() is None:
+            self.outgoing_commands.put({"type": "stop_speech"})
+            self.outgoing_commands.put({"type": "shutdown"})
+            self._poll_close()
+        else:
+            self._destroy()
+
+    def _poll_close(self):
+        if self.process is None or self.process.poll() is not None:
+            self._destroy()
+            return
+        if self.outgoing_commands.unfinished_tasks == 0 and not hasattr(self, "_close_started_at"):
+            self._close_started_at = time.monotonic()
+        if (
+            hasattr(self, "_close_started_at")
+            and time.monotonic() - self._close_started_at > 15
+            and self.process.poll() is None
+        ):
+            self.process.terminate()
+            self.root.after(500, self._poll_close)
+            return
+        self.root.after(100, self._poll_close)
+
+    def _destroy(self):
+        if self.process is not None and self.process.poll() is not None:
+            self.process = None
         try:
-            if os.path.exists(self.status_file):
-                os.remove(self.status_file)
-        except:
+            self.root.destroy()
+        except tk.TclError:
             pass
-        self.stop_vibration()
-        self.root.destroy()
+        if self.log_stream is not None:
+            self.log_stream.close()
+
 
 def main():
     root = tk.Tk()
-    app = SundayDashboard(root)
+    SundayDashboard(root)
     root.mainloop()
+
 
 if __name__ == "__main__":
     main()

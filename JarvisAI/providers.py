@@ -137,6 +137,13 @@ class ProviderRouter:
             for provider, _ in self.candidates()
         )
 
+    def configured_provider_names(self):
+        return tuple(
+            name
+            for name in self.order
+            if (provider := self.providers.get(name)) is not None and provider.api_key
+        )
+
 
 def list_live_models(provider_name, api_key, timeout=3.0):
     """Fetch the account-visible model IDs from a provider's official endpoint."""

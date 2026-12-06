@@ -135,6 +135,24 @@ provider availability, and installed voice. Automated tests use mocked HTTP
 responses; real microphone, speaker, Windows GUI, and live provider latency
 must be checked on the target PC.
 
+## Desktop interface
+
+The Tkinter GUI uses a resizable, non-fullscreen layout and displays separate
+timestamped conversation bubbles. It follows backend state events, shows
+provider/model and response duration, reflects the live wake-listener mic level,
+and displays a confirmation countdown for actions that require a spoken yes.
+Typed messages use the same tool dispatcher as voice input; a typed yes cannot
+confirm a protected action. “Activate once” opens the mic for one voice request,
+“Deactivate mic” pauses microphone listening, and “Stop speech” interrupts
+active playback. The draggable mini orb restores on double-click.
+
+The GUI and assistant exchange local append-only JSONL state events and
+atomically queued command files under `JarvisAI/`; this avoids losing rapid
+updates in the older single-snapshot status file. GUI settings are stored in
+the ignored `sunday_settings.json` and include wake-word threshold, voice
+speed, acknowledgement chime, always-on-top, and next-launch mini mode. Runtime
+events and assistant output are local in `sunday_events.jsonl` and `sunday.log`.
+
 ## Notes
 
 - The openWakeWord model is included with its Python package. Download the

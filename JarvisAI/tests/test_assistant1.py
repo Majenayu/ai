@@ -1,9 +1,10 @@
+import json
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import assistant1
@@ -190,6 +191,96 @@ class ChatHistoryTests(unittest.TestCase):
             handled = assistant1.handle_system_command("What time is it?")
 
         self.assertTrue(handled)
+
+
+class GuiEventTests(unittest.TestCase):
+    def test_local_reply_reports_local_provider(self):
+        with patch.object(assistant1, "notify_gui") as notify:
+            answer = assistant1._publish_ai_reply("It is noon.", "local")
+
+        self.assertEqual(answer, "It is noon.")
+        self.assertEqual(notify.call_args.kwargs["provider"], "local")
+        self.assertEqual(notify.call_args.kwargs["model"], "local")
+
+    def test_status_updates_are_appended_without_overwriting_prior_events(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            event_path = os.path.join(temp_dir, "events.jsonl")
+            status_path = os.path.join(temp_dir, "status.json")
+            with patch.dict(
+                os.environ,
+                {
+                    "SUNDAY_EVENT_FILE": event_path,
+                    "SUNDAY_STATUS_FILE": status_path,
+                },
+            ):
+                assistant1.notify_gui("thinking", user_command="First")
+                assistant1.notify_gui("speaking", ai_response="Second")
+
+            with open(event_path, encoding="utf-8") as event_file:
+                events = [json.loads(line) for line in event_file]
+
+        self.assertEqual(len(events), 2)
+        self.assertEqual(events[0]["user_command"], "First")
+        self.assertEqual(events[1]["ai_response"], "Second")
+        self.assertNotEqual(events[0]["session_id"], "")
+
+    def test_missing_provider_key_stays_in_error_state(self):
+        router = Mock()
+        router.active_provider_names.return_value = []
+        router.configured_provider_names.return_value = []
+        thread = Mock()
+
+        with (
+            patch.object(assistant1.threading, "Thread", return_value=thread),
+            patch.object(assistant1, "provider_router", router),
+            patch.object(assistant1, "init_tts", return_value=True),
+            patch.object(assistant1, "init_piper_tts"),
+            patch.object(assistant1, "init_speech_recognition", return_value=True),
+            patch.object(assistant1, "init_wake_word", return_value=True),
+            patch.object(assistant1, "notify_gui") as notify,
+            patch.object(assistant1, "speak") as speak,
+        ):
+            assistant1.main()
+
+        self.assertEqual(notify.call_args.args[0], "error")
+        self.assertIn("No AI provider key is configured", notify.call_args.kwargs["error"])
+        speak.assert_not_called()
+
+    def test_activate_once_listens_without_an_empty_command_prompt(self):
+        router = Mock()
+        router.active_provider_names.return_value = ["groq"]
+        shutdown = assistant1.threading.Event()
+        thread = Mock()
+
+        def finish_after_command():
+            shutdown.set()
+            return "exit"
+
+        with (
+            patch.object(assistant1.threading, "Thread", return_value=thread),
+            patch.object(assistant1, "current_mode", "speak"),
+            patch.object(assistant1, "pending_gui_command", {"source": "voice"}),
+            patch.object(assistant1, "pending_confirmation", None),
+            patch.object(assistant1, "shutdown_event", shutdown),
+            patch.object(assistant1, "mic_muted", False),
+            patch.object(assistant1, "provider_router", router),
+            patch.object(assistant1, "init_tts", return_value=True),
+            patch.object(assistant1, "init_piper_tts"),
+            patch.object(assistant1, "init_speech_recognition", return_value=True),
+            patch.object(assistant1, "init_wake_word", return_value=True),
+            patch.object(assistant1, "listen_for_wake_word", return_value=True),
+            patch.object(assistant1, "listen_for_command", side_effect=finish_after_command),
+            patch.object(assistant1, "notify_gui"),
+            patch.object(assistant1, "interrupt_speech"),
+            patch.object(assistant1, "speak") as speak,
+        ):
+            assistant1.main()
+
+        self.assertEqual(speak.call_args_list[1].args[0], "Yes, how can I help you?")
+        self.assertNotIn(
+            "Sorry, I didn't catch that. Please try again.",
+            [call.args[0] for call in speak.call_args_list],
+        )
 
 
 if __name__ == "__main__":

@@ -11,6 +11,9 @@ import threading
 import tempfile
 import sys
 import wave
+import queue
+import glob
+import uuid
 from datetime import datetime
 from tools import ToolError, create_registry
 from tools.mail import set_email_summarizer
@@ -46,6 +49,13 @@ if not os.path.isabs(PIPER_DATA_DIR):
 chat_history_file = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "chat_history.json"
 )
+RUNTIME_DIR = os.path.dirname(os.path.abspath(__file__))
+COMMANDS_DIR = os.environ.get(
+    "SUNDAY_COMMANDS_DIR", os.path.join(RUNTIME_DIR, "sunday_commands")
+)
+SETTINGS_FILE = os.environ.get(
+    "SUNDAY_SETTINGS_FILE", os.path.join(RUNTIME_DIR, "sunday_settings.json")
+)
 # === GLOBAL VARIABLES ===
 tts_engine = None
 recognizer = None
@@ -60,6 +70,18 @@ is_listening = False
 last_status_timestamp = 0
 command_id = 0
 status_file_lock = threading.Lock()
+gui_command_queue = queue.Queue()
+shutdown_event = threading.Event()
+speech_cancel_event = threading.Event()
+event_id = 0
+backend_session_id = uuid.uuid4().hex
+mic_muted = False
+pending_gui_command = None
+active_tts_process = None
+CHIME_ENABLED = os.getenv("SUNDAY_CHIME_ENABLED", "true").strip().lower() in {
+    "1", "true", "yes", "on"
+}
+VOICE_SPEED = max(80, min(300, int(os.getenv("SUNDAY_VOICE_SPEED", "160"))))
 last_logged_message = ""
 current_mode = "speak"  # Default mode
 mode_file = "sunday_mode.json"  # File to persist mode
@@ -69,6 +91,7 @@ current_turn_deadline = None
 last_wake_word_at = None
 
 AI_FALLBACK_RESPONSE = "Sorry, I didn't get a reply. Please try again."
+_NOT_SET = object()
 
 # Load persisted mode
 if os.path.exists(mode_file):
@@ -123,11 +146,17 @@ def notify_gui(
     provider=None,
     model=None,
     response_ms=None,
+    mic_level=None,
+    mic_muted=None,
+    confirmation=_NOT_SET,
+    error=None,
+    record_event=True,
 ):
     """Send status updates to GUI with thread-safe file handling"""
-    global last_status_timestamp, command_id, last_logged_message
+    global last_status_timestamp, command_id, last_logged_message, event_id
     status_file = os.environ.get('SUNDAY_STATUS_FILE')
-    if not status_file:
+    event_file = os.environ.get('SUNDAY_EVENT_FILE')
+    if not status_file and not event_file:
         return
     
     try:
@@ -142,14 +171,28 @@ def notify_gui(
                 'provider': provider,
                 'model': model,
                 'response_ms': response_ms,
+                'mic_level': mic_level,
+                'mic_muted': mic_muted,
+                'error': error,
+                'session_id': backend_session_id,
             }
+            if confirmation is not _NOT_SET:
+                status_data["confirmation"] = confirmation
             if user_command is not None:
                 command_id += 1
             last_status_timestamp = status_data['timestamp']
-            temp_file = status_file + '.tmp'
-            with open(temp_file, 'w') as f:
-                json.dump(status_data, f)
-            os.replace(temp_file, status_file)
+            if status_file:
+                temp_file = status_file + '.tmp'
+                with open(temp_file, 'w') as f:
+                    json.dump(status_data, f)
+                os.replace(temp_file, status_file)
+
+            if event_file and record_event:
+                event_id += 1
+                status_data["event_id"] = event_id
+                os.makedirs(os.path.dirname(os.path.abspath(event_file)), exist_ok=True)
+                with open(event_file, "a", encoding="utf-8") as event_stream:
+                    event_stream.write(json.dumps(status_data) + "\n")
             
             if user_command and user_command != last_logged_message:
                 print(f"[{datetime.now().strftime('%H:%M:%S')}] User: {user_command}")
@@ -186,6 +229,66 @@ def remaining_turn_seconds(deadline):
     return max(0.0, deadline - time.monotonic())
 
 
+def _process_gui_control(command):
+    global mic_muted, WAKE_WORD_THRESHOLD, CHIME_ENABLED, VOICE_SPEED
+    command_type = command.get("type")
+    if command_type == "stop_speech":
+        interrupt_speech()
+        return
+    if command_type == "shutdown":
+        shutdown_event.set()
+        return
+    if command_type == "mute_mic":
+        mic_muted = bool(command.get("muted", not mic_muted))
+        notify_gui("idle", mic_muted=mic_muted)
+        return
+    if command_type == "settings":
+        settings = command.get("settings", {})
+        if not isinstance(settings, dict):
+            notify_gui("error", error="Invalid GUI settings payload.")
+            return
+        try:
+            WAKE_WORD_THRESHOLD = max(
+                0.05, min(0.99, float(settings.get("wake_word_threshold", WAKE_WORD_THRESHOLD)))
+            )
+            VOICE_SPEED = max(
+                80, min(300, int(settings.get("voice_speed", VOICE_SPEED)))
+            )
+            CHIME_ENABLED = bool(settings.get("chime_enabled", CHIME_ENABLED))
+            if tts_engine is not None:
+                tts_engine.setProperty("rate", VOICE_SPEED)
+            notify_gui("idle", mic_muted=mic_muted)
+        except (TypeError, ValueError) as e:
+            print(f"Invalid GUI settings command: {e}")
+            notify_gui("error", error=f"Invalid settings: {e}")
+        return
+    if command_type == "clear_history":
+        save_chat_history([])
+        notify_gui("clear_history")
+        return
+    gui_command_queue.put(command)
+
+
+def _gui_command_listener():
+    os.makedirs(COMMANDS_DIR, exist_ok=True)
+    while not shutdown_event.is_set():
+        for command_path in sorted(glob.glob(os.path.join(COMMANDS_DIR, "*.json"))):
+            try:
+                with open(command_path, "r", encoding="utf-8") as command_file:
+                    command = json.load(command_file)
+                if not isinstance(command, dict):
+                    raise ValueError("GUI command must be a JSON object.")
+                os.remove(command_path)
+                _process_gui_control(command)
+            except (OSError, ValueError, TypeError) as e:
+                print(f"Could not process GUI command {command_path}: {e}")
+                try:
+                    os.remove(command_path)
+                except OSError:
+                    pass
+        time.sleep(0.05)
+
+
 # === IMPROVED TTS SETUP ===
 def init_tts():
     """Initialize the Windows SAPI fallback; Piper is loaded when speaking."""
@@ -204,7 +307,7 @@ def init_tts():
                 tts_engine.setProperty('voice', voices[0].id)
                 print(f"🎙️ Using default voice: {voices[0].name}")
         
-        tts_engine.setProperty('rate', 160)
+        tts_engine.setProperty('rate', VOICE_SPEED)
         tts_engine.setProperty('volume', 0.9)
         
         print("✅ TTS Engine initialized")
@@ -248,6 +351,25 @@ def _finish_speaking():
         notify_gui("idle")
 
 
+def interrupt_speech():
+    global active_tts_process
+    speech_cancel_event.set()
+    try:
+        import winsound
+
+        winsound.PlaySound(None, winsound.SND_PURGE)
+    except (ImportError, OSError, RuntimeError) as e:
+        print(f"Audio playback could not be interrupted with winsound: {e}")
+    if tts_engine is not None:
+        try:
+            tts_engine.stop()
+        except Exception as e:
+            print(f"SAPI speech could not be interrupted: {e}")
+    process = active_tts_process
+    if process is not None and process.poll() is None:
+        process.terminate()
+
+
 def speak(text):
     """Use cached local Piper first, then fall back to Windows SAPI."""
     if not text or not text.strip():
@@ -259,9 +381,12 @@ def speak(text):
     clean_text = clean_text_for_tts(text)
     if not clean_text:
         return False
+    speech_cancel_event.clear()
     for method in (speak_piper, speak_pyttsx3, speak_powershell, speak_windows_sapi):
         if method(clean_text):
             return True
+        if speech_cancel_event.is_set():
+            return False
     print("❌ All TTS methods failed")
     return False
 
@@ -276,8 +401,15 @@ def speak_piper(text):
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as audio_file:
             audio_path = audio_file.name
 
+        from piper_tts import SynthesisConfig
+
+        length_scale = max(0.5, min(2.0, 160 / VOICE_SPEED))
         with wave.open(audio_path, "wb") as audio_file:
-            piper_voice.synthesize_wav(text, audio_file)
+            piper_voice.synthesize_wav(
+                text,
+                audio_file,
+                syn_config=SynthesisConfig(length_scale=length_scale),
+            )
         timing_log("speech_synthesized", started_at=synthesis_started, detail="engine=piper")
         import winsound
 
@@ -316,6 +448,7 @@ def clean_text_for_tts(text):
     return text
 
 def speak_powershell(text):
+    global active_tts_process
     """PowerShell SAPI method"""
     try:
         safe_text = text.replace('"', "'").replace('`', "'")
@@ -328,17 +461,24 @@ def speak_powershell(text):
         $synth.Dispose()
         '''
         _begin_speaking(text)
-        result = subprocess.run(
+        active_tts_process = subprocess.Popen(
             ["powershell", "-Command", ps_command],
             capture_output=True,
             text=True,
-            timeout=15,
             creationflags=subprocess.CREATE_NO_WINDOW
         )
-        return result.returncode == 0
+        try:
+            stdout, stderr = active_tts_process.communicate(timeout=15)
+            return active_tts_process.returncode == 0
+        except subprocess.TimeoutExpired:
+            active_tts_process.terminate()
+            active_tts_process.communicate()
+            print("PowerShell speech timed out.")
+            return False
     except Exception:
         return False
     finally:
+        active_tts_process = None
         _finish_speaking()
 
 def speak_pyttsx3(text):
@@ -346,9 +486,8 @@ def speak_pyttsx3(text):
     engine = None
     try:
         engine = tts_engine or pyttsx3.init()
-        if engine is not tts_engine:
-            engine.setProperty('rate', 160)
-            engine.setProperty('volume', 0.9)
+        engine.setProperty('rate', VOICE_SPEED)
+        engine.setProperty('volume', 0.9)
         engine.say(text)
         _begin_speaking(text)
         engine.runAndWait()
@@ -362,6 +501,7 @@ def speak_pyttsx3(text):
             engine.stop()
 
 def speak_windows_sapi(text):
+    global active_tts_process
     """Windows SAPI via VBS script"""
     try:
         safe_text = text.replace('"', '').replace("'", "")
@@ -374,20 +514,26 @@ def speak_windows_sapi(text):
         with open("temp_tts.vbs", "w") as f:
             f.write(vbs_script)
         _begin_speaking(text)
-        result = subprocess.run(
+        active_tts_process = subprocess.Popen(
             ["cscript", "//nologo", "temp_tts.vbs"],
             capture_output=True,
-            timeout=15,
             creationflags=subprocess.CREATE_NO_WINDOW
         )
+        try:
+            active_tts_process.communicate(timeout=15)
+        except subprocess.TimeoutExpired:
+            active_tts_process.terminate()
+            active_tts_process.communicate()
+            return False
         try:
             os.remove("temp_tts.vbs")
         except:
             pass
-        return result.returncode == 0
+        return active_tts_process.returncode == 0
     except Exception:
         return False
     finally:
+        active_tts_process = None
         _finish_speaking()
 
 # === SPEECH RECOGNITION ===
@@ -441,14 +587,17 @@ def init_wake_word():
 
 def listen_for_wake_word():
     """Listen continuously for the local Hey Jarvis wake phrase."""
-    global is_listening, last_wake_word_at
+    global is_listening, last_wake_word_at, pending_gui_command
 
     if wakeword_model is None:
         print("❌ Local wake-word model is not initialized.")
         return False
+    if mic_muted or shutdown_event.is_set():
+        return False
 
     wake_listening_started = time.monotonic()
     detected = False
+    last_meter_update = 0.0
     try:
         import numpy as np
         import sounddevice as sd
@@ -463,20 +612,53 @@ def listen_for_wake_word():
             is_listening = True
             notify_gui("listening")
             while True:
+                if shutdown_event.is_set() or mic_muted:
+                    break
+                try:
+                    command = gui_command_queue.get_nowait()
+                    if command.get("type") == "activate_once":
+                        pending_gui_command = {"source": "voice"}
+                        detected = True
+                        break
+                    if command.get("type") == "send":
+                        text = str(command.get("text", "")).strip()
+                        if text:
+                            pending_gui_command = {"source": "text", "text": text}
+                            detected = True
+                            break
+                except queue.Empty:
+                    pass
                 audio, overflowed = stream.read(1280)
                 if overflowed:
                     print("Wake-word audio buffer overflowed; a frame was dropped.")
                 samples = np.asarray(audio).reshape(-1).astype(np.int16, copy=False)
+                now = time.monotonic()
+                if now - last_meter_update >= 0.2:
+                    level = float(
+                        np.sqrt(np.mean(samples.astype(np.float32) ** 2)) / 32768.0
+                    )
+                    notify_gui(
+                        "listening",
+                        mic_level=max(0.0, min(1.0, level)),
+                        record_event=False,
+                    )
+                    last_meter_update = now
                 scores = wakeword_model.predict(samples)
                 if scores.get(wakeword_model_name, 0.0) >= WAKE_WORD_THRESHOLD:
                     detected = True
                     break
         is_listening = False
         if detected:
-            last_wake_word_at = time.monotonic()
-            timing_log("wake_word_detected", started_at=wake_listening_started)
-            notify_gui("idle")
+            if pending_gui_command is None:
+                last_wake_word_at = time.monotonic()
+                timing_log("wake_word_detected", started_at=wake_listening_started)
+            else:
+                timing_log("gui_activation_received", started_at=wake_listening_started)
+            notify_gui("idle", mic_level=None, mic_muted=mic_muted)
             return True
+        notify_gui("idle", mic_level=None, mic_muted=mic_muted)
+        if mic_muted:
+            print("Microphone muted; wake-word listening is paused.")
     except Exception as e:
         print(f"❌ Local wake-word error: {e}")
         return False
@@ -487,6 +669,8 @@ def listen_for_wake_word():
 
 
 def play_ack_chime():
+    if not CHIME_ENABLED:
+        return
     started_at = time.monotonic()
     try:
         import winsound
@@ -613,8 +797,8 @@ def _publish_ai_reply(answer, source, started_at=None, provider=None, model=None
     notify_gui(
         "thinking",
         ai_response=answer,
-        provider=provider,
-        model=model,
+        provider=provider or (source if source in {"local", "fallback"} else None),
+        model=model or (source if source in {"local", "fallback"} else None),
         response_ms=elapsed_ms,
     )
     return answer
@@ -622,6 +806,12 @@ def _publish_ai_reply(answer, source, started_at=None, provider=None, model=None
 
 def _spoken_fallback(reason, started_at=None):
     print(f"AI reply fallback: {reason}")
+    if "No configured AI provider" in reason:
+        notify_gui(
+            "error",
+            error=reason,
+            ai_response="No AI provider key is configured. Add a key in .env, then restart Sunday.",
+        )
     return _publish_ai_reply(AI_FALLBACK_RESPONSE, "fallback", started_at)
 
 
@@ -653,8 +843,13 @@ def chat_with_ai(prompt, deadline=None):
 
     candidates = list(provider_router.candidates("chat"))
     if not candidates:
+        detail = (
+            "has an API key but no model configured"
+            if provider_router.configured_provider_names()
+            else "has no API key configured"
+        )
         return _spoken_fallback(
-            "No configured AI provider has an API key.", chat_started_at
+            f"No configured AI provider {detail}.", chat_started_at
         )
 
     history = load_chat_history()
@@ -929,6 +1124,12 @@ def classify_tool_intent(command, deadline=None):
                 started_at=classification_started_at,
                 detail=f"provider={provider.name} model={model} tool={intent[0] or 'none'}",
             )
+            notify_gui(
+                "thinking",
+                provider=provider.name,
+                model=model,
+                response_ms=(time.monotonic() - classification_started_at) * 1000,
+            )
             return intent
         except ToolError as e:
             print(f"Rejected invalid tool intent from {provider.name}/{model}: {e}")
@@ -949,6 +1150,7 @@ def handle_system_command(command, confirmation_source="text", deadline=None):
         tool_name, arguments, expires_at = pending_confirmation
         if time.monotonic() > expires_at:
             pending_confirmation = None
+            notify_gui("idle", confirmation=None)
             speak("That confirmation expired. Please request the action again.")
             return True
         if confirmation_source != "voice":
@@ -956,6 +1158,7 @@ def handle_system_command(command, confirmation_source="text", deadline=None):
             return True
         if normalized == "yes":
             pending_confirmation = None
+            notify_gui("idle", confirmation=None)
             try:
                 speak(tool_registry.run(tool_name, arguments))
             except Exception as e:
@@ -964,17 +1167,25 @@ def handle_system_command(command, confirmation_source="text", deadline=None):
             return True
         if normalized in {"no", "cancel"}:
             pending_confirmation = None
+            notify_gui("idle", confirmation=None)
             speak("Cancelled.")
             return True
         speak("Please say yes or no to confirm the pending action.")
         return True
 
+    local_started_at = time.perf_counter()
     local_intent = local_tool_intent(command)
     if local_intent is None:
         tool_name, arguments = classify_tool_intent(command, deadline)
     else:
         tool_name, arguments = local_intent
         print(f"[timing] stage=local_tool_match tool={tool_name}")
+        notify_gui(
+            "thinking",
+            provider="local",
+            model=tool_name,
+            response_ms=(time.perf_counter() - local_started_at) * 1000,
+        )
     if tool_name is None:
         return False
     tool = tool_registry.get(tool_name)
@@ -1001,6 +1212,13 @@ def handle_system_command(command, confirmation_source="text", deadline=None):
                 "shutdown": "shut down this computer",
                 "restart": "restart this computer",
             }.get(tool_name, tool_name)
+        notify_gui(
+            "confirmation",
+            confirmation={
+                "action": prompt,
+                "expires_at": time.time() + CONFIRMATION_TTL_SECONDS,
+            },
+        )
         speak(f"Please say yes to {prompt}, or no to cancel.")
         return True
 
@@ -1014,13 +1232,62 @@ def handle_system_command(command, confirmation_source="text", deadline=None):
         speak("That action failed. Please try again.")
     return True
 
+
+def _process_user_command(command, confirmation_source):
+    chat_history = load_chat_history()
+    chat_history.append({
+        "type": "processing",
+        "user_command": command,
+        "timestamp": datetime.now().strftime("%H:%M:%S"),
+    })
+    save_chat_history(chat_history)
+    if confirmation_source == "text":
+        start_turn()
+    notify_gui(
+        "thinking",
+        user_command=command,
+        mic_muted=mic_muted,
+    )
+    if handle_system_command(
+        command,
+        confirmation_source=confirmation_source,
+        deadline=current_turn_deadline,
+    ):
+        return
+    print(f"🧠 Getting AI response for: {command}")
+    response = chat_with_ai(command, deadline=current_turn_deadline)
+    if response:
+        speak(response)
+        chat_history = load_chat_history()
+        chat_history.append({
+            "type": "idle",
+            "ai_response": response,
+            "timestamp": datetime.now().strftime("%H:%M:%S"),
+        })
+        save_chat_history(chat_history)
+
+
+def _next_gui_command():
+    try:
+        command = gui_command_queue.get_nowait()
+    except queue.Empty:
+        return None
+    if command.get("type") == "send" and str(command.get("text", "")).strip():
+        return {"source": "text", "text": str(command["text"]).strip()}
+    if command.get("type") == "activate_once":
+        return {"source": "voice"}
+    return None
+
+
 # === MAIN LOOP ===
 def main():
     """Main Sunday assistant loop"""
-    global pending_confirmation
+    global pending_confirmation, pending_gui_command, is_listening
     print("🚀 Starting Sunday Assistant...")
     print(f"📡 GUI Status File: {os.environ.get('SUNDAY_STATUS_FILE', 'Not connected')}")
     print(f"🎚️ Initial Mode: {current_mode}")
+
+    threading.Thread(target=_gui_command_listener, daemon=True).start()
     
     if not init_tts():
         print("⚠️ Windows SAPI initialization failed; Piper will still be attempted.")
@@ -1028,118 +1295,121 @@ def main():
     
     if not init_speech_recognition():
         print("❌ Speech recognition initialization failed")
+        notify_gui(
+            "error",
+            error="No microphone is available or speech recognition could not initialize.",
+            ai_response="Microphone unavailable. Connect or select a microphone, then restart Sunday.",
+        )
         return
 
     if not init_wake_word():
+        notify_gui(
+            "error",
+            error="The local Hey Jarvis wake-word engine could not initialize.",
+            ai_response="Wake-word engine unavailable. Check the openWakeWord installation, then restart Sunday.",
+        )
         return
     
+    if not provider_router.active_provider_names():
+        has_provider_key = bool(provider_router.configured_provider_names())
+        message = (
+            "An AI provider key is configured, but no model is selected."
+            if has_provider_key
+            else "No AI provider key is configured."
+        )
+        notify_gui(
+            "error",
+            error=message,
+            ai_response=f"{message} Update .env, then restart Sunday.",
+        )
+        return
+
     initial_message = f"Sunday assistant is now online in {current_mode} mode."
     speak(initial_message)
-    time.sleep(0.5)
-    notify_gui('idle', ai_response=initial_message, mode=current_mode)
-    
-    # Load and display chat history
-    chat_history = load_chat_history()
-    for entry in chat_history:
-        notify_gui(entry['type'], user_command=entry.get('user_command'), ai_response=entry.get('ai_response'))
+    notify_gui("idle", ai_response=initial_message, mode=current_mode, mic_muted=mic_muted)
     
     try:
-        while True:
+        while not shutdown_event.is_set():
             if current_mode == "speak":
+                if mic_muted:
+                    current_command = _next_gui_command()
+                    if current_command and current_command["source"] == "text":
+                        _process_user_command(current_command["text"], "text")
+                    else:
+                        time.sleep(0.05)
+                    continue
                 print("\n🌙 Waiting for wake phrase 'Hey Jarvis'...")
-                if listen_for_wake_word():
-                    print("🌅 Wake word detected!")
+                activated = listen_for_wake_word()
+                if not activated:
+                    continue
+                current_command = pending_gui_command
+                pending_gui_command = None
+                if current_command is None or current_command["source"] == "voice":
                     speak("Yes, how can I help you?")
-                    conversation_active = True
-                    conversation_timeout = 0
-                    
-                    while conversation_active and conversation_timeout < 3:
+                    current_command = None
+
+                conversation_timeout = 0
+                conversation_active = True
+                while conversation_active and conversation_timeout < 2:
+                    if current_command is None:
+                        current_command = _next_gui_command()
+                    if current_command is None:
                         command = listen_for_command()
-                        if not command:
-                            conversation_timeout += 1
-                            if conversation_timeout >= 2:
-                                pending_confirmation = None
-                                speak("I didn't hear anything. Going back to sleep.")
-                                conversation_active = False
-                            else:
-                                speak("Sorry, I didn't catch that. Please try again.")
-                            continue
-                        conversation_timeout = 0
-                        command_lower = command.lower()
-                        
-                        if any(word in command_lower for word in ["exit", "quit", "stop", "bye", "sleep", "that's all", "thank you", "goodbye", "go to sleep"]):
+                        source = "voice"
+                    else:
+                        source = current_command["source"]
+                        command = current_command.get("text")
+                        current_command = None
+                    if not command:
+                        conversation_timeout += 1
+                        if conversation_timeout >= 2:
                             pending_confirmation = None
-                            speak("Going back to sleep. Say Hey Jarvis to wake me up.")
+                            notify_gui("idle", confirmation=None)
+                            speak("I didn't hear anything. Going back to sleep.")
                             conversation_active = False
-                            continue
-                        
-                        chat_history = load_chat_history()
-                        chat_history.append({
-                            'type': 'processing',
-                            'user_command': command,
-                            'timestamp': datetime.now().strftime("%H:%M:%S")
-                        })
-                        save_chat_history(chat_history)
-                        
-                        if handle_system_command(
-                            command,
-                            confirmation_source="voice",
-                            deadline=current_turn_deadline,
-                        ):
-                            continue
-                        
-                        print(f"🧠 Getting AI response for: {command}")
-                        response = chat_with_ai(command, deadline=current_turn_deadline)
-                        if response:
-                            speak(response)
-                            chat_history = load_chat_history()
-                            chat_history.append({
-                                'type': 'idle',
-                                'ai_response': response,
-                                'timestamp': datetime.now().strftime("%H:%M:%S")
-                            })
-                            save_chat_history(chat_history)
                         else:
-                            speak("I'm sorry, I couldn't process that request.")
-                        time.sleep(0.5)
-                    print("💤 Conversation ended")
-            else:  # Text mode waits for GUI input
-                print(f"📝 Running in {current_mode} mode, waiting for text input...")
-                time.sleep(0.1)
-                chat_history = load_chat_history()
-                for entry in chat_history:
-                    if entry['timestamp'] > last_status_timestamp:
-                        if entry.get('user_command'):
-                            command = entry['user_command']
-                        start_turn()
-                        notify_gui('thinking', user_command=command)
-                        if handle_system_command(
-                            command,
-                            confirmation_source="text",
-                            deadline=current_turn_deadline,
-                        ):
-                            continue
-                        response = chat_with_ai(command, deadline=current_turn_deadline)
-                        if response:
-                            speak(response)
-                            chat_history = load_chat_history()
-                            chat_history.append({
-                                'type': 'idle',
-                                'ai_response': response,
-                                'timestamp': datetime.now().strftime("%H:%M:%S")
-                            })
-                            save_chat_history(chat_history)
-                        else:
-                            speak(AI_FALLBACK_RESPONSE)
-                time.sleep(0.1)
+                            speak("Sorry, I didn't catch that. Please try again.")
+                        continue
+
+                    conversation_timeout = 0
+                    if source == "voice" and any(
+                        word in command.lower()
+                        for word in ["exit", "quit", "stop", "bye", "sleep", "that's all",
+                                     "thank you", "goodbye", "go to sleep"]
+                    ):
+                        pending_confirmation = None
+                        notify_gui("idle", confirmation=None)
+                        speak("Going back to sleep. Say Hey Jarvis to wake me up.")
+                        conversation_active = False
+                        continue
+
+                    _process_user_command(command, source)
+                    if source == "text":
+                        conversation_active = False
+                print("💤 Conversation ended")
+            else:
+                try:
+                    command = gui_command_queue.get(timeout=0.1)
+                except queue.Empty:
+                    continue
+                if command.get("type") == "send":
+                    text = str(command.get("text", "")).strip()
+                    if text:
+                        _process_user_command(text, "text")
     except KeyboardInterrupt:
         print("\n🛑 Sunday shutting down...")
-        speak("Goodbye!")
-        notify_gui('idle')
+        shutdown_event.set()
+        interrupt_speech()
+        notify_gui("offline")
     except Exception as e:
         print(f"❌ Fatal error: {e}")
-        speak("There was a critical error. Shutting down.")
-        notify_gui('idle')
+        notify_gui("error", error=str(e), ai_response="Sunday encountered a critical error.")
+        interrupt_speech()
+    finally:
+        shutdown_event.set()
+        interrupt_speech()
+        is_listening = False
+        notify_gui("offline", mic_muted=mic_muted)
 
 if __name__ == "__main__":
     main()
