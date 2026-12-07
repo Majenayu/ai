@@ -26,6 +26,7 @@ class ToolSpec:
     category: str = "Other"
     enabled: bool = True
     examples: tuple[str, ...] = ()
+    agent_id: str = "sunday"
 
 
 class PluginRegistry:
@@ -76,6 +77,7 @@ class PluginRegistry:
                 "risk": tool.risk,
                 "permissions": list(tool.permissions),
                 "plugin_id": tool.plugin_id,
+                "agent_id": tool.agent_id,
                 "category": tool.category,
                 "enabled": tool.enabled and not self.kill_switch,
                 "examples": list(tool.examples),
@@ -150,6 +152,7 @@ class PluginRegistry:
         item = {
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "plugin_id": tool.plugin_id,
+            "agent_id": tool.agent_id,
             "tool": tool.name,
             "ok": ok,
             "result": "success" if ok else "failed",

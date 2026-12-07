@@ -5,6 +5,7 @@
   "description": "Control allowlisted desktop apps, windows, volume, and screenshots.",
   "author": "Sunday",
   "category": "COMPUTER & SYSTEM CONTROL",
+  "agent": "pilot",
   "list_ids": [301, 303, 328, 340],
   "tools": [
     {

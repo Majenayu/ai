@@ -5,6 +5,7 @@
   "description": "Read, summarize, and draft Gmail messages with spoken confirmation for send and trash.",
   "author": "Sunday",
   "category": "COMMUNICATION & SOCIAL",
+  "agent": "echo",
   "list_ids": [101, 103, 104, 105, 108],
   "tools": [
     {

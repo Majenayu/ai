@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import os
+from dataclasses import replace
 from pathlib import Path
 import re
 import sys
@@ -12,6 +13,7 @@ import threading
 from typing import Any
 
 from sunday.config import SundayConfig
+from sunday.agents import infer_agent_id, load_agents, owner_for_capability
 from .base import PluginContext, PluginHealth, PluginResult
 from .catalog import parse_catalog, project_status
 from .manifest import PluginManifest, validate_manifest
@@ -37,6 +39,7 @@ class PluginManager:
     ):
         self.base_dir = Path(base_dir).resolve()
         self.config = SundayConfig.load(self.base_dir)
+        self.agents, self.agent_errors = load_agents(self.base_dir / "agents")
         self.plugin_dir = Path(plugin_dir or self.base_dir / "plugins")
         self.storage_dir = self.base_dir / "plugin_data"
         self.catalog_path = self.base_dir / "list.txt"
@@ -184,6 +187,7 @@ class PluginManager:
             self.broken_plugins = {}
             self.load_errors = {}
             self.config = SundayConfig.load(self.base_dir)
+            self.agents, self.agent_errors = load_agents(self.base_dir / "agents")
             self.registry = PluginRegistry(
                 kill_switch=self.config.settings.plugins_killed,
                 activity_callback=self._save_activity,
@@ -209,6 +213,17 @@ class PluginManager:
                         raise ValueError(
                             f"Manifest id {manifest.id!r} does not match folder {plugin_id!r}."
                         )
+                    if manifest.agent and manifest.agent not in self.agents:
+                        raise ValueError(f"Unknown plugin agent: {manifest.agent}.")
+                    unknown_tool_agents = {
+                        tool.agent for tool in manifest.tools
+                        if tool.agent and tool.agent not in self.agents
+                    }
+                    if unknown_tool_agents:
+                        raise ValueError(
+                            "Unknown tool agent(s): "
+                            + ", ".join(sorted(unknown_tool_agents))
+                        )
                     requirement_health = self._requirements_health(manifest)
                     module = self._module_for(plugin_id, package_dir)
                     plugin_class = getattr(module, "Plugin", None)
@@ -233,12 +248,16 @@ class PluginManager:
                         else self._normalize_health(instance.health_check())
                     )
                     enabled = self.config.settings.plugins_enabled.get(plugin_id, True)
+                    agent_id = infer_agent_id(
+                        manifest.id, manifest.category, self.agents, manifest.agent
+                    )
                     entry = {
                         "manifest": manifest,
                         "instance": instance,
                         "context": context,
                         "health": health,
                         "enabled": enabled,
+                        "agent_id": agent_id,
                     }
                     self.plugins[plugin_id] = entry
                     self._register_tools(
@@ -256,6 +275,9 @@ class PluginManager:
 
     def _register_tools(self, entry: dict[str, Any], *, enabled: bool) -> None:
         manifest = entry["manifest"]
+        plugin_agent = infer_agent_id(
+            manifest.id, manifest.category, self.agents, manifest.agent
+        )
         duplicate = [
             declaration.name
             for declaration in manifest.tools
@@ -267,6 +289,11 @@ class PluginManager:
             )
         for declaration in manifest.tools:
             declared_permissions = declaration.permissions or manifest.permissions
+            agent_id = declaration.agent or plugin_agent
+            agent_enabled = self.config.settings.agents_enabled.get(
+                agent_id,
+                self.agents.get(agent_id, {}).get("enabled", True),
+            )
 
             def invoke(
                 _tool_name=declaration.name,
@@ -297,8 +324,9 @@ class PluginManager:
                 permissions=declared_permissions,
                 plugin_id=manifest.id,
                 category=manifest.category,
-                enabled=enabled,
+                enabled=enabled and agent_enabled,
                 examples=declaration.examples or manifest.examples,
+                agent_id=agent_id,
             ))
 
     def _schedule(self, plugin_id, job_id, run_at, tool_name, arguments):
@@ -321,7 +349,81 @@ class PluginManager:
         values = self.config.settings.to_dict()
         values["plugins_enabled"][plugin_id] = bool(enabled)
         self.config.save_settings(values)
-        return self.reload()
+        self.config = SundayConfig.load(self.base_dir)
+        entry = self.plugins[plugin_id]
+        entry["enabled"] = bool(enabled)
+        self._refresh_plugin_tools(entry)
+        return self.snapshot()
+
+    def set_agent_enabled(self, agent_id: str, enabled: bool) -> dict[str, Any]:
+        if agent_id not in self.agents:
+            raise KeyError(f"Agent is not installed: {agent_id}")
+        values = self.config.settings.to_dict()
+        values["agents_enabled"][agent_id] = bool(enabled)
+        self.config.save_settings(values)
+        self.config = SundayConfig.load(self.base_dir)
+        for entry in self.plugins.values():
+            if entry.get("agent_id") == agent_id or any(
+                tool.agent == agent_id for tool in entry["manifest"].tools
+            ):
+                self._refresh_plugin_tools(entry)
+        return self.snapshot()
+
+    def _refresh_plugin_tools(self, entry: dict[str, Any]) -> None:
+        """Apply plugin/agent enablement to registered tools without reloading code."""
+        manifest = entry["manifest"]
+        plugin_enabled = (
+            entry["enabled"]
+            and entry["health"].ok
+            and not self.registry.kill_switch
+        )
+        for declaration in manifest.tools:
+            tool = self.registry.get(declaration.name)
+            if tool is None:
+                continue
+            agent_id = declaration.agent or entry.get("agent_id", "sunday")
+            agent_enabled = self.config.settings.agents_enabled.get(
+                agent_id,
+                self.agents.get(agent_id, {}).get("enabled", True),
+            )
+            self.registry._tools[declaration.name] = replace(
+                tool, enabled=bool(plugin_enabled and agent_enabled)
+            )
+
+    def set_agent_settings(self, agent_id: str, settings: dict[str, Any]) -> dict:
+        if agent_id not in self.agents:
+            raise KeyError(f"Agent is not installed: {agent_id}")
+        if not isinstance(settings, dict):
+            raise TypeError("Agent settings must be an object.")
+        allowed = {"voice_provider", "voice_id", "voice_speed", "model_preference"}
+        if set(settings) - allowed:
+            raise ValueError("Agent settings contain unknown keys.")
+        values = dict(self.config.settings.agent_settings.get(agent_id, {}))
+        for key, value in settings.items():
+            if key in {"voice_provider", "voice_id"} and (
+                not isinstance(value, str)
+                or (key == "voice_provider" and value not in {"sapi", "piper"})
+            ):
+                raise TypeError(f"Agent setting {key} has the wrong type.")
+            if key == "voice_speed" and (
+                not isinstance(value, int) or isinstance(value, bool)
+                or not 80 <= value <= 300
+            ):
+                raise TypeError("Agent setting voice_speed must be from 80 to 300.")
+            if key == "model_preference" and not isinstance(value, list):
+                raise TypeError("Agent setting model_preference must be an array.")
+            if key == "model_preference" and not all(
+                isinstance(model, str) and "/" in model for model in value
+            ):
+                raise ValueError(
+                    "Agent model preferences must use provider/model identifiers."
+                )
+            values[key] = value
+        document = self.config.settings.to_dict()
+        document["agent_settings"][agent_id] = values
+        self.config.save_settings(document)
+        self.config = SundayConfig.load(self.base_dir)
+        return values
 
     def set_plugin_settings(self, plugin_id: str, values: dict[str, Any]) -> dict[str, Any]:
         entry = self.plugins.get(plugin_id)
@@ -374,7 +476,10 @@ class PluginManager:
         settings = self.config.settings.to_dict()
         settings["plugins_killed"] = bool(disabled)
         self.config.save_settings(settings)
-        self.reload()
+        self.config = SundayConfig.load(self.base_dir)
+        self.registry.set_kill_switch(bool(disabled))
+        for entry in self.plugins.values():
+            self._refresh_plugin_tools(entry)
         return self.registry.kill_switch
 
     def snapshot(self) -> dict[str, Any]:
@@ -415,14 +520,14 @@ class PluginManager:
                 "settings": [],
                 "examples": [],
                 "icon": "⚠",
+                "agent": source.get("agent", "sunday"),
             },
             "enabled": False,
             "health": {"status": "error", "message": message},
             "setting_values": {},
         }
 
-    @staticmethod
-    def _plugin_card(plugin_id: str, entry: dict[str, Any]) -> dict[str, Any]:
+    def _plugin_card(self, plugin_id: str, entry: dict[str, Any]) -> dict[str, Any]:
         manifest = entry["manifest"]
         health = entry["health"]
         return {
@@ -441,6 +546,7 @@ class PluginManager:
                         "parameters": tool.parameters,
                         "risk": tool.risk,
                         "permissions": list(tool.permissions),
+                        "agent": tool.agent or entry.get("agent_id", "sunday"),
                     }
                     for tool in manifest.tools
                 ],
@@ -449,8 +555,15 @@ class PluginManager:
                 "settings": list(manifest.settings),
                 "examples": list(manifest.examples),
                 "icon": manifest.icon,
+                "agent": entry.get("agent_id", "sunday"),
             },
             "enabled": bool(entry["enabled"]),
+            "agent_enabled": self.config.settings.agents_enabled.get(
+                entry.get("agent_id", "sunday"),
+                self.agents.get(entry.get("agent_id", "sunday"), {}).get(
+                    "enabled", True
+                ),
+            ),
             "health": {"status": health.status, "message": health.message},
             "setting_values": {
                 setting["key"]: self.config.settings.plugin_settings.get(
@@ -460,9 +573,71 @@ class PluginManager:
             },
         }
 
-    def catalog(self, *, query: str = "", section: str = "", status: str = "") -> dict:
+    def agent_snapshot(self) -> dict[str, Any]:
+        """Return agent profiles and real catalog coverage by owner."""
+        catalog = self.catalog()["items"]
+        owned: dict[str, list[dict]] = {agent_id: [] for agent_id in self.agents}
+        for item in catalog:
+            owner = owner_for_capability(item, self.agents)
+            if owner in owned:
+                owned[owner].append(item)
+        cards = []
+        for agent_id, profile in sorted(self.agents.items()):
+            agent_settings = self.config.settings.agent_settings.get(agent_id, {})
+            all_plugins = self.snapshot()["plugins"]
+            agent_plugins = [
+                plugin for plugin in all_plugins
+                if plugin["manifest"].get("agent") == agent_id
+                or any(tool.get("agent") == agent_id for tool in plugin["manifest"].get("tools", []))
+            ]
+            covered_ids = {
+                item_id
+                for plugin in all_plugins
+                for item_id in plugin["manifest"].get("list_ids", [])
+            }
+            enabled_ids = {
+                item["id"] for item in catalog
+                if item["id"] in covered_ids and item["status"] == "enabled"
+                and owner_for_capability(item, self.agents) == agent_id
+            }
+            installed_ids = {
+                item["id"] for item in catalog
+                if item["id"] in covered_ids
+                and owner_for_capability(item, self.agents) == agent_id
+            }
+            cards.append({
+                **profile,
+                "enabled": self.config.settings.agents_enabled.get(
+                    agent_id, profile["enabled"]
+                ),
+                "settings": agent_settings,
+                "counts": {
+                    "enabled": len(enabled_ids),
+                    "installed": len(installed_ids),
+                    "planned": max(0, len(owned.get(agent_id, [])) - len(installed_ids)),
+                    "total": len(owned.get(agent_id, [])),
+                },
+                "plugins": [plugin["manifest"]["id"] for plugin in agent_plugins],
+            })
+        return {"agents": cards, "errors": dict(self.agent_errors)}
+
+    def catalog(
+        self, *, query: str = "", section: str = "", status: str = "",
+        agent: str = "",
+    ) -> dict:
         items = parse_catalog(self.catalog_path)
         projected = project_status(items, self.snapshot()["plugins"], self.load_errors)
+        plugin_agents = {
+            plugin["manifest"]["id"]: plugin["manifest"].get("agent", "sunday")
+            for plugin in self.snapshot()["plugins"]
+        }
+
+        def agent_for(item):
+            data = item.to_dict()
+            if item.plugin_id:
+                data["agent_id"] = plugin_agents.get(item.plugin_id, "sunday")
+            return owner_for_capability(data, self.agents)
+
         needle = query.casefold().strip()
         selected = [
             item
@@ -472,8 +647,12 @@ class PluginManager:
                 or needle in item.id_text)
             and (not section or item.section == section)
             and (not status or item.status == status)
+            and (not agent or agent_for(item) == agent)
         ]
-        all_items = [item.to_dict() for item in projected]
+        all_items = [
+            {**item.to_dict(), "agent_id": agent_for(item)}
+            for item in projected
+        ]
         installed = {
             plugin["manifest"]["id"]: plugin
             for plugin in self.snapshot()["plugins"]
@@ -498,7 +677,10 @@ class PluginManager:
             if item.status in {"enabled", "disabled", "error"}:
                 section_counts[item.status] += 1
         return {
-            "items": [item.to_dict() for item in selected],
+            "items": [
+                {**item.to_dict(), "agent_id": agent_for(item)}
+                for item in selected
+            ],
             "coverage": counts,
             "sections": sorted(counts["sections"]),
             "plugins": list(installed.values()),

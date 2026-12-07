@@ -5,6 +5,7 @@
   "description": "Local date/time answers and web search.",
   "author": "Sunday",
   "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "agent": "chrono",
   "list_ids": [1, 72, 201],
   "tools": [
     {
@@ -26,6 +27,7 @@
       "description": "Search the web for the user's query.",
       "parameters": {"type": "object", "properties": {"query": {"type": "string", "minLength": 1, "maxLength": 300}}, "required": ["query"], "additionalProperties": false},
       "risk": "safe",
+      "agent": "scout",
       "permissions": ["network"],
       "examples": ["search the web for current weather"]
     }

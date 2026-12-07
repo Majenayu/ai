@@ -5,6 +5,7 @@
   "description": "Shutdown and restart Windows after spoken confirmation.",
   "author": "Sunday",
   "category": "COMPUTER & SYSTEM CONTROL",
+  "agent": "pilot",
   "list_ids": [376, 378],
   "tools": [
     {

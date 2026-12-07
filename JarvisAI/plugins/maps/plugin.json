@@ -5,6 +5,7 @@
   "description": "Search places and find approximate driving directions with OpenStreetMap services.",
   "author": "Sunday",
   "category": "RESEARCH, SEARCH & KNOWLEDGE",
+  "agent": "atlas",
   "list_ids": [236, 923],
   "tools": [
     {

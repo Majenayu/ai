@@ -110,7 +110,7 @@ def project_status(
         elif health.get("status", "ok") != "ok":
             status = "error"
             message = health.get("message", "Plugin health check failed.")
-        elif not plugin.get("enabled", True):
+        elif not plugin.get("enabled", True) or not plugin.get("agent_enabled", True):
             status = "disabled"
             message = None
         else:

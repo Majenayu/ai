@@ -69,6 +69,7 @@ class ToolManifest:
     risk: str
     permissions: tuple[str, ...] = ()
     examples: tuple[str, ...] = ()
+    agent: str | None = None
 
 
 @dataclass(frozen=True)
@@ -86,6 +87,7 @@ class PluginManifest:
     settings: tuple[dict[str, Any], ...]
     examples: tuple[str, ...]
     icon: str = "◈"
+    agent: str | None = None
 
     @classmethod
     def from_mapping(
@@ -161,6 +163,7 @@ class PluginManifest:
             settings=parsed_settings,
             examples=tuple(examples),
             icon=_string(value.get("icon", "◈"), "icon"),
+            agent=_optional_agent(value.get("agent"), "agent"),
         )
 
 
@@ -201,7 +204,19 @@ def _parse_tool(value: Any) -> ToolManifest:
         raise ValueError(f"Tool {name} risk must be one of {sorted(RISK_LEVELS)}.")
     permissions = _string_list(value.get("permissions", []), f"tool {name} permissions")
     examples = _string_list(value.get("examples", []), f"tool {name} examples")
-    return ToolManifest(name, description, dict(parameters), risk, tuple(permissions), tuple(examples))
+    return ToolManifest(
+        name, description, dict(parameters), risk, tuple(permissions),
+        tuple(examples), _optional_agent(value.get("agent"), f"tool {name} agent"),
+    )
+
+
+def _optional_agent(value: Any, label: str) -> str | None:
+    if value is None:
+        return None
+    agent_id = _string(value, label)
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{1,63}", agent_id):
+        raise ValueError(f"{label} must be a lowercase agent ID.")
+    return agent_id
 
 
 def _parse_setting(value: Any) -> dict[str, Any]:
