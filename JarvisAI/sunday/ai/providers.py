@@ -82,8 +82,30 @@ class ProviderRouter:
             _csv(env.get("PROVIDER_ORDER", "groq,gemini,openrouter")),
         )
 
-    def candidates(self, task="chat"):
+    def candidates(self, task="chat", preference=None):
         """Return configured, keyed, non-cooled provider/model pairs in order."""
+        if preference:
+            selected = []
+            models_by_provider = {
+                name: set(provider.classifier_models if task == "classifier" else provider.models)
+                for name, provider in self.providers.items()
+            }
+            for selection in preference:
+                if not isinstance(selection, str) or "/" not in selection:
+                    continue
+                name, model = selection.split("/", 1)
+                provider = self.providers.get(name.casefold())
+                if (
+                    provider is not None
+                    and provider.api_key
+                    and model in models_by_provider[name.casefold()]
+                    and self.cooldowns.get(name.casefold(), 0) <= self.clock()
+                    and (provider, model) not in selected
+                ):
+                    selected.append((provider, model))
+            if selected:
+                yield from selected
+                return
         for name in self.order:
             provider = self.providers.get(name)
             if provider is None or not provider.api_key:

@@ -234,7 +234,7 @@ class PluginTemplateIntegrationTests(unittest.TestCase):
                             "disable greeting power", "voice"
                         )
                     )
-                speak.assert_called_once_with("Greeting power disabled.")
+                speak.assert_called_once_with("Sunday: Greeting power disabled.")
             finally:
                 assistant1.plugin_manager = old_manager
                 assistant1.tool_registry = old_registry

@@ -22,6 +22,8 @@ class SundaySettings:
     plugins_killed: bool = False
     plugins_enabled: dict[str, bool] = field(default_factory=dict)
     plugin_settings: dict[str, dict[str, Any]] = field(default_factory=dict)
+    agents_enabled: dict[str, bool] = field(default_factory=dict)
+    agent_settings: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any] | None) -> "SundaySettings":
@@ -33,6 +35,8 @@ class SundaySettings:
             raise ValueError(f"Invalid numeric Sunday setting: {error}") from error
         enabled = source.get("plugins_enabled", {})
         plugin_settings = source.get("plugin_settings", {})
+        agents_enabled = source.get("agents_enabled", {})
+        agent_settings = source.get("agent_settings", {})
         if not isinstance(enabled, dict) or not all(
             isinstance(key, str) and isinstance(flag, bool)
             for key, flag in enabled.items()
@@ -43,6 +47,16 @@ class SundaySettings:
             for key, settings in plugin_settings.items()
         ):
             raise ValueError("plugin_settings must map plugin IDs to settings objects.")
+        if not isinstance(agents_enabled, dict) or not all(
+            isinstance(key, str) and isinstance(flag, bool)
+            for key, flag in agents_enabled.items()
+        ):
+            raise ValueError("agents_enabled must map agent IDs to booleans.")
+        if not isinstance(agent_settings, dict) or not all(
+            isinstance(key, str) and isinstance(settings, dict)
+            for key, settings in agent_settings.items()
+        ):
+            raise ValueError("agent_settings must map agent IDs to settings objects.")
         mic_device = source.get("mic_device")
         voice_id = source.get("voice_id")
         return cls(
@@ -57,6 +71,8 @@ class SundaySettings:
             plugins_killed=bool(source.get("plugins_killed", False)),
             plugins_enabled=dict(enabled),
             plugin_settings={key: dict(settings) for key, settings in plugin_settings.items()},
+            agents_enabled=dict(agents_enabled),
+            agent_settings={key: dict(settings) for key, settings in agent_settings.items()},
         )
 
     def to_dict(self) -> dict[str, Any]:

@@ -141,9 +141,71 @@ class HudBridge:
         snapshot["activity"] = list(self._power_manager.registry.activity)
         return snapshot
 
-    def get_catalog(self, query="", section="", status=""):
+    def get_agents(self):
+        """Return agent profiles, plugin assignments, and catalog counts."""
+        return self._powers().agent_snapshot()
+
+    def set_agent_enabled(self, agent_id, enabled):
+        manager = self._powers()
+        manager.set_agent_enabled(str(agent_id), bool(enabled))
+        self._power_settings_mtime = self._current_settings_mtime()
+        self._send_backend({
+            "type": "set_agent_enabled",
+            "agent_id": str(agent_id),
+            "enabled": bool(enabled),
+        })
+        return manager.agent_snapshot()
+
+    def set_agent_settings(self, agent_id, values):
+        result = self._powers().set_agent_settings(str(agent_id), values)
+        self._power_settings_mtime = self._current_settings_mtime()
+        self._send_backend({"type": "agent_settings_changed"})
+        return result
+
+    def get_agent_voices(self):
+        """List installed Windows SAPI voices when the host supports them."""
+        if os.name != "nt":
+            return {"voices": [], "error": "Windows SAPI voices are available on Windows."}
+        try:
+            import pyttsx3
+
+            engine = pyttsx3.init(driverName="sapi5")
+            voices = [
+                {"id": voice.id, "name": voice.name}
+                for voice in engine.getProperty("voices") or []
+            ]
+            engine.stop()
+            return {"voices": voices, "error": None}
+        except (ImportError, RuntimeError, OSError) as error:
+            return {"voices": [], "error": str(error)}
+
+    def get_agent_models(self):
+        """Return configured free-fallback models that can be selected per agent."""
+        from sunday.ai.providers import ProviderRouter
+
+        config = SundayConfig.load(self.base_dir)
+        router = ProviderRouter.from_env(config.environ)
+        return [
+            f"{provider.name}/{model}"
+            for provider in router.providers.values()
+            if provider.api_key
+            for model in provider.models
+        ]
+
+    def preview_agent_voice(self, agent_id):
+        """Ask the backend to preview one agent's configured voice."""
+        if str(agent_id) not in self._powers().agents:
+            raise KeyError(f"Agent is not installed: {agent_id}")
+        return bool(self._send_backend({
+            "type": "preview_agent_voice",
+            "agent_id": str(agent_id),
+        }))
+
+    def get_catalog(self, query="", section="", status="", agent=""):
         """Return filtered capability entries and full coverage counts."""
-        return self._powers().catalog(query=query, section=section, status=status)
+        return self._powers().catalog(
+            query=query, section=section, status=status, agent=agent
+        )
 
     def reload_plugins(self):
         snapshot = self._powers().reload()
@@ -158,7 +220,11 @@ class HudBridge:
         self._power_settings_mtime = self._current_settings_mtime()
         self._power_activity_mtime = self._current_activity_mtime()
         snapshot["activity"] = list(self._powers().registry.activity)
-        self._send_backend({"type": "reload_plugins"})
+        self._send_backend({
+            "type": "set_plugin_enabled",
+            "plugin_id": str(plugin_id),
+            "enabled": bool(enabled),
+        })
         return snapshot
 
     def set_plugin_settings(self, plugin_id, values):
@@ -179,7 +245,7 @@ class HudBridge:
         result = self._powers().set_kill_switch(bool(disabled))
         self._power_settings_mtime = self._current_settings_mtime()
         self._power_activity_mtime = self._current_activity_mtime()
-        self._send_backend({"type": "reload_plugins"})
+        self._send_backend({"type": "set_plugins_killed", "disabled": bool(disabled)})
         return result
 
     def close_powers(self):

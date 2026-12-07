@@ -40,6 +40,35 @@ class ProviderRouterTests(unittest.TestCase):
             [("groq", "groq-fast"), ("openrouter", "router-chat")],
         )
 
+    def test_agent_model_preferences_override_chain_and_fall_back_when_unavailable(self):
+        router = ProviderRouter.from_env({
+            "PROVIDER_ORDER": "groq,openrouter",
+            "GROQ_API_KEY": "groq-key",
+            "GROQ_MODELS": "groq-chat",
+            "GROQ_CLASSIFIER_MODELS": "groq-fast",
+            "OPENROUTER_API_KEY": "router-key",
+            "OPENROUTER_MODELS": "router-chat",
+        })
+
+        preferred = [
+            (provider.name, model)
+            for provider, model in router.candidates(
+                "chat", preference=["openrouter/router-chat"]
+            )
+        ]
+        fallback = [
+            (provider.name, model)
+            for provider, model in router.candidates(
+                "chat", preference=["groq/removed-model"]
+            )
+        ]
+
+        self.assertEqual(preferred, [("openrouter", "router-chat")])
+        self.assertEqual(
+            fallback,
+            [("groq", "groq-chat"), ("openrouter", "router-chat")],
+        )
+
     def test_429_cools_provider_for_retry_after_and_does_not_log_key(self):
         now = [100.0]
         router = ProviderRouter.from_env({

@@ -56,6 +56,16 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Run Sunday's local WebView HUD.")
     parser.add_argument("--demo", action="store_true", help="Run the labelled visual demo.")
     parser.add_argument(
+        "--demo-page",
+        choices=("home", "agents", "powers", "activity"),
+        help="Open a HUD view directly in demo mode.",
+    )
+    parser.add_argument(
+        "--demo-tab",
+        choices=("installed", "catalog", "activity"),
+        help="Select the Powers sub-tab in demo mode.",
+    )
+    parser.add_argument(
         "--demo-state",
         choices=(
             "idle", "listening", "recognizing", "thinking", "speaking",
@@ -69,8 +79,10 @@ def main(argv=None):
     parser.add_argument("--hidden", action="store_true")
     parser.add_argument("--debug", action="store_true")
     args = parser.parse_args(argv)
-    if args.demo_state and not args.demo:
-        parser.error("--demo-state requires --demo.")
+    if (args.demo_state or args.demo_page or args.demo_tab) and not args.demo:
+        parser.error("Demo view options require --demo.")
+    if args.demo_tab and args.demo_page not in {"powers", "activity"}:
+        parser.error("--demo-tab requires --demo-page powers or activity.")
     if not UI_FILE.is_file():
         raise FileNotFoundError(f"HUD page was not found: {UI_FILE}")
 
@@ -97,6 +109,10 @@ def main(argv=None):
             page_url += "?demo=1"
             if args.demo_state:
                 page_url += f"&state={args.demo_state}"
+            if args.demo_page:
+                page_url += f"&page={args.demo_page}"
+            if args.demo_tab:
+                page_url += f"&tab={args.demo_tab}"
         window = webview.create_window(
             "S.U.N.D.A.Y. // AI CONTROL SYSTEM",
             url=page_url,
