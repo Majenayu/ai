@@ -134,7 +134,13 @@ class ChatHistoryTests(unittest.TestCase):
 
         self.assertIn("usually one to three sentences", prompt)
         self.assertIn("get_time", prompt)
-        self.assertNotIn("take_screenshot", prompt)
+        # The prompt must list exactly the enabled tools; which ones are enabled
+        # depends on the OS (Windows-only app tools are off on Linux CI).
+        enabled = {tool["name"] for tool in assistant1.tool_registry.definitions()}
+        for name in enabled:
+            self.assertIn(name, prompt)
+        if "take_screenshot" not in enabled:
+            self.assertNotIn("take_screenshot", prompt)
         self.assertNotIn("I'm a text-only assistant", prompt)
 
     def test_empty_reasoning_only_replies_return_spoken_fallback(self):
