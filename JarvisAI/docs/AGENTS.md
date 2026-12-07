@@ -62,3 +62,22 @@ match a tool example are routed locally first; other tool requests use the
 existing strict tool classifier. Ordinary questions stay with Sunday unless an
 agent is explicitly addressed. Simple local actions do not add a spoken
 handoff delay.
+
+## Sticky switching and workspaces
+
+An addressed agent remains active until Sunday or another specialist is
+selected. Supported switch phrases include "Echo", "switch to Echo",
+"talk to Echo", and "Echo, read my mail". The active agent is restored from
+`active_agent_id` in `sunday_settings.json`. "Who am I talking to?" reports
+the active specialist.
+
+Voice switching requires the normal wake/Activate mode. Typed switching is
+accepted immediately. A request outside the active agent's scope returns a
+short handoff offer instead of silently invoking a different agent's tools.
+Typed or spoken "yes" can accept that switch; only dangerous tool actions
+retain the stricter spoken-only confirmation gate.
+
+The HUD renders each specialist's workspace from plugin `"panels"` manifests.
+Supported panel types are list, detail, form, map, stat, chart, timer, editor,
+gallery, and timeline. A new plugin appears in its agent workspace after
+Reload plugins without HUD code changes.

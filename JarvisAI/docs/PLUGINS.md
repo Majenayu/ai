@@ -57,3 +57,32 @@ confirmation.
 
 See [`AGENTS.md`](AGENTS.md) for profile format, voice/model preferences,
 ownership, and the specialist routing behavior.
+
+## Add a workspace panel
+
+A plugin can provide reusable HUD panels with a manifest `"panels"` array:
+
+```json
+{
+  "panels": [
+    {
+      "id": "inbox",
+      "title": "Inbox",
+      "type": "list",
+      "size": "l",
+      "data_tool": "list_emails",
+      "refresh_seconds": 30,
+      "actions": [
+        {"label": "Send draft", "tool": "send_email_draft", "risk": "dangerous"}
+      ]
+    }
+  ]
+}
+```
+
+Supported types are `list`, `detail`, `form`, `map`, `stat`, `chart`, `timer`,
+`editor`, `gallery`, and `timeline`. Sizes are `s`, `m`, and `l`. Panel data
+comes from a declared safe `data_tool`; no plugin-specific HUD code is needed.
+Every panel action must be declared in the manifest and is executed through
+the core registry. Confirm/dangerous actions require a spoken yes and a
+30-second confirmation window.
