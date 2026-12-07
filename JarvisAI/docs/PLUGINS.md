@@ -7,14 +7,18 @@ but its tools remain unavailable.
 
 ## Create a plugin
 
-1. Pick the capability IDs and section from [`../list.txt`](../list.txt).
+1. Pick a parent power and its subpower IDs from
+   [`POWER_GROUPS.md`](POWER_GROUPS.md). The original descriptions are in
+   [`../list.txt`](../list.txt). Keep a plugin within one catalog section.
 2. Generate a scaffold:
 
    ```sh
    python -m sunday.plugins.new reminder --list-ids 49,50
    ```
 
-   IDs assigned to one plugin must belong to the same catalog section.
+   IDs assigned to one plugin must belong to the same catalog section. The
+   current plugin API manages these IDs as a group; per-subpower toggles are
+   planned separately and are not yet runtime controls.
 3. Edit `plugins/reminder/plugin.json`: set its metadata, list IDs, risk
    levels, JSON parameter schemas, permissions, requirements, settings, and
    example phrases. Tool names must be globally unique.

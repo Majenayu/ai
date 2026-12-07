@@ -249,6 +249,21 @@ permissions and requirements, and test it. To inspect current coverage:
 .\.venv\Scripts\python.exe -m sunday.plugins.status
 ```
 
+The full 1,000-item catalog is grouped into 40 proposed parent powers of 25
+subpowers each. The complete mapping, including every original title and
+description, is in [`docs/POWER_GROUPS.md`](docs/POWER_GROUPS.md), with the
+machine-readable source at `power_groups.json`. Regenerate both from `list.txt`
+with:
+
+```powershell
+.\.venv\Scripts\python.exe -m sunday.plugins.power_groups
+```
+
+These are build groups, not implemented powers. The current manager enables or
+disables a whole plugin; per-subpower controls in plugin manifests, runtime,
+settings, and the Powers UI are a required follow-up before individual
+subpowers can be toggled.
+
 Unused historical launchers are retained under `legacy/` and documented in
 [`legacy/README.md`](legacy/README.md); the separate `../JARVIS_GM` project was
 not modified.

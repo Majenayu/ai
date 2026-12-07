@@ -1,3 +1,4 @@
+import json
 import shutil
 import sys
 import tempfile
@@ -13,6 +14,7 @@ from sunday.plugins.catalog import parse_catalog
 from sunday.plugins.loader import PluginManager
 from sunday.plugins.manifest import validate_manifest
 from sunday.plugins.new import create_plugin
+from sunday.plugins.power_groups import build_power_groups, write_power_groups
 from sunday.plugins.registry import PluginRegistry, ToolError, ToolSpec, parse_intent
 from sunday.plugins.scheduler import JobScheduler
 
@@ -70,6 +72,55 @@ class PluginManifestTests(unittest.TestCase):
         self.assertEqual(len({item.id for item in catalog}), 1000)
         self.assertEqual(catalog[0].id, 1)
         self.assertEqual(catalog[-1].id, 1000)
+
+    def test_power_groups_assign_every_catalog_item_to_one_25_item_group(self):
+        catalog = parse_catalog(ROOT / "list.txt")
+        grouping = build_power_groups(catalog)
+        saved = json.loads((ROOT / "power_groups.json").read_text(
+            encoding="utf-8"
+        ))
+
+        self.assertEqual(grouping["power_count"], 40)
+        self.assertEqual(grouping["subpower_count"], 1000)
+        self.assertEqual(saved, grouping)
+        self.assertEqual(
+            [len(group["subpowers"]) for group in grouping["groups"]],
+            [25] * 40,
+        )
+        assigned = [
+            item["id"]
+            for group in grouping["groups"]
+            for item in group["subpowers"]
+        ]
+        self.assertEqual(assigned, [f"{number:04d}" for number in range(1, 1001)])
+        catalog_by_id = {item.id_text: item for item in catalog}
+        for group in grouping["groups"]:
+            self.assertTrue(all(
+                catalog_by_id[subpower["id"]].section == group["section"]
+                for subpower in group["subpowers"]
+            ))
+
+    def test_grouping_generator_writes_json_and_full_feature_reference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copy(ROOT / "list.txt", root / "list.txt")
+
+            grouping = write_power_groups(root)
+
+            saved = json.loads((root / "power_groups.json").read_text(
+                encoding="utf-8"
+            ))
+            markdown = (root / "docs" / "POWER_GROUPS.md").read_text(
+                encoding="utf-8"
+            )
+            self.assertEqual(saved, grouping)
+            feature_rows = [
+                line for line in markdown.splitlines()
+                if line.startswith("| ") and len(line) > 7 and line[2:6].isdigit()
+            ]
+            self.assertEqual(len(feature_rows), 1000)
+            self.assertIn("| 1000 |", markdown)
+            self.assertIn("subpower toggles", markdown)
 
     def test_undeclared_context_permission_is_refused(self):
         context = PluginContext(

@@ -1,0 +1,5329 @@
+{
+  "schema_version": 1,
+  "source": "list.txt",
+  "power_count": 40,
+  "subpower_count": 1000,
+  "subpower_control_status": "planned",
+  "groups": [
+    {
+      "id": "personal-organizer",
+      "name": "Daily Organizer & Memory",
+      "description": "Calendar, reminders, tasks, notes, and personal memory.",
+      "section": "PERSONAL ASSISTANT & ORGANIZER",
+      "subpowers": [
+        {
+          "id": "0001",
+          "title": "Personal Assistant",
+          "description": "Answers any everyday question in plain spoken language"
+        },
+        {
+          "id": "0002",
+          "title": "Calendar Keeper",
+          "description": "Creates calendar events from a single spoken sentence"
+        },
+        {
+          "id": "0003",
+          "title": "Meeting Rescheduler",
+          "description": "Moves a meeting and tells everyone affected"
+        },
+        {
+          "id": "0004",
+          "title": "Clash Detector",
+          "description": "Warns when two events overlap on your calendar"
+        },
+        {
+          "id": "0005",
+          "title": "Slot Finder",
+          "description": "Finds a free slot that suits all attendees"
+        },
+        {
+          "id": "0006",
+          "title": "Time Reminder",
+          "description": "Reminds you at an exact time"
+        },
+        {
+          "id": "0007",
+          "title": "Location Reminder",
+          "description": "Reminds you when you arrive at or leave a place"
+        },
+        {
+          "id": "0008",
+          "title": "Recurring Reminder",
+          "description": "Repeats reminders daily, weekly or monthly"
+        },
+        {
+          "id": "0009",
+          "title": "Snooze Handler",
+          "description": "Snoozes a reminder by voice"
+        },
+        {
+          "id": "0010",
+          "title": "Alarm Clock",
+          "description": "Sets, lists and cancels alarms"
+        },
+        {
+          "id": "0011",
+          "title": "Gentle Waker",
+          "description": "Wakes you gradually with rising music"
+        },
+        {
+          "id": "0012",
+          "title": "Multi Timer",
+          "description": "Runs several named timers at once"
+        },
+        {
+          "id": "0013",
+          "title": "Stopwatch",
+          "description": "Runs a stopwatch with lap times"
+        },
+        {
+          "id": "0014",
+          "title": "To-Do Keeper",
+          "description": "Keeps a to-do list you edit by voice"
+        },
+        {
+          "id": "0015",
+          "title": "Priority Sorter",
+          "description": "Sorts tasks by priority and due date"
+        },
+        {
+          "id": "0016",
+          "title": "Task Breaker",
+          "description": "Splits a big task into small steps"
+        },
+        {
+          "id": "0017",
+          "title": "Due Today Reader",
+          "description": "Reads out what is due today"
+        },
+        {
+          "id": "0018",
+          "title": "Task Roller",
+          "description": "Moves unfinished tasks to tomorrow automatically"
+        },
+        {
+          "id": "0019",
+          "title": "Shopping List Keeper",
+          "description": "Keeps a shared shopping list"
+        },
+        {
+          "id": "0020",
+          "title": "Restock Noter",
+          "description": "Adds items when you say you ran out of them"
+        },
+        {
+          "id": "0021",
+          "title": "Voice Note Taker",
+          "description": "Saves quick voice notes as text"
+        },
+        {
+          "id": "0022",
+          "title": "Note Searcher",
+          "description": "Tags and searches your notes"
+        },
+        {
+          "id": "0023",
+          "title": "Note Cleaner",
+          "description": "Turns rambling notes into a clean summary"
+        },
+        {
+          "id": "0024",
+          "title": "Journal Prompter",
+          "description": "Prompts a daily journal entry and stores it privately"
+        },
+        {
+          "id": "0025",
+          "title": "Memory Lane Guide",
+          "description": "Shows what you wrote on this day last year"
+        }
+      ]
+    },
+    {
+      "id": "goals-routines",
+      "name": "Goals, Routines & Personal Admin",
+      "description": "Planning, goals, routines, contacts, deadlines, and personal administration.",
+      "section": "PERSONAL ASSISTANT & ORGANIZER",
+      "subpowers": [
+        {
+          "id": "0026",
+          "title": "Morning Briefer",
+          "description": "Gives a morning briefing with weather, schedule and mail"
+        },
+        {
+          "id": "0027",
+          "title": "Evening Briefer",
+          "description": "Recaps your day and previews tomorrow"
+        },
+        {
+          "id": "0028",
+          "title": "Weekly Planner",
+          "description": "Plans your week around goals and fixed events"
+        },
+        {
+          "id": "0029",
+          "title": "Goal Coach",
+          "description": "Tracks long-term goals and progress"
+        },
+        {
+          "id": "0030",
+          "title": "Habit Coach",
+          "description": "Tracks daily habits with streaks"
+        },
+        {
+          "id": "0031",
+          "title": "Pomodoro Timer",
+          "description": "Runs pomodoro sessions with breaks"
+        },
+        {
+          "id": "0032",
+          "title": "Distraction Blocker",
+          "description": "Blocks distracting apps and sites during focus time"
+        },
+        {
+          "id": "0033",
+          "title": "Routine Runner",
+          "description": "Runs a chain of actions with one phrase like \"good morning\""
+        },
+        {
+          "id": "0034",
+          "title": "Work Mode Starter",
+          "description": "Starts a work routine that opens your work apps"
+        },
+        {
+          "id": "0035",
+          "title": "Bedtime Routine Runner",
+          "description": "Starts a bedtime routine that dims and silences everything"
+        },
+        {
+          "id": "0036",
+          "title": "Birthday Keeper",
+          "description": "Remembers birthdays and anniversaries"
+        },
+        {
+          "id": "0037",
+          "title": "Gift Advisor",
+          "description": "Suggests gifts based on what someone likes"
+        },
+        {
+          "id": "0038",
+          "title": "Contact Saver",
+          "description": "Stores contacts and details by voice"
+        },
+        {
+          "id": "0039",
+          "title": "Relationship Memory",
+          "description": "Remembers how you know each person"
+        },
+        {
+          "id": "0040",
+          "title": "Fact Memory",
+          "description": "Remembers facts you ask it to remember"
+        },
+        {
+          "id": "0041",
+          "title": "Forget Command",
+          "description": "Forgets a fact when you tell it to"
+        },
+        {
+          "id": "0042",
+          "title": "Item Location Memory",
+          "description": "Recalls where you left an item you mentioned"
+        },
+        {
+          "id": "0043",
+          "title": "Password Reminder",
+          "description": "Opens your password manager without reading secrets aloud"
+        },
+        {
+          "id": "0044",
+          "title": "Document Keeper",
+          "description": "Reminds you before IDs or licences expire"
+        },
+        {
+          "id": "0045",
+          "title": "Bill Reminder",
+          "description": "Reminds you before bills are due"
+        },
+        {
+          "id": "0046",
+          "title": "Free Trial Guard",
+          "description": "Reminds you to cancel free trials before you are charged"
+        },
+        {
+          "id": "0047",
+          "title": "Deadline Guard",
+          "description": "Counts down to important deadlines"
+        },
+        {
+          "id": "0048",
+          "title": "Party Planner",
+          "description": "Plans a party with guest list, tasks and budget"
+        },
+        {
+          "id": "0049",
+          "title": "Invitation Sender",
+          "description": "Sends invitations and tracks replies"
+        },
+        {
+          "id": "0050",
+          "title": "Meal Planner",
+          "description": "Plans weekly meals from foods you like"
+        }
+      ]
+    },
+    {
+      "id": "home-everyday",
+      "name": "Home Life & Everyday Helpers",
+      "description": "Food, household tasks, travel preparation, reference, and everyday calculations.",
+      "section": "PERSONAL ASSISTANT & ORGANIZER",
+      "subpowers": [
+        {
+          "id": "0051",
+          "title": "Grocery List Builder",
+          "description": "Builds a grocery list from the meal plan"
+        },
+        {
+          "id": "0052",
+          "title": "Cooking Step Reader",
+          "description": "Reads recipe steps aloud one at a time"
+        },
+        {
+          "id": "0053",
+          "title": "Recipe Scaler",
+          "description": "Scales a recipe for more or fewer people"
+        },
+        {
+          "id": "0054",
+          "title": "Fridge Chef",
+          "description": "Suggests a dish from ingredients you have"
+        },
+        {
+          "id": "0055",
+          "title": "Kitchen Helper",
+          "description": "Converts cooking units and temperatures"
+        },
+        {
+          "id": "0056",
+          "title": "Laundry Helper",
+          "description": "Explains care labels and stain removal"
+        },
+        {
+          "id": "0057",
+          "title": "Cleaning Planner",
+          "description": "Rotates household chores among family members"
+        },
+        {
+          "id": "0058",
+          "title": "Packing Helper",
+          "description": "Builds a packing list for a trip and its weather"
+        },
+        {
+          "id": "0059",
+          "title": "Move Planner",
+          "description": "Plans a house move step by step"
+        },
+        {
+          "id": "0060",
+          "title": "Wardrobe Advisor",
+          "description": "Suggests outfits for weather and occasion"
+        },
+        {
+          "id": "0061",
+          "title": "Pros and Cons Weigher",
+          "description": "Weighs pros and cons with you"
+        },
+        {
+          "id": "0062",
+          "title": "Random Picker",
+          "description": "Flips a coin or picks randomly when you cannot decide"
+        },
+        {
+          "id": "0063",
+          "title": "Daily Quote Giver",
+          "description": "Shares a motivating quote each morning"
+        },
+        {
+          "id": "0064",
+          "title": "Energy Planner",
+          "description": "Schedules hard tasks for your most energetic hours"
+        },
+        {
+          "id": "0065",
+          "title": "Etiquette Advisor",
+          "description": "Advises on polite replies and customs"
+        },
+        {
+          "id": "0066",
+          "title": "Name Pronouncer",
+          "description": "Says names and words correctly"
+        },
+        {
+          "id": "0067",
+          "title": "Spelling Helper",
+          "description": "Spells any word letter by letter"
+        },
+        {
+          "id": "0068",
+          "title": "Dictionary",
+          "description": "Defines words and gives examples"
+        },
+        {
+          "id": "0069",
+          "title": "Thesaurus",
+          "description": "Gives synonyms and antonyms"
+        },
+        {
+          "id": "0070",
+          "title": "Unit Converter",
+          "description": "Converts lengths, weights and volumes"
+        },
+        {
+          "id": "0071",
+          "title": "Currency Converter",
+          "description": "Converts money at current rates"
+        },
+        {
+          "id": "0072",
+          "title": "World Clock",
+          "description": "Tells the time anywhere in the world"
+        },
+        {
+          "id": "0073",
+          "title": "Time Zone Meeting Planner",
+          "description": "Finds a meeting time across time zones"
+        },
+        {
+          "id": "0074",
+          "title": "Calculator",
+          "description": "Does arithmetic and percentages by voice"
+        },
+        {
+          "id": "0075",
+          "title": "Date Calculator",
+          "description": "Counts days between dates"
+        }
+      ]
+    },
+    {
+      "id": "family-wellbeing",
+      "name": "Family, Wellbeing & Home Care",
+      "description": "Family coordination, health reminders, pets, maintenance, errands, and privacy.",
+      "section": "PERSONAL ASSISTANT & ORGANIZER",
+      "subpowers": [
+        {
+          "id": "0076",
+          "title": "Age Calculator",
+          "description": "Tells exact age from a birth date"
+        },
+        {
+          "id": "0077",
+          "title": "Tip Calculator",
+          "description": "Splits a bill and calculates tips"
+        },
+        {
+          "id": "0078",
+          "title": "Holiday Checker",
+          "description": "Lists public holidays for your region"
+        },
+        {
+          "id": "0079",
+          "title": "Anniversary Planner",
+          "description": "Plans surprises for anniversaries"
+        },
+        {
+          "id": "0080",
+          "title": "Calendar Importer",
+          "description": "Adds events from emails and tickets to your calendar"
+        },
+        {
+          "id": "0081",
+          "title": "Pickup Reminder",
+          "description": "Reminds you to collect kids, parcels or laundry"
+        },
+        {
+          "id": "0082",
+          "title": "Medicine Reminder",
+          "description": "Reminds you to take medicines on time"
+        },
+        {
+          "id": "0083",
+          "title": "Water Reminder",
+          "description": "Reminds you to drink water"
+        },
+        {
+          "id": "0084",
+          "title": "Posture Reminder",
+          "description": "Reminds you to stretch and sit straight"
+        },
+        {
+          "id": "0085",
+          "title": "Eye Care Reminder",
+          "description": "Reminds you to rest your eyes every 20 minutes"
+        },
+        {
+          "id": "0086",
+          "title": "Sleep Coach",
+          "description": "Suggests a bedtime from your wake-up time"
+        },
+        {
+          "id": "0087",
+          "title": "Plant Carer",
+          "description": "Reminds you to water plants"
+        },
+        {
+          "id": "0088",
+          "title": "Pet Carer",
+          "description": "Reminds you about pet food, walks and vet visits"
+        },
+        {
+          "id": "0089",
+          "title": "Car Care Reminder",
+          "description": "Reminds you about servicing and insurance renewals"
+        },
+        {
+          "id": "0090",
+          "title": "Home Maintenance Reminder",
+          "description": "Reminds you about filters, pest control and repairs"
+        },
+        {
+          "id": "0091",
+          "title": "Manual Finder",
+          "description": "Finds the user manual for any device you own"
+        },
+        {
+          "id": "0092",
+          "title": "Document Vault",
+          "description": "Keeps scans of IDs and certificates encrypted"
+        },
+        {
+          "id": "0093",
+          "title": "Errand Batcher",
+          "description": "Groups errands into one efficient trip"
+        },
+        {
+          "id": "0094",
+          "title": "Daily Tip Giver",
+          "description": "Teaches one useful tip each day"
+        },
+        {
+          "id": "0095",
+          "title": "Word of the Day",
+          "description": "Teaches one new English word each day"
+        },
+        {
+          "id": "0096",
+          "title": "Family Calendar Keeper",
+          "description": "Keeps a shared family calendar"
+        },
+        {
+          "id": "0097",
+          "title": "Chore Reward Tracker",
+          "description": "Gives kids points for finished chores"
+        },
+        {
+          "id": "0098",
+          "title": "Guest Helper",
+          "description": "Shares the Wi-Fi password with guests safely"
+        },
+        {
+          "id": "0099",
+          "title": "Voice Profile Manager",
+          "description": "Gives each family member a personal profile"
+        },
+        {
+          "id": "0100",
+          "title": "Privacy Switch",
+          "description": "Stops listening completely on command"
+        }
+      ]
+    },
+    {
+      "id": "email-meetings",
+      "name": "Email, Messaging & Meetings",
+      "description": "Email, texts, chat apps, calls, voicemail, and meeting workflows.",
+      "section": "COMMUNICATION & SOCIAL",
+      "subpowers": [
+        {
+          "id": "0101",
+          "title": "Email Reader",
+          "description": "Reads new emails aloud"
+        },
+        {
+          "id": "0102",
+          "title": "Email Sorter",
+          "description": "Sorts mail into important, later and spam"
+        },
+        {
+          "id": "0103",
+          "title": "Email Summarizer",
+          "description": "Summarizes long email threads"
+        },
+        {
+          "id": "0104",
+          "title": "Email Writer",
+          "description": "Drafts replies in your style"
+        },
+        {
+          "id": "0105",
+          "title": "Email Sender",
+          "description": "Sends email only after you confirm aloud"
+        },
+        {
+          "id": "0106",
+          "title": "Email Scheduler",
+          "description": "Schedules emails to send later"
+        },
+        {
+          "id": "0107",
+          "title": "Email Cleaner",
+          "description": "Unsubscribes from newsletters you never read"
+        },
+        {
+          "id": "0108",
+          "title": "Email Searcher",
+          "description": "Finds an old email by description"
+        },
+        {
+          "id": "0109",
+          "title": "Attachment Handler",
+          "description": "Saves attachments to the right folder"
+        },
+        {
+          "id": "0110",
+          "title": "Follow-up Tracker",
+          "description": "Reminds you when someone has not replied"
+        },
+        {
+          "id": "0111",
+          "title": "SMS Sender",
+          "description": "Sends text messages by voice"
+        },
+        {
+          "id": "0112",
+          "title": "SMS Reader",
+          "description": "Reads incoming text messages aloud"
+        },
+        {
+          "id": "0113",
+          "title": "WhatsApp Messenger",
+          "description": "Sends WhatsApp messages through WhatsApp Web"
+        },
+        {
+          "id": "0114",
+          "title": "WhatsApp Reader",
+          "description": "Reads and summarizes WhatsApp chats"
+        },
+        {
+          "id": "0115",
+          "title": "Telegram Messenger",
+          "description": "Sends and reads Telegram messages"
+        },
+        {
+          "id": "0116",
+          "title": "Group Chat Summarizer",
+          "description": "Summarizes busy group chats"
+        },
+        {
+          "id": "0117",
+          "title": "Caller",
+          "description": "Places phone calls by contact name"
+        },
+        {
+          "id": "0118",
+          "title": "Call Answerer",
+          "description": "Answers calls and asks callers what they need"
+        },
+        {
+          "id": "0119",
+          "title": "Spam Call Screener",
+          "description": "Screens and blocks spam callers"
+        },
+        {
+          "id": "0120",
+          "title": "Voicemail Transcriber",
+          "description": "Turns voicemail into text"
+        },
+        {
+          "id": "0121",
+          "title": "Video Call Starter",
+          "description": "Starts Meet, Zoom or Teams calls by voice"
+        },
+        {
+          "id": "0122",
+          "title": "Meeting Joiner",
+          "description": "Joins scheduled meetings on time"
+        },
+        {
+          "id": "0123",
+          "title": "Meeting Note Taker",
+          "description": "Takes notes during meetings"
+        },
+        {
+          "id": "0124",
+          "title": "Meeting Summarizer",
+          "description": "Writes meeting summaries with action items"
+        },
+        {
+          "id": "0125",
+          "title": "Meeting Translator",
+          "description": "Shows live translated captions in calls"
+        }
+      ]
+    },
+    {
+      "id": "notifications-publishing",
+      "name": "Notifications, Publishing & Speech",
+      "description": "Notifications, social publishing, message writing, translation, and speaking practice.",
+      "section": "COMMUNICATION & SOCIAL",
+      "subpowers": [
+        {
+          "id": "0126",
+          "title": "Notification Reader",
+          "description": "Reads phone and PC notifications aloud"
+        },
+        {
+          "id": "0127",
+          "title": "Notification Filter",
+          "description": "Lets only important notifications through"
+        },
+        {
+          "id": "0128",
+          "title": "Do Not Disturb Manager",
+          "description": "Silences notifications during focus or sleep"
+        },
+        {
+          "id": "0129",
+          "title": "Auto Responder",
+          "description": "Sends \"busy, will call back\" replies"
+        },
+        {
+          "id": "0130",
+          "title": "Out-of-Office Manager",
+          "description": "Sets vacation replies"
+        },
+        {
+          "id": "0131",
+          "title": "Social Media Poster",
+          "description": "Drafts and posts updates to your accounts"
+        },
+        {
+          "id": "0132",
+          "title": "Social Media Scheduler",
+          "description": "Schedules posts for the best time"
+        },
+        {
+          "id": "0133",
+          "title": "Comment Summarizer",
+          "description": "Summarizes comments on your posts"
+        },
+        {
+          "id": "0134",
+          "title": "Mention Watcher",
+          "description": "Tells you when your account is mentioned"
+        },
+        {
+          "id": "0135",
+          "title": "Caption Writer",
+          "description": "Writes captions and hashtags"
+        },
+        {
+          "id": "0136",
+          "title": "Bio Writer",
+          "description": "Writes profile bios for any platform"
+        },
+        {
+          "id": "0137",
+          "title": "Message Polisher",
+          "description": "Makes a message sound polite or professional"
+        },
+        {
+          "id": "0138",
+          "title": "Tone Checker",
+          "description": "Warns if a message sounds rude"
+        },
+        {
+          "id": "0139",
+          "title": "Apology Writer",
+          "description": "Helps write a sincere apology"
+        },
+        {
+          "id": "0140",
+          "title": "Invitation Writer",
+          "description": "Writes invitations for events"
+        },
+        {
+          "id": "0141",
+          "title": "Greeting Writer",
+          "description": "Writes birthday and festival wishes"
+        },
+        {
+          "id": "0142",
+          "title": "Thank You Writer",
+          "description": "Writes thank-you notes"
+        },
+        {
+          "id": "0143",
+          "title": "Complaint Writer",
+          "description": "Writes complaints to companies"
+        },
+        {
+          "id": "0144",
+          "title": "Letter Writer",
+          "description": "Writes formal letters"
+        },
+        {
+          "id": "0145",
+          "title": "Translator",
+          "description": "Translates text between many languages"
+        },
+        {
+          "id": "0146",
+          "title": "Live Interpreter",
+          "description": "Interprets a face-to-face conversation"
+        },
+        {
+          "id": "0147",
+          "title": "Sign Language Helper",
+          "description": "Teaches basic sign language"
+        },
+        {
+          "id": "0148",
+          "title": "Accent Coach",
+          "description": "Helps you practise pronunciation"
+        },
+        {
+          "id": "0149",
+          "title": "Speech Coach",
+          "description": "Gives feedback on a speech you rehearse"
+        },
+        {
+          "id": "0150",
+          "title": "Presentation Coach",
+          "description": "Times and rates your presentation practice"
+        }
+      ]
+    },
+    {
+      "id": "relationships-community",
+      "name": "Relationships, Contacts & Community",
+      "description": "Relationships, contact tools, events, calls, and communication safety.",
+      "section": "COMMUNICATION & SOCIAL",
+      "subpowers": [
+        {
+          "id": "0151",
+          "title": "Interview Partner",
+          "description": "Holds mock job interviews"
+        },
+        {
+          "id": "0152",
+          "title": "Debate Partner",
+          "description": "Argues the other side so you can practise"
+        },
+        {
+          "id": "0153",
+          "title": "Conversation Starter",
+          "description": "Suggests topics for social situations"
+        },
+        {
+          "id": "0154",
+          "title": "Relationship Advisor",
+          "description": "Gives gentle advice on communication"
+        },
+        {
+          "id": "0155",
+          "title": "Conflict Mediator",
+          "description": "Helps phrase a calm reply in an argument"
+        },
+        {
+          "id": "0156",
+          "title": "Contact Updater",
+          "description": "Keeps contact details current"
+        },
+        {
+          "id": "0157",
+          "title": "Business Card Reader",
+          "description": "Saves contacts from a card photo"
+        },
+        {
+          "id": "0158",
+          "title": "Networking Helper",
+          "description": "Reminds you to keep in touch with people"
+        },
+        {
+          "id": "0159",
+          "title": "Newsletter Writer",
+          "description": "Writes a family or team newsletter"
+        },
+        {
+          "id": "0160",
+          "title": "Announcement Maker",
+          "description": "Plays announcements on all home speakers"
+        },
+        {
+          "id": "0161",
+          "title": "Intercom",
+          "description": "Lets you talk between rooms through devices"
+        },
+        {
+          "id": "0162",
+          "title": "Broadcast Messenger",
+          "description": "Sends one message to a group"
+        },
+        {
+          "id": "0163",
+          "title": "Emergency Contact Caller",
+          "description": "Calls your emergency contact on command"
+        },
+        {
+          "id": "0164",
+          "title": "Location Sharer",
+          "description": "Shares your live location with chosen people"
+        },
+        {
+          "id": "0165",
+          "title": "Arrival Notifier",
+          "description": "Tells family when you reach home"
+        },
+        {
+          "id": "0166",
+          "title": "Read Receipt Watcher",
+          "description": "Tells you when an important message is read"
+        },
+        {
+          "id": "0167",
+          "title": "Chat Backup Keeper",
+          "description": "Backs up your chat history"
+        },
+        {
+          "id": "0168",
+          "title": "Contact Birthday Messenger",
+          "description": "Drafts wishes on contacts' birthdays"
+        },
+        {
+          "id": "0169",
+          "title": "Language Detector",
+          "description": "Detects which language a message is in"
+        },
+        {
+          "id": "0170",
+          "title": "Slang Explainer",
+          "description": "Explains slang and abbreviations"
+        },
+        {
+          "id": "0171",
+          "title": "Emoji Explainer",
+          "description": "Explains what emojis mean"
+        },
+        {
+          "id": "0172",
+          "title": "Voice Message Sender",
+          "description": "Records and sends voice notes"
+        },
+        {
+          "id": "0173",
+          "title": "Voice Message Transcriber",
+          "description": "Turns received voice notes into text"
+        },
+        {
+          "id": "0174",
+          "title": "Email Signature Maker",
+          "description": "Creates professional email signatures"
+        },
+        {
+          "id": "0175",
+          "title": "Phishing Mail Detector",
+          "description": "Warns about fake or scam emails"
+        }
+      ]
+    },
+    {
+      "id": "communication-companion",
+      "name": "Communication Automation & Voice Companion",
+      "description": "Mail rules, call utilities, community writing, companionship, and assistant voice modes.",
+      "section": "COMMUNICATION & SOCIAL",
+      "subpowers": [
+        {
+          "id": "0176",
+          "title": "Mail Rule Maker",
+          "description": "Creates rules to auto-file mail"
+        },
+        {
+          "id": "0177",
+          "title": "Inbox Zero Coach",
+          "description": "Helps you clear your inbox daily"
+        },
+        {
+          "id": "0178",
+          "title": "Contact Merger",
+          "description": "Merges duplicate contacts"
+        },
+        {
+          "id": "0179",
+          "title": "Call Logger",
+          "description": "Logs who called and why"
+        },
+        {
+          "id": "0180",
+          "title": "Call Recorder",
+          "description": "Records calls where legal and with consent"
+        },
+        {
+          "id": "0181",
+          "title": "Customer Care Helper",
+          "description": "Navigates phone menus for you"
+        },
+        {
+          "id": "0182",
+          "title": "Forum Poster",
+          "description": "Drafts questions for forums like Stack Overflow"
+        },
+        {
+          "id": "0183",
+          "title": "Review Writer",
+          "description": "Writes product or place reviews"
+        },
+        {
+          "id": "0184",
+          "title": "Feedback Collector",
+          "description": "Collects feedback from a group by message"
+        },
+        {
+          "id": "0185",
+          "title": "Poll Maker",
+          "description": "Creates quick polls in group chats"
+        },
+        {
+          "id": "0186",
+          "title": "Event Reminder Sender",
+          "description": "Reminds guests about an event"
+        },
+        {
+          "id": "0187",
+          "title": "RSVP Tracker",
+          "description": "Tracks who is coming to an event"
+        },
+        {
+          "id": "0188",
+          "title": "Pen Pal Partner",
+          "description": "Chats in a language you are learning"
+        },
+        {
+          "id": "0189",
+          "title": "Storyteller",
+          "description": "Tells stories to children"
+        },
+        {
+          "id": "0190",
+          "title": "Bedtime Reader",
+          "description": "Reads books aloud at bedtime"
+        },
+        {
+          "id": "0191",
+          "title": "Joke Teller",
+          "description": "Tells jokes on request"
+        },
+        {
+          "id": "0192",
+          "title": "Small Talk Partner",
+          "description": "Chats casually when you are bored"
+        },
+        {
+          "id": "0193",
+          "title": "Compliment Giver",
+          "description": "Gives encouraging feedback"
+        },
+        {
+          "id": "0194",
+          "title": "Motivator",
+          "description": "Gives a pep talk before a big task"
+        },
+        {
+          "id": "0195",
+          "title": "Listener",
+          "description": "Listens without judgement when you vent"
+        },
+        {
+          "id": "0196",
+          "title": "Gratitude Prompter",
+          "description": "Asks what you are grateful for today"
+        },
+        {
+          "id": "0197",
+          "title": "Personality Mode",
+          "description": "Switches between formal, friendly and witty styles"
+        },
+        {
+          "id": "0198",
+          "title": "Wake Word Manager",
+          "description": "Changes the wake word to a custom name"
+        },
+        {
+          "id": "0199",
+          "title": "Voice Changer",
+          "description": "Changes the assistant's voice, speed and pitch"
+        },
+        {
+          "id": "0200",
+          "title": "Meeting Agenda Writer",
+          "description": "Writes agendas before meetings"
+        }
+      ]
+    },
+    {
+      "id": "web-research",
+      "name": "Web Research, News & Public Information",
+      "description": "Search, fact checking, news, encyclopedic references, laws, and public programs.",
+      "section": "RESEARCH, SEARCH & KNOWLEDGE",
+      "subpowers": [
+        {
+          "id": "0201",
+          "title": "Web Searcher",
+          "description": "Searches the web and reads the best answer"
+        },
+        {
+          "id": "0202",
+          "title": "Deep Researcher",
+          "description": "Researches a topic from many sources and reports"
+        },
+        {
+          "id": "0203",
+          "title": "Source Citer",
+          "description": "Gives links for every fact it states"
+        },
+        {
+          "id": "0204",
+          "title": "Fact Checker",
+          "description": "Checks whether a claim is true"
+        },
+        {
+          "id": "0205",
+          "title": "Rumor Buster",
+          "description": "Checks viral forwards against trusted sources"
+        },
+        {
+          "id": "0206",
+          "title": "News Briefer",
+          "description": "Reads top headlines"
+        },
+        {
+          "id": "0207",
+          "title": "Topic News Tracker",
+          "description": "Follows news on topics you choose"
+        },
+        {
+          "id": "0208",
+          "title": "Local News Reader",
+          "description": "Reads news for your city"
+        },
+        {
+          "id": "0209",
+          "title": "News Explainer",
+          "description": "Explains the background of a news story"
+        },
+        {
+          "id": "0210",
+          "title": "Bias Checker",
+          "description": "Compares how outlets report one story"
+        },
+        {
+          "id": "0211",
+          "title": "Wikipedia Summarizer",
+          "description": "Gives a short summary of any topic"
+        },
+        {
+          "id": "0212",
+          "title": "Encyclopedia",
+          "description": "Answers history, science and geography questions"
+        },
+        {
+          "id": "0213",
+          "title": "Article Summarizer",
+          "description": "Summarizes web articles"
+        },
+        {
+          "id": "0214",
+          "title": "PDF Summarizer",
+          "description": "Summarizes PDF files"
+        },
+        {
+          "id": "0215",
+          "title": "Book Summarizer",
+          "description": "Summarizes books chapter by chapter"
+        },
+        {
+          "id": "0216",
+          "title": "Video Summarizer",
+          "description": "Summarizes YouTube videos from transcripts"
+        },
+        {
+          "id": "0217",
+          "title": "Podcast Summarizer",
+          "description": "Summarizes podcast episodes"
+        },
+        {
+          "id": "0218",
+          "title": "Paper Reader",
+          "description": "Explains scientific papers simply"
+        },
+        {
+          "id": "0219",
+          "title": "Paper Finder",
+          "description": "Finds research papers on a topic"
+        },
+        {
+          "id": "0220",
+          "title": "Citation Formatter",
+          "description": "Formats citations in APA, MLA or IEEE"
+        },
+        {
+          "id": "0221",
+          "title": "Literature Reviewer",
+          "description": "Compares findings across papers"
+        },
+        {
+          "id": "0222",
+          "title": "Patent Searcher",
+          "description": "Searches public patent databases"
+        },
+        {
+          "id": "0223",
+          "title": "Legal Info Finder",
+          "description": "Finds and explains public laws in simple words"
+        },
+        {
+          "id": "0224",
+          "title": "Government Scheme Finder",
+          "description": "Finds government schemes you may qualify for"
+        },
+        {
+          "id": "0225",
+          "title": "Form Explainer",
+          "description": "Explains what each field in a form means"
+        }
+      ]
+    },
+    {
+      "id": "discovery-search",
+      "name": "Product, Place & Visual Discovery",
+      "description": "Product research, local places, entertainment lookup, and image-based identification.",
+      "section": "RESEARCH, SEARCH & KNOWLEDGE",
+      "subpowers": [
+        {
+          "id": "0226",
+          "title": "Product Researcher",
+          "description": "Compares products by specs and reviews"
+        },
+        {
+          "id": "0227",
+          "title": "Price Comparer",
+          "description": "Finds the lowest price across shops"
+        },
+        {
+          "id": "0228",
+          "title": "Review Analyzer",
+          "description": "Summarizes pros and cons from many reviews"
+        },
+        {
+          "id": "0229",
+          "title": "Fake Review Spotter",
+          "description": "Flags suspicious review patterns"
+        },
+        {
+          "id": "0230",
+          "title": "Job Searcher",
+          "description": "Finds job openings matching your skills"
+        },
+        {
+          "id": "0231",
+          "title": "Course Finder",
+          "description": "Finds free courses on any skill"
+        },
+        {
+          "id": "0232",
+          "title": "Scholarship Finder",
+          "description": "Finds scholarships you can apply for"
+        },
+        {
+          "id": "0233",
+          "title": "College Researcher",
+          "description": "Compares colleges and courses"
+        },
+        {
+          "id": "0234",
+          "title": "Exam Info Finder",
+          "description": "Finds exam dates, syllabus and results"
+        },
+        {
+          "id": "0235",
+          "title": "Recipe Searcher",
+          "description": "Finds recipes by ingredient or diet"
+        },
+        {
+          "id": "0236",
+          "title": "Place Finder",
+          "description": "Finds restaurants, shops and services"
+        },
+        {
+          "id": "0237",
+          "title": "Opening Hours Checker",
+          "description": "Checks if a place is open now"
+        },
+        {
+          "id": "0238",
+          "title": "Event Finder",
+          "description": "Finds concerts, meetups and events nearby"
+        },
+        {
+          "id": "0239",
+          "title": "Movie Info Finder",
+          "description": "Gives cast, ratings and showtimes"
+        },
+        {
+          "id": "0240",
+          "title": "Song Identifier",
+          "description": "Identifies a song playing nearby"
+        },
+        {
+          "id": "0241",
+          "title": "Lyrics Finder",
+          "description": "Finds song lyrics"
+        },
+        {
+          "id": "0242",
+          "title": "Image Searcher",
+          "description": "Finds images by description"
+        },
+        {
+          "id": "0243",
+          "title": "Reverse Image Searcher",
+          "description": "Finds where an image came from"
+        },
+        {
+          "id": "0244",
+          "title": "Font Identifier",
+          "description": "Identifies a font from an image"
+        },
+        {
+          "id": "0245",
+          "title": "Plant Identifier",
+          "description": "Identifies plants from a photo"
+        },
+        {
+          "id": "0246",
+          "title": "Bird Identifier",
+          "description": "Identifies birds by photo or song"
+        },
+        {
+          "id": "0247",
+          "title": "Insect Identifier",
+          "description": "Identifies insects from a photo"
+        },
+        {
+          "id": "0248",
+          "title": "Rock and Mineral Identifier",
+          "description": "Identifies stones from a photo"
+        },
+        {
+          "id": "0249",
+          "title": "Landmark Identifier",
+          "description": "Identifies landmarks in photos"
+        },
+        {
+          "id": "0250",
+          "title": "Dog Breed Identifier",
+          "description": "Identifies dog breeds from photos"
+        }
+      ]
+    },
+    {
+      "id": "document-science",
+      "name": "Documents, Data & Science",
+      "description": "Label and document reading, datasets, statistics, mathematics, and science explanations.",
+      "section": "RESEARCH, SEARCH & KNOWLEDGE",
+      "subpowers": [
+        {
+          "id": "0251",
+          "title": "Car Model Identifier",
+          "description": "Identifies car models from photos"
+        },
+        {
+          "id": "0252",
+          "title": "Medicine Identifier",
+          "description": "Explains a medicine from its label"
+        },
+        {
+          "id": "0253",
+          "title": "Ingredient Checker",
+          "description": "Explains food label ingredients"
+        },
+        {
+          "id": "0254",
+          "title": "Allergen Checker",
+          "description": "Flags allergens in a product"
+        },
+        {
+          "id": "0255",
+          "title": "Barcode Scanner",
+          "description": "Looks up products by barcode"
+        },
+        {
+          "id": "0256",
+          "title": "QR Code Reader",
+          "description": "Reads QR codes safely and checks the link"
+        },
+        {
+          "id": "0257",
+          "title": "Translator of Signs",
+          "description": "Translates signs and menus from a photo"
+        },
+        {
+          "id": "0258",
+          "title": "Handwriting Reader",
+          "description": "Reads handwritten notes from photos"
+        },
+        {
+          "id": "0259",
+          "title": "Document Scanner",
+          "description": "Turns photos of pages into clean PDFs"
+        },
+        {
+          "id": "0260",
+          "title": "Table Extractor",
+          "description": "Pulls tables out of PDFs into spreadsheets"
+        },
+        {
+          "id": "0261",
+          "title": "Data Finder",
+          "description": "Finds public datasets on a topic"
+        },
+        {
+          "id": "0262",
+          "title": "Statistics Explainer",
+          "description": "Explains statistics and charts simply"
+        },
+        {
+          "id": "0263",
+          "title": "Chart Reader",
+          "description": "Describes what a chart shows"
+        },
+        {
+          "id": "0264",
+          "title": "Math Solver",
+          "description": "Solves maths problems step by step"
+        },
+        {
+          "id": "0265",
+          "title": "Equation Grapher",
+          "description": "Plots equations and functions"
+        },
+        {
+          "id": "0266",
+          "title": "Physics Solver",
+          "description": "Solves physics problems with explanations"
+        },
+        {
+          "id": "0267",
+          "title": "Chemistry Helper",
+          "description": "Balances equations and explains reactions"
+        },
+        {
+          "id": "0268",
+          "title": "Biology Explainer",
+          "description": "Explains biology topics with diagrams"
+        },
+        {
+          "id": "0269",
+          "title": "Astronomy Guide",
+          "description": "Tells what planets and stars are visible tonight"
+        },
+        {
+          "id": "0270",
+          "title": "Moon Phase Teller",
+          "description": "Tells the moon phase and sunrise and sunset times"
+        },
+        {
+          "id": "0271",
+          "title": "Weather Expert",
+          "description": "Explains weather patterns and forecasts"
+        },
+        {
+          "id": "0272",
+          "title": "Tsunami and Volcano Watcher",
+          "description": "Reports official tsunami and volcano alerts"
+        },
+        {
+          "id": "0273",
+          "title": "History Teller",
+          "description": "Tells what happened on this day in history"
+        },
+        {
+          "id": "0274",
+          "title": "Geography Quizmaster",
+          "description": "Quizzes you on countries and capitals"
+        },
+        {
+          "id": "0275",
+          "title": "Etymology Finder",
+          "description": "Explains where words come from"
+        }
+      ]
+    },
+    {
+      "id": "knowledge-learning",
+      "name": "Knowledge, Learning & Reference",
+      "description": "Knowledge tools, study support, writing feedback, personal search, and saved reading.",
+      "section": "RESEARCH, SEARCH & KNOWLEDGE",
+      "subpowers": [
+        {
+          "id": "0276",
+          "title": "Quote Finder",
+          "description": "Finds who said a quote"
+        },
+        {
+          "id": "0277",
+          "title": "Trivia Master",
+          "description": "Answers and asks trivia questions"
+        },
+        {
+          "id": "0278",
+          "title": "Concept Explainer",
+          "description": "Explains any concept like you are ten"
+        },
+        {
+          "id": "0279",
+          "title": "Analogy Maker",
+          "description": "Explains hard ideas with analogies"
+        },
+        {
+          "id": "0280",
+          "title": "Mind Map Maker",
+          "description": "Builds a mind map of a topic"
+        },
+        {
+          "id": "0281",
+          "title": "Timeline Maker",
+          "description": "Builds a timeline of events"
+        },
+        {
+          "id": "0282",
+          "title": "Comparison Table Maker",
+          "description": "Builds side-by-side comparison tables"
+        },
+        {
+          "id": "0283",
+          "title": "Glossary Maker",
+          "description": "Builds a glossary from a document"
+        },
+        {
+          "id": "0284",
+          "title": "Study Guide Maker",
+          "description": "Turns notes into a study guide"
+        },
+        {
+          "id": "0285",
+          "title": "Flashcard Maker",
+          "description": "Creates flashcards from any text"
+        },
+        {
+          "id": "0286",
+          "title": "Quiz Maker",
+          "description": "Creates practice quizzes"
+        },
+        {
+          "id": "0287",
+          "title": "Tutor",
+          "description": "Teaches a subject step by step at your pace"
+        },
+        {
+          "id": "0288",
+          "title": "Homework Helper",
+          "description": "Guides you to solve homework yourself"
+        },
+        {
+          "id": "0289",
+          "title": "Essay Feedback Giver",
+          "description": "Reviews essays for structure and clarity"
+        },
+        {
+          "id": "0290",
+          "title": "Plagiarism Checker",
+          "description": "Checks text for copied passages"
+        },
+        {
+          "id": "0291",
+          "title": "Reading Level Checker",
+          "description": "Rates how easy a text is to read"
+        },
+        {
+          "id": "0292",
+          "title": "Grammar Checker",
+          "description": "Corrects grammar mistakes in your writing"
+        },
+        {
+          "id": "0293",
+          "title": "Knowledge Base Builder",
+          "description": "Builds a searchable library of your files"
+        },
+        {
+          "id": "0294",
+          "title": "Personal Search Engine",
+          "description": "Searches across all your notes, mail and files"
+        },
+        {
+          "id": "0295",
+          "title": "Bookmark Organizer",
+          "description": "Sorts and tags saved links"
+        },
+        {
+          "id": "0296",
+          "title": "Read Later Keeper",
+          "description": "Saves articles and reads them to you later"
+        },
+        {
+          "id": "0297",
+          "title": "Archive Finder",
+          "description": "Finds old versions of web pages"
+        },
+        {
+          "id": "0298",
+          "title": "Open Source Finder",
+          "description": "Finds open-source projects that solve a need"
+        },
+        {
+          "id": "0299",
+          "title": "Alternative Finder",
+          "description": "Finds free alternatives to paid software"
+        },
+        {
+          "id": "0300",
+          "title": "Price History Checker",
+          "description": "Shows whether a deal is really cheaper than usual"
+        }
+      ]
+    },
+    {
+      "id": "desktop-files",
+      "name": "Apps, Windows & File Automation",
+      "description": "Launchers, windows, folders, file organization, archives, documents, and backups.",
+      "section": "COMPUTER & SYSTEM CONTROL",
+      "subpowers": [
+        {
+          "id": "0301",
+          "title": "App Launcher",
+          "description": "Opens any installed app by name"
+        },
+        {
+          "id": "0302",
+          "title": "App Closer",
+          "description": "Closes an app by voice"
+        },
+        {
+          "id": "0303",
+          "title": "Window Switcher",
+          "description": "Switches to a named window"
+        },
+        {
+          "id": "0304",
+          "title": "Window Arranger",
+          "description": "Snaps windows side by side"
+        },
+        {
+          "id": "0305",
+          "title": "Window Minimizer",
+          "description": "Minimizes or maximizes windows"
+        },
+        {
+          "id": "0306",
+          "title": "Desktop Revealer",
+          "description": "Shows the desktop instantly"
+        },
+        {
+          "id": "0307",
+          "title": "Virtual Desktop Manager",
+          "description": "Creates and switches virtual desktops"
+        },
+        {
+          "id": "0308",
+          "title": "Full Screen Toggler",
+          "description": "Puts the assistant or an app in full screen"
+        },
+        {
+          "id": "0309",
+          "title": "Mini Mode Toggler",
+          "description": "Shrinks the assistant to a floating orb"
+        },
+        {
+          "id": "0310",
+          "title": "Always-on-Top Toggler",
+          "description": "Keeps a window above others"
+        },
+        {
+          "id": "0311",
+          "title": "Folder Opener",
+          "description": "Opens Downloads, Documents or any folder"
+        },
+        {
+          "id": "0312",
+          "title": "File Finder",
+          "description": "Finds files by name, type or date"
+        },
+        {
+          "id": "0313",
+          "title": "File Opener",
+          "description": "Opens a found file in the right app"
+        },
+        {
+          "id": "0314",
+          "title": "File Mover",
+          "description": "Moves files to a folder by voice"
+        },
+        {
+          "id": "0315",
+          "title": "File Renamer",
+          "description": "Renames files in bulk with a pattern"
+        },
+        {
+          "id": "0316",
+          "title": "File Organizer",
+          "description": "Sorts Downloads into folders by type"
+        },
+        {
+          "id": "0317",
+          "title": "Duplicate Finder",
+          "description": "Finds and removes duplicate files"
+        },
+        {
+          "id": "0318",
+          "title": "Large File Finder",
+          "description": "Finds files taking up the most space"
+        },
+        {
+          "id": "0319",
+          "title": "Disk Cleaner",
+          "description": "Clears temporary files and caches"
+        },
+        {
+          "id": "0320",
+          "title": "Recycle Bin Manager",
+          "description": "Empties or restores the recycle bin"
+        },
+        {
+          "id": "0321",
+          "title": "Zip Maker",
+          "description": "Compresses and extracts archives"
+        },
+        {
+          "id": "0322",
+          "title": "File Converter",
+          "description": "Converts files between formats"
+        },
+        {
+          "id": "0323",
+          "title": "PDF Tool",
+          "description": "Merges, splits and compresses PDFs"
+        },
+        {
+          "id": "0324",
+          "title": "Image Resizer",
+          "description": "Resizes and compresses images in bulk"
+        },
+        {
+          "id": "0325",
+          "title": "Backup Maker",
+          "description": "Backs up chosen folders on a schedule"
+        }
+      ]
+    },
+    {
+      "id": "screen-devices",
+      "name": "Screen, Input & Device Controls",
+      "description": "Screen capture, accessibility, typing, peripherals, audio, and connectivity controls.",
+      "section": "COMPUTER & SYSTEM CONTROL",
+      "subpowers": [
+        {
+          "id": "0326",
+          "title": "Restore Helper",
+          "description": "Restores files from backups"
+        },
+        {
+          "id": "0327",
+          "title": "Cloud Syncer",
+          "description": "Syncs folders with free cloud storage"
+        },
+        {
+          "id": "0328",
+          "title": "Screenshot Taker",
+          "description": "Takes full or window screenshots"
+        },
+        {
+          "id": "0329",
+          "title": "Screen Recorder",
+          "description": "Records the screen with audio"
+        },
+        {
+          "id": "0330",
+          "title": "Screen Reader",
+          "description": "Reads text on the screen aloud"
+        },
+        {
+          "id": "0331",
+          "title": "Screen Explainer",
+          "description": "Explains what is on the screen"
+        },
+        {
+          "id": "0332",
+          "title": "Clipboard Manager",
+          "description": "Keeps a history of copied items"
+        },
+        {
+          "id": "0333",
+          "title": "Clipboard Reader",
+          "description": "Reads the clipboard aloud"
+        },
+        {
+          "id": "0334",
+          "title": "Dictation Typist",
+          "description": "Types what you say into any app"
+        },
+        {
+          "id": "0335",
+          "title": "Text Expander",
+          "description": "Expands short codes into full text"
+        },
+        {
+          "id": "0336",
+          "title": "Keyboard Shortcut Runner",
+          "description": "Presses key combos by voice"
+        },
+        {
+          "id": "0337",
+          "title": "Mouse Controller",
+          "description": "Moves and clicks the mouse by voice"
+        },
+        {
+          "id": "0338",
+          "title": "Form Filler",
+          "description": "Fills forms with your saved details"
+        },
+        {
+          "id": "0339",
+          "title": "Macro Recorder",
+          "description": "Records and replays repetitive actions"
+        },
+        {
+          "id": "0340",
+          "title": "Volume Controller",
+          "description": "Sets, raises, lowers and mutes volume"
+        },
+        {
+          "id": "0341",
+          "title": "Audio Device Switcher",
+          "description": "Switches between speakers and headphones"
+        },
+        {
+          "id": "0342",
+          "title": "Microphone Muter",
+          "description": "Mutes the microphone system-wide"
+        },
+        {
+          "id": "0343",
+          "title": "Brightness Controller",
+          "description": "Changes screen brightness"
+        },
+        {
+          "id": "0344",
+          "title": "Night Light Toggler",
+          "description": "Turns the blue-light filter on or off"
+        },
+        {
+          "id": "0345",
+          "title": "Dark Mode Toggler",
+          "description": "Switches between dark and light themes"
+        },
+        {
+          "id": "0346",
+          "title": "Wallpaper Changer",
+          "description": "Changes the wallpaper by voice"
+        },
+        {
+          "id": "0347",
+          "title": "Wi-Fi Controller",
+          "description": "Turns Wi-Fi on or off and joins networks"
+        },
+        {
+          "id": "0348",
+          "title": "Bluetooth Controller",
+          "description": "Pairs and connects Bluetooth devices"
+        },
+        {
+          "id": "0349",
+          "title": "Hotspot Controller",
+          "description": "Turns the mobile hotspot on or off"
+        },
+        {
+          "id": "0350",
+          "title": "Airplane Mode Toggler",
+          "description": "Toggles airplane mode"
+        }
+      ]
+    },
+    {
+      "id": "pc-health",
+      "name": "Network, PC Health & Maintenance",
+      "description": "Network tools, hardware telemetry, performance, updates, and device maintenance.",
+      "section": "COMPUTER & SYSTEM CONTROL",
+      "subpowers": [
+        {
+          "id": "0351",
+          "title": "Network Checker",
+          "description": "Tests internet speed and connection"
+        },
+        {
+          "id": "0352",
+          "title": "Network Fixer",
+          "description": "Resets the network adapter when internet fails"
+        },
+        {
+          "id": "0353",
+          "title": "IP Teller",
+          "description": "Tells your local and public IP address"
+        },
+        {
+          "id": "0354",
+          "title": "Battery Reporter",
+          "description": "Reports battery level and time left"
+        },
+        {
+          "id": "0355",
+          "title": "Power Plan Switcher",
+          "description": "Switches between saver and performance modes"
+        },
+        {
+          "id": "0356",
+          "title": "Charging Guard",
+          "description": "Warns when the battery is full or low"
+        },
+        {
+          "id": "0357",
+          "title": "CPU Monitor",
+          "description": "Reports processor usage"
+        },
+        {
+          "id": "0358",
+          "title": "RAM Monitor",
+          "description": "Reports memory usage"
+        },
+        {
+          "id": "0359",
+          "title": "Disk Monitor",
+          "description": "Reports free disk space"
+        },
+        {
+          "id": "0360",
+          "title": "Temperature Monitor",
+          "description": "Warns when the PC overheats"
+        },
+        {
+          "id": "0361",
+          "title": "Process Killer",
+          "description": "Ends frozen programs"
+        },
+        {
+          "id": "0362",
+          "title": "Startup Manager",
+          "description": "Disables slow startup apps"
+        },
+        {
+          "id": "0363",
+          "title": "Service Manager",
+          "description": "Starts or stops background services"
+        },
+        {
+          "id": "0364",
+          "title": "Driver Checker",
+          "description": "Checks for outdated drivers"
+        },
+        {
+          "id": "0365",
+          "title": "Update Manager",
+          "description": "Installs Windows and app updates"
+        },
+        {
+          "id": "0366",
+          "title": "Software Installer",
+          "description": "Installs apps with winget by voice"
+        },
+        {
+          "id": "0367",
+          "title": "Software Uninstaller",
+          "description": "Removes unwanted apps"
+        },
+        {
+          "id": "0368",
+          "title": "Printer Helper",
+          "description": "Prints documents and checks printer status"
+        },
+        {
+          "id": "0369",
+          "title": "Scanner Helper",
+          "description": "Scans paper documents"
+        },
+        {
+          "id": "0370",
+          "title": "Display Manager",
+          "description": "Changes resolution and arranges monitors"
+        },
+        {
+          "id": "0371",
+          "title": "Projector Helper",
+          "description": "Switches display to a projector"
+        },
+        {
+          "id": "0372",
+          "title": "Lock Screen",
+          "description": "Locks the PC by voice"
+        },
+        {
+          "id": "0373",
+          "title": "Sleep Mode",
+          "description": "Puts the PC to sleep"
+        },
+        {
+          "id": "0374",
+          "title": "Hibernate Mode",
+          "description": "Hibernates the PC"
+        },
+        {
+          "id": "0375",
+          "title": "Log Off",
+          "description": "Signs out of Windows"
+        }
+      ]
+    },
+    {
+      "id": "power-browser",
+      "name": "Power, Diagnostics & Connected Devices",
+      "description": "Power actions, diagnostics, display/browser controls, phone links, and multi-PC tools.",
+      "section": "COMPUTER & SYSTEM CONTROL",
+      "subpowers": [
+        {
+          "id": "0376",
+          "title": "Shutdown Scheduler",
+          "description": "Shuts down at a set time"
+        },
+        {
+          "id": "0377",
+          "title": "Shutdown Canceller",
+          "description": "Cancels a scheduled shutdown"
+        },
+        {
+          "id": "0378",
+          "title": "Restart Helper",
+          "description": "Restarts the PC after confirmation"
+        },
+        {
+          "id": "0379",
+          "title": "Boot Timer",
+          "description": "Reports how long startup takes"
+        },
+        {
+          "id": "0380",
+          "title": "Uptime Reporter",
+          "description": "Tells how long the PC has been on"
+        },
+        {
+          "id": "0381",
+          "title": "System Info Reporter",
+          "description": "Tells your PC model, OS and specs"
+        },
+        {
+          "id": "0382",
+          "title": "Health Checker",
+          "description": "Runs a full PC health check"
+        },
+        {
+          "id": "0383",
+          "title": "Error Explainer",
+          "description": "Explains Windows error messages"
+        },
+        {
+          "id": "0384",
+          "title": "Crash Reporter",
+          "description": "Summarizes why an app crashed"
+        },
+        {
+          "id": "0385",
+          "title": "Event Log Reader",
+          "description": "Summarizes important system events"
+        },
+        {
+          "id": "0386",
+          "title": "Font Installer",
+          "description": "Installs fonts"
+        },
+        {
+          "id": "0387",
+          "title": "Language Switcher",
+          "description": "Changes keyboard or system language"
+        },
+        {
+          "id": "0388",
+          "title": "Accessibility Helper",
+          "description": "Turns on magnifier, captions or high contrast"
+        },
+        {
+          "id": "0389",
+          "title": "Typing Tutor",
+          "description": "Teaches touch typing"
+        },
+        {
+          "id": "0390",
+          "title": "Game Mode Toggler",
+          "description": "Optimizes the PC for gaming"
+        },
+        {
+          "id": "0391",
+          "title": "Taskbar Customizer",
+          "description": "Pins or unpins apps on the taskbar"
+        },
+        {
+          "id": "0392",
+          "title": "Calendar Widget",
+          "description": "Shows a small calendar on demand"
+        },
+        {
+          "id": "0393",
+          "title": "Sticky Note Maker",
+          "description": "Creates desktop sticky notes"
+        },
+        {
+          "id": "0394",
+          "title": "Tab Manager",
+          "description": "Lists, closes and restores browser tabs"
+        },
+        {
+          "id": "0395",
+          "title": "Browser Controller",
+          "description": "Opens sites, goes back, refreshes and scrolls"
+        },
+        {
+          "id": "0396",
+          "title": "Download Manager",
+          "description": "Monitors and organizes downloads"
+        },
+        {
+          "id": "0397",
+          "title": "Phone Mirror",
+          "description": "Shows your phone screen on the PC"
+        },
+        {
+          "id": "0398",
+          "title": "Phone File Transfer",
+          "description": "Moves files between phone and PC"
+        },
+        {
+          "id": "0399",
+          "title": "Remote Desktop Helper",
+          "description": "Connects to your other PCs"
+        },
+        {
+          "id": "0400",
+          "title": "Multi-PC Controller",
+          "description": "Sends commands to your other computers"
+        }
+      ]
+    },
+    {
+      "id": "coding-workflow",
+      "name": "Coding, Debugging & Team Workflow",
+      "description": "Code authoring, review, debugging, tests, Git, issues, and release workflow.",
+      "section": "DEVELOPER & ENGINEER",
+      "subpowers": [
+        {
+          "id": "0401",
+          "title": "Code Writer",
+          "description": "Writes code in any language from a description"
+        },
+        {
+          "id": "0402",
+          "title": "Code Explainer",
+          "description": "Explains what a piece of code does"
+        },
+        {
+          "id": "0403",
+          "title": "Code Reviewer",
+          "description": "Reviews code for bugs and style"
+        },
+        {
+          "id": "0404",
+          "title": "Bug Finder",
+          "description": "Finds the cause of a bug"
+        },
+        {
+          "id": "0405",
+          "title": "Bug Fixer",
+          "description": "Proposes and applies a fix"
+        },
+        {
+          "id": "0406",
+          "title": "Error Translator",
+          "description": "Explains compiler and runtime errors"
+        },
+        {
+          "id": "0407",
+          "title": "Stack Trace Reader",
+          "description": "Points to the line that failed"
+        },
+        {
+          "id": "0408",
+          "title": "Refactor Helper",
+          "description": "Cleans up messy code safely"
+        },
+        {
+          "id": "0409",
+          "title": "Code Commenter",
+          "description": "Adds clear comments and docstrings"
+        },
+        {
+          "id": "0410",
+          "title": "Code Translator",
+          "description": "Converts code between languages"
+        },
+        {
+          "id": "0411",
+          "title": "Test Writer",
+          "description": "Writes unit tests for your code"
+        },
+        {
+          "id": "0412",
+          "title": "Test Runner",
+          "description": "Runs tests and reports failures"
+        },
+        {
+          "id": "0413",
+          "title": "Build Runner",
+          "description": "Runs builds and explains errors"
+        },
+        {
+          "id": "0414",
+          "title": "Linter",
+          "description": "Checks code style automatically"
+        },
+        {
+          "id": "0415",
+          "title": "Formatter",
+          "description": "Formats code consistently"
+        },
+        {
+          "id": "0416",
+          "title": "Dependency Manager",
+          "description": "Installs and updates packages"
+        },
+        {
+          "id": "0417",
+          "title": "Vulnerable Package Checker",
+          "description": "Finds packages with known security issues"
+        },
+        {
+          "id": "0418",
+          "title": "License Checker",
+          "description": "Checks open-source licences of dependencies"
+        },
+        {
+          "id": "0419",
+          "title": "Git Assistant",
+          "description": "Commits, pushes and pulls by voice"
+        },
+        {
+          "id": "0420",
+          "title": "Commit Message Writer",
+          "description": "Writes clear commit messages"
+        },
+        {
+          "id": "0421",
+          "title": "Branch Manager",
+          "description": "Creates and switches branches"
+        },
+        {
+          "id": "0422",
+          "title": "Merge Conflict Helper",
+          "description": "Helps resolve merge conflicts"
+        },
+        {
+          "id": "0423",
+          "title": "Pull Request Writer",
+          "description": "Writes pull request descriptions"
+        },
+        {
+          "id": "0424",
+          "title": "Pull Request Reviewer",
+          "description": "Reviews pull requests"
+        },
+        {
+          "id": "0425",
+          "title": "Issue Tracker",
+          "description": "Creates and updates GitHub issues"
+        }
+      ]
+    },
+    {
+      "id": "api-data",
+      "name": "Documentation, APIs & Data Work",
+      "description": "Project documents, APIs, databases, SQL, scripting, data cleanup, and analysis.",
+      "section": "DEVELOPER & ENGINEER",
+      "subpowers": [
+        {
+          "id": "0426",
+          "title": "Changelog Writer",
+          "description": "Writes release notes from commits"
+        },
+        {
+          "id": "0427",
+          "title": "README Writer",
+          "description": "Writes project documentation"
+        },
+        {
+          "id": "0428",
+          "title": "API Documenter",
+          "description": "Documents APIs from code"
+        },
+        {
+          "id": "0429",
+          "title": "API Tester",
+          "description": "Sends test requests to APIs"
+        },
+        {
+          "id": "0430",
+          "title": "API Designer",
+          "description": "Designs clean REST or GraphQL APIs"
+        },
+        {
+          "id": "0431",
+          "title": "Database Designer",
+          "description": "Designs database tables"
+        },
+        {
+          "id": "0432",
+          "title": "SQL Writer",
+          "description": "Writes SQL queries from plain English"
+        },
+        {
+          "id": "0433",
+          "title": "SQL Explainer",
+          "description": "Explains what a query does"
+        },
+        {
+          "id": "0434",
+          "title": "Query Optimizer",
+          "description": "Speeds up slow database queries"
+        },
+        {
+          "id": "0435",
+          "title": "Data Migrator",
+          "description": "Plans safe database migrations"
+        },
+        {
+          "id": "0436",
+          "title": "Regex Writer",
+          "description": "Writes and explains regular expressions"
+        },
+        {
+          "id": "0437",
+          "title": "Automation Script Writer",
+          "description": "Writes automation scripts"
+        },
+        {
+          "id": "0438",
+          "title": "Shell Command Helper",
+          "description": "Explains and builds terminal commands"
+        },
+        {
+          "id": "0439",
+          "title": "Project Scaffolder",
+          "description": "Creates new project templates"
+        },
+        {
+          "id": "0440",
+          "title": "Web Developer",
+          "description": "Builds websites and web apps"
+        },
+        {
+          "id": "0441",
+          "title": "Frontend Designer",
+          "description": "Builds user interfaces from a description"
+        },
+        {
+          "id": "0442",
+          "title": "Mobile App Builder",
+          "description": "Builds Android and iOS apps"
+        },
+        {
+          "id": "0443",
+          "title": "Desktop App Builder",
+          "description": "Builds desktop applications"
+        },
+        {
+          "id": "0444",
+          "title": "Game Developer",
+          "description": "Helps build simple games"
+        },
+        {
+          "id": "0445",
+          "title": "Chatbot Builder",
+          "description": "Builds chatbots for websites"
+        },
+        {
+          "id": "0446",
+          "title": "Browser Extension Builder",
+          "description": "Builds browser extensions"
+        },
+        {
+          "id": "0447",
+          "title": "Automation Engineer",
+          "description": "Automates repetitive computer tasks"
+        },
+        {
+          "id": "0448",
+          "title": "Web Scraper",
+          "description": "Collects public data from websites responsibly"
+        },
+        {
+          "id": "0449",
+          "title": "Data Cleaner",
+          "description": "Cleans messy spreadsheets and CSV files"
+        },
+        {
+          "id": "0450",
+          "title": "Data Analyst",
+          "description": "Analyzes data and finds trends"
+        }
+      ]
+    },
+    {
+      "id": "ai-infrastructure",
+      "name": "Data, AI, Cloud & Performance",
+      "description": "Charts, machine learning, AI agents, local models, deployment, monitoring, and profiling.",
+      "section": "DEVELOPER & ENGINEER",
+      "subpowers": [
+        {
+          "id": "0451",
+          "title": "Chart Maker",
+          "description": "Turns data into charts"
+        },
+        {
+          "id": "0452",
+          "title": "Dashboard Builder",
+          "description": "Builds live data dashboards"
+        },
+        {
+          "id": "0453",
+          "title": "Machine Learning Trainer",
+          "description": "Trains simple ML models on your data"
+        },
+        {
+          "id": "0454",
+          "title": "Model Evaluator",
+          "description": "Measures how accurate a model is"
+        },
+        {
+          "id": "0455",
+          "title": "Prompt Engineer",
+          "description": "Writes better prompts for AI models"
+        },
+        {
+          "id": "0456",
+          "title": "AI Agent Builder",
+          "description": "Builds AI agents with tools"
+        },
+        {
+          "id": "0457",
+          "title": "Local AI Runner",
+          "description": "Runs AI models offline on your PC"
+        },
+        {
+          "id": "0458",
+          "title": "Server Setup Helper",
+          "description": "Sets up web servers"
+        },
+        {
+          "id": "0459",
+          "title": "Docker Helper",
+          "description": "Writes and runs Docker containers"
+        },
+        {
+          "id": "0460",
+          "title": "Cloud Deployer",
+          "description": "Deploys apps to free hosting"
+        },
+        {
+          "id": "0461",
+          "title": "CI Pipeline Builder",
+          "description": "Sets up automatic testing on GitHub"
+        },
+        {
+          "id": "0462",
+          "title": "Log Analyzer",
+          "description": "Finds problems in log files"
+        },
+        {
+          "id": "0463",
+          "title": "Uptime Monitor",
+          "description": "Watches your websites and alerts when down"
+        },
+        {
+          "id": "0464",
+          "title": "Performance Profiler",
+          "description": "Finds slow parts of a program"
+        },
+        {
+          "id": "0465",
+          "title": "Memory Leak Finder",
+          "description": "Finds memory leaks"
+        },
+        {
+          "id": "0466",
+          "title": "Load Tester",
+          "description": "Tests how much traffic an app can handle"
+        },
+        {
+          "id": "0467",
+          "title": "Accessibility Auditor",
+          "description": "Checks apps for accessibility problems"
+        },
+        {
+          "id": "0468",
+          "title": "SEO Auditor",
+          "description": "Checks websites for search ranking issues"
+        },
+        {
+          "id": "0469",
+          "title": "Website Speed Tester",
+          "description": "Measures page load speed"
+        },
+        {
+          "id": "0470",
+          "title": "Broken Link Checker",
+          "description": "Finds broken links on a site"
+        },
+        {
+          "id": "0471",
+          "title": "Config Explainer",
+          "description": "Explains configuration files"
+        },
+        {
+          "id": "0472",
+          "title": "Environment Setup Helper",
+          "description": "Installs the tools a project needs"
+        },
+        {
+          "id": "0473",
+          "title": "Version Upgrader",
+          "description": "Upgrades frameworks to newer versions"
+        },
+        {
+          "id": "0474",
+          "title": "Code Search",
+          "description": "Finds where something is used across a project"
+        },
+        {
+          "id": "0475",
+          "title": "Architecture Diagrammer",
+          "description": "Draws diagrams of how a system works"
+        }
+      ]
+    },
+    {
+      "id": "engineering-builder",
+      "name": "Architecture, Engineering & Assistant Building",
+      "description": "System design, engineering tools, learning, project scaffolding, and assistant extensions.",
+      "section": "DEVELOPER & ENGINEER",
+      "subpowers": [
+        {
+          "id": "0476",
+          "title": "Flowchart Maker",
+          "description": "Turns logic into flowcharts"
+        },
+        {
+          "id": "0477",
+          "title": "Pseudocode Writer",
+          "description": "Writes step-by-step plans before coding"
+        },
+        {
+          "id": "0478",
+          "title": "Algorithm Teacher",
+          "description": "Teaches algorithms and data structures"
+        },
+        {
+          "id": "0479",
+          "title": "Interview Coder",
+          "description": "Practises coding interview problems"
+        },
+        {
+          "id": "0480",
+          "title": "Competitive Coding Coach",
+          "description": "Explains contest problems"
+        },
+        {
+          "id": "0481",
+          "title": "Snippet Keeper",
+          "description": "Saves reusable code snippets"
+        },
+        {
+          "id": "0482",
+          "title": "Code Complexity Checker",
+          "description": "Flags functions that are too complex"
+        },
+        {
+          "id": "0483",
+          "title": "Pair Programmer",
+          "description": "Codes alongside you and talks through ideas"
+        },
+        {
+          "id": "0484",
+          "title": "Electronics Helper",
+          "description": "Explains circuits and components"
+        },
+        {
+          "id": "0485",
+          "title": "Arduino Programmer",
+          "description": "Writes code for Arduino and microcontrollers"
+        },
+        {
+          "id": "0486",
+          "title": "Raspberry Pi Helper",
+          "description": "Sets up Raspberry Pi projects"
+        },
+        {
+          "id": "0487",
+          "title": "3D Printing Helper",
+          "description": "Prepares and checks 3D print files"
+        },
+        {
+          "id": "0488",
+          "title": "CAD Helper",
+          "description": "Helps model simple 3D parts"
+        },
+        {
+          "id": "0489",
+          "title": "Engineering Calculator",
+          "description": "Does engineering unit and formula calculations"
+        },
+        {
+          "id": "0490",
+          "title": "Simulation Runner",
+          "description": "Runs simple physics or circuit simulations"
+        },
+        {
+          "id": "0491",
+          "title": "Spreadsheet Formula Writer",
+          "description": "Writes Excel and Sheets formulas"
+        },
+        {
+          "id": "0492",
+          "title": "Macro Writer",
+          "description": "Writes Excel and Office macros"
+        },
+        {
+          "id": "0493",
+          "title": "Low-Code Builder",
+          "description": "Builds simple apps without coding"
+        },
+        {
+          "id": "0494",
+          "title": "Plugin Installer",
+          "description": "Adds new skills or plugins to the assistant"
+        },
+        {
+          "id": "0495",
+          "title": "Self Updater",
+          "description": "Updates the assistant's own code safely"
+        },
+        {
+          "id": "0496",
+          "title": "Self Diagnoser",
+          "description": "Finds and reports its own errors"
+        },
+        {
+          "id": "0497",
+          "title": "Feature Builder",
+          "description": "Builds a new assistant feature you describe"
+        },
+        {
+          "id": "0498",
+          "title": "Code Backup Keeper",
+          "description": "Backs up your projects to GitHub"
+        },
+        {
+          "id": "0499",
+          "title": "Database Backup Scheduler",
+          "description": "Backs up your databases automatically"
+        },
+        {
+          "id": "0500",
+          "title": "Localization Helper",
+          "description": "Translates your app's text into other languages"
+        }
+      ]
+    },
+    {
+      "id": "device-account-audit",
+      "name": "Personal Network, Device & Account Audits",
+      "description": "Authorized audits of owned devices, networks, accounts, credentials, and permissions.",
+      "section": "CYBERSECURITY & ETHICAL HACKER (YOUR OWN SYSTEMS ONLY)",
+      "subpowers": [
+        {
+          "id": "0501",
+          "title": "Ethical Hacker",
+          "description": "Tests your own PC for weak spots with your permission"
+        },
+        {
+          "id": "0502",
+          "title": "Network Scanner",
+          "description": "Lists every device on your home network"
+        },
+        {
+          "id": "0503",
+          "title": "Unknown Device Alerter",
+          "description": "Warns when a new device joins your Wi-Fi"
+        },
+        {
+          "id": "0504",
+          "title": "Router Auditor",
+          "description": "Checks your router for default passwords and old firmware"
+        },
+        {
+          "id": "0505",
+          "title": "Open Port Checker",
+          "description": "Finds open ports on your own PC"
+        },
+        {
+          "id": "0506",
+          "title": "Firewall Manager",
+          "description": "Checks and adjusts Windows Firewall rules"
+        },
+        {
+          "id": "0507",
+          "title": "Antivirus Runner",
+          "description": "Runs Windows Defender scans by voice"
+        },
+        {
+          "id": "0508",
+          "title": "Malware Explainer",
+          "description": "Explains what a detected threat does"
+        },
+        {
+          "id": "0509",
+          "title": "Quarantine Manager",
+          "description": "Reviews and removes quarantined files"
+        },
+        {
+          "id": "0510",
+          "title": "Suspicious Process Spotter",
+          "description": "Flags unknown programs using lots of resources"
+        },
+        {
+          "id": "0511",
+          "title": "Startup Threat Checker",
+          "description": "Checks startup entries for suspicious programs"
+        },
+        {
+          "id": "0512",
+          "title": "Browser Extension Auditor",
+          "description": "Flags risky browser extensions"
+        },
+        {
+          "id": "0513",
+          "title": "Password Strength Checker",
+          "description": "Rates how strong a password is"
+        },
+        {
+          "id": "0514",
+          "title": "Password Generator",
+          "description": "Creates strong random passwords"
+        },
+        {
+          "id": "0515",
+          "title": "Breach Checker",
+          "description": "Checks if your email appeared in known data breaches"
+        },
+        {
+          "id": "0516",
+          "title": "Reused Password Finder",
+          "description": "Finds passwords you used on many sites"
+        },
+        {
+          "id": "0517",
+          "title": "Two-Factor Coach",
+          "description": "Helps turn on two-factor login everywhere"
+        },
+        {
+          "id": "0518",
+          "title": "Recovery Code Keeper",
+          "description": "Reminds you to store recovery codes safely"
+        },
+        {
+          "id": "0519",
+          "title": "Account Auditor",
+          "description": "Lists online accounts you forgot about"
+        },
+        {
+          "id": "0520",
+          "title": "Privacy Settings Auditor",
+          "description": "Reviews privacy settings on your accounts"
+        },
+        {
+          "id": "0521",
+          "title": "App Permission Auditor",
+          "description": "Lists apps using camera, mic or location"
+        },
+        {
+          "id": "0522",
+          "title": "Webcam Guard",
+          "description": "Alerts when any app turns on the webcam"
+        },
+        {
+          "id": "0523",
+          "title": "Microphone Guard",
+          "description": "Alerts when any app uses the microphone"
+        },
+        {
+          "id": "0524",
+          "title": "Phishing Link Checker",
+          "description": "Checks links before you open them"
+        },
+        {
+          "id": "0525",
+          "title": "Scam Message Detector",
+          "description": "Spots scam SMS and WhatsApp messages"
+        }
+      ]
+    },
+    {
+      "id": "malware-web-defense",
+      "name": "Malware, Web Defense & Security Learning",
+      "description": "Threat response, web defenses, patch guidance, secure labs, and defensive education.",
+      "section": "CYBERSECURITY & ETHICAL HACKER (YOUR OWN SYSTEMS ONLY)",
+      "subpowers": [
+        {
+          "id": "0526",
+          "title": "Fake Website Detector",
+          "description": "Warns about lookalike shopping or bank sites"
+        },
+        {
+          "id": "0527",
+          "title": "Download Scanner",
+          "description": "Scans downloaded files before opening"
+        },
+        {
+          "id": "0528",
+          "title": "Email Header Analyzer",
+          "description": "Shows where an email really came from"
+        },
+        {
+          "id": "0529",
+          "title": "Attachment Sandbox",
+          "description": "Opens risky attachments safely in isolation"
+        },
+        {
+          "id": "0530",
+          "title": "Encryption Helper",
+          "description": "Encrypts private files and folders"
+        },
+        {
+          "id": "0531",
+          "title": "Secure Deleter",
+          "description": "Deletes sensitive files permanently"
+        },
+        {
+          "id": "0532",
+          "title": "Disk Encryption Checker",
+          "description": "Checks if BitLocker is on"
+        },
+        {
+          "id": "0533",
+          "title": "Backup Integrity Checker",
+          "description": "Verifies backups can be restored"
+        },
+        {
+          "id": "0534",
+          "title": "Ransomware Guard",
+          "description": "Protects key folders from unauthorized changes"
+        },
+        {
+          "id": "0535",
+          "title": "VPN Manager",
+          "description": "Connects to your VPN by voice"
+        },
+        {
+          "id": "0536",
+          "title": "DNS Protector",
+          "description": "Switches to a safe, privacy-friendly DNS"
+        },
+        {
+          "id": "0537",
+          "title": "Public Wi-Fi Guard",
+          "description": "Warns when you join an unsafe network"
+        },
+        {
+          "id": "0538",
+          "title": "Security Update Checker",
+          "description": "Ensures security patches are installed"
+        },
+        {
+          "id": "0539",
+          "title": "Login Alert Watcher",
+          "description": "Alerts you about new logins to your accounts"
+        },
+        {
+          "id": "0540",
+          "title": "Failed Login Watcher",
+          "description": "Reports failed sign-in attempts on your PC"
+        },
+        {
+          "id": "0541",
+          "title": "Security Log Reader",
+          "description": "Summarizes Windows security events"
+        },
+        {
+          "id": "0542",
+          "title": "Website Security Checker",
+          "description": "Checks your own site for common weaknesses"
+        },
+        {
+          "id": "0543",
+          "title": "SSL Certificate Checker",
+          "description": "Warns before your site's certificate expires"
+        },
+        {
+          "id": "0544",
+          "title": "Code Security Scanner",
+          "description": "Finds security bugs in your code"
+        },
+        {
+          "id": "0545",
+          "title": "Secret Leak Finder",
+          "description": "Finds API keys accidentally committed to git"
+        },
+        {
+          "id": "0546",
+          "title": "Dependency Patch Advisor",
+          "description": "Suggests safe upgrades for vulnerable packages"
+        },
+        {
+          "id": "0547",
+          "title": "Security Headers Checker",
+          "description": "Checks your website's security headers"
+        },
+        {
+          "id": "0548",
+          "title": "CTF Coach",
+          "description": "Teaches capture-the-flag security challenges"
+        },
+        {
+          "id": "0549",
+          "title": "Security Tutor",
+          "description": "Teaches how attacks work so you can defend"
+        },
+        {
+          "id": "0550",
+          "title": "Lab Builder",
+          "description": "Sets up a safe practice lab for security learning"
+        }
+      ]
+    },
+    {
+      "id": "privacy-incident",
+      "name": "Privacy, Integrity & Incident Response",
+      "description": "Integrity checks, privacy, identity protection, secure sharing, and incident handling.",
+      "section": "CYBERSECURITY & ETHICAL HACKER (YOUR OWN SYSTEMS ONLY)",
+      "subpowers": [
+        {
+          "id": "0551",
+          "title": "Hash Checker",
+          "description": "Verifies downloads match their official checksum"
+        },
+        {
+          "id": "0552",
+          "title": "File Integrity Monitor",
+          "description": "Alerts when important files change"
+        },
+        {
+          "id": "0553",
+          "title": "USB Guard",
+          "description": "Scans USB drives when plugged in"
+        },
+        {
+          "id": "0554",
+          "title": "Parental Controls Manager",
+          "description": "Sets safe browsing for children"
+        },
+        {
+          "id": "0555",
+          "title": "Screen Time Manager",
+          "description": "Limits device time for kids"
+        },
+        {
+          "id": "0556",
+          "title": "Safe Search Enforcer",
+          "description": "Turns on safe search filters"
+        },
+        {
+          "id": "0557",
+          "title": "Data Exposure Checker",
+          "description": "Finds your personal info exposed on public sites"
+        },
+        {
+          "id": "0558",
+          "title": "Digital Footprint Reviewer",
+          "description": "Shows what the web knows about you"
+        },
+        {
+          "id": "0559",
+          "title": "Data Removal Helper",
+          "description": "Drafts requests to delete your data from sites"
+        },
+        {
+          "id": "0560",
+          "title": "Cookie Cleaner",
+          "description": "Clears tracking cookies"
+        },
+        {
+          "id": "0561",
+          "title": "Tracker Blocker",
+          "description": "Blocks web trackers and ads"
+        },
+        {
+          "id": "0562",
+          "title": "Privacy Report Maker",
+          "description": "Summarizes which sites tracked you this week"
+        },
+        {
+          "id": "0563",
+          "title": "Identity Theft Helper",
+          "description": "Guides you step by step if your identity is stolen"
+        },
+        {
+          "id": "0564",
+          "title": "Account Recovery Guide",
+          "description": "Helps recover a hacked account"
+        },
+        {
+          "id": "0565",
+          "title": "Incident Responder",
+          "description": "Guides you through a suspected hack calmly"
+        },
+        {
+          "id": "0566",
+          "title": "Evidence Preserver",
+          "description": "Saves screenshots and logs of a cyber incident"
+        },
+        {
+          "id": "0567",
+          "title": "Cybercrime Reporter",
+          "description": "Helps file a report on the national cybercrime portal"
+        },
+        {
+          "id": "0568",
+          "title": "Bank Fraud Responder",
+          "description": "Lists steps to block cards after fraud"
+        },
+        {
+          "id": "0569",
+          "title": "SIM Swap Guard",
+          "description": "Explains how to protect your number from SIM swap"
+        },
+        {
+          "id": "0570",
+          "title": "Device Wipe Helper",
+          "description": "Guides remote wipe of a lost device"
+        },
+        {
+          "id": "0571",
+          "title": "Security Checklist Runner",
+          "description": "Runs a monthly security checklist"
+        },
+        {
+          "id": "0572",
+          "title": "Security Score Giver",
+          "description": "Gives your overall security score"
+        },
+        {
+          "id": "0573",
+          "title": "Threat News Briefer",
+          "description": "Reads news on new scams and threats"
+        },
+        {
+          "id": "0574",
+          "title": "Vulnerability Explainer",
+          "description": "Explains new security flaws in simple words"
+        },
+        {
+          "id": "0575",
+          "title": "Smart Home Security Auditor",
+          "description": "Checks smart devices for weak settings"
+        }
+      ]
+    },
+    {
+      "id": "home-security",
+      "name": "Home Security, Safety Controls & Privacy",
+      "description": "Owned smart-home security, family controls, access safeguards, and privacy protections.",
+      "section": "CYBERSECURITY & ETHICAL HACKER (YOUR OWN SYSTEMS ONLY)",
+      "subpowers": [
+        {
+          "id": "0576",
+          "title": "Camera Feed Protector",
+          "description": "Ensures home cameras are not public"
+        },
+        {
+          "id": "0577",
+          "title": "Guest Network Setup Helper",
+          "description": "Sets up a separate Wi-Fi for guests"
+        },
+        {
+          "id": "0578",
+          "title": "Password Rotation Reminder",
+          "description": "Reminds you to change key passwords"
+        },
+        {
+          "id": "0579",
+          "title": "Secure Notes Keeper",
+          "description": "Keeps sensitive notes encrypted"
+        },
+        {
+          "id": "0580",
+          "title": "Secure File Sharer",
+          "description": "Shares files with expiring links"
+        },
+        {
+          "id": "0581",
+          "title": "Message Encryptor",
+          "description": "Encrypts a message for a trusted contact"
+        },
+        {
+          "id": "0582",
+          "title": "Access Log Keeper",
+          "description": "Logs who used the assistant and when"
+        },
+        {
+          "id": "0583",
+          "title": "Voice Lock",
+          "description": "Refuses sensitive commands from unknown voices"
+        },
+        {
+          "id": "0584",
+          "title": "PIN Protector",
+          "description": "Asks for a PIN before risky actions"
+        },
+        {
+          "id": "0585",
+          "title": "Confirmation Guard",
+          "description": "Asks for a spoken yes before dangerous actions"
+        },
+        {
+          "id": "0586",
+          "title": "Command Audit Trail",
+          "description": "Keeps a history of every action taken"
+        },
+        {
+          "id": "0587",
+          "title": "Permission Manager",
+          "description": "Lets you choose which powers the assistant has"
+        },
+        {
+          "id": "0588",
+          "title": "Kill Switch",
+          "description": "Instantly stops all assistant actions"
+        },
+        {
+          "id": "0589",
+          "title": "Sandbox Runner",
+          "description": "Runs unknown scripts safely isolated"
+        },
+        {
+          "id": "0590",
+          "title": "Script Explainer",
+          "description": "Explains what a script will do before running it"
+        },
+        {
+          "id": "0591",
+          "title": "Macro Virus Checker",
+          "description": "Warns about macros in Office files"
+        },
+        {
+          "id": "0592",
+          "title": "Screen Lock Timer",
+          "description": "Locks the PC when you walk away"
+        },
+        {
+          "id": "0593",
+          "title": "Proximity Lock",
+          "description": "Locks the PC when your phone leaves"
+        },
+        {
+          "id": "0594",
+          "title": "Privacy Screen Mode",
+          "description": "Hides sensitive windows during screen sharing"
+        },
+        {
+          "id": "0595",
+          "title": "Clipboard Guard",
+          "description": "Clears copied passwords after a short time"
+        },
+        {
+          "id": "0596",
+          "title": "Social Engineering Coach",
+          "description": "Teaches you to spot manipulation tricks"
+        },
+        {
+          "id": "0597",
+          "title": "Fake Call Recognizer",
+          "description": "Warns about impersonation call scripts"
+        },
+        {
+          "id": "0598",
+          "title": "Deepfake Spotter",
+          "description": "Flags signs of AI-faked images or voices"
+        },
+        {
+          "id": "0599",
+          "title": "Security Drill Runner",
+          "description": "Runs practice phishing tests for your family"
+        },
+        {
+          "id": "0600",
+          "title": "Wi-Fi Password Changer",
+          "description": "Helps you change your Wi-Fi password safely"
+        }
+      ]
+    },
+    {
+      "id": "emergency-response",
+      "name": "Emergency Response & Incident Capture",
+      "description": "Emergency contacts, personal safety, first aid, police guidance, and incident notes.",
+      "section": "SAFETY, EMERGENCY & POLICE-STYLE HELPER (LAWFUL)",
+      "subpowers": [
+        {
+          "id": "0601",
+          "title": "Emergency Caller",
+          "description": "Calls emergency services on command"
+        },
+        {
+          "id": "0602",
+          "title": "SOS Sender",
+          "description": "Sends your location to trusted contacts in danger"
+        },
+        {
+          "id": "0603",
+          "title": "Panic Phrase Listener",
+          "description": "Triggers silent help when you say a secret phrase"
+        },
+        {
+          "id": "0604",
+          "title": "Fall Detector",
+          "description": "Calls for help if a fall is detected by a wearable"
+        },
+        {
+          "id": "0605",
+          "title": "Check-in Guard",
+          "description": "Alerts family if you miss a safety check-in"
+        },
+        {
+          "id": "0606",
+          "title": "Walk Home Guard",
+          "description": "Watches your trip and alerts if you stop unexpectedly"
+        },
+        {
+          "id": "0607",
+          "title": "Fake Call Maker",
+          "description": "Rings your phone to help you leave unsafe situations"
+        },
+        {
+          "id": "0608",
+          "title": "Siren Player",
+          "description": "Plays a loud alarm to scare off danger"
+        },
+        {
+          "id": "0609",
+          "title": "Incident Recorder",
+          "description": "Records audio or video when you feel unsafe"
+        },
+        {
+          "id": "0610",
+          "title": "First Aid Guide",
+          "description": "Talks you through first aid step by step"
+        },
+        {
+          "id": "0611",
+          "title": "CPR Coach",
+          "description": "Counts CPR compressions out loud"
+        },
+        {
+          "id": "0612",
+          "title": "Poison Info Helper",
+          "description": "Gives poison control steps and numbers"
+        },
+        {
+          "id": "0613",
+          "title": "Burn and Cut Guide",
+          "description": "Explains how to treat minor injuries"
+        },
+        {
+          "id": "0614",
+          "title": "Hospital Finder",
+          "description": "Finds the nearest open hospital"
+        },
+        {
+          "id": "0615",
+          "title": "Pharmacy Finder",
+          "description": "Finds nearby open pharmacies"
+        },
+        {
+          "id": "0616",
+          "title": "Blood Bank Finder",
+          "description": "Finds blood banks and donors"
+        },
+        {
+          "id": "0617",
+          "title": "Ambulance Tracker",
+          "description": "Shares ambulance contact and route info"
+        },
+        {
+          "id": "0618",
+          "title": "Police Station Finder",
+          "description": "Finds the nearest police station"
+        },
+        {
+          "id": "0619",
+          "title": "Complaint Drafter",
+          "description": "Drafts a clear police complaint"
+        },
+        {
+          "id": "0620",
+          "title": "FIR Guide",
+          "description": "Explains how to file an FIR and your rights"
+        },
+        {
+          "id": "0621",
+          "title": "Lost Item Reporter",
+          "description": "Drafts a report for lost documents or phones"
+        },
+        {
+          "id": "0622",
+          "title": "Stolen Phone Helper",
+          "description": "Blocks a stolen phone using its IMEI portal"
+        },
+        {
+          "id": "0623",
+          "title": "Vehicle Theft Helper",
+          "description": "Lists steps after a vehicle is stolen"
+        },
+        {
+          "id": "0624",
+          "title": "Accident Reporter",
+          "description": "Records accident details, photos and witnesses"
+        },
+        {
+          "id": "0625",
+          "title": "Witness Note Taker",
+          "description": "Writes down what you saw while it is fresh"
+        }
+      ]
+    },
+    {
+      "id": "evidence-legal",
+      "name": "Evidence, Legal Help & Home Hazards",
+      "description": "Evidence management, legal/traffic guidance, and home hazard alerts.",
+      "section": "SAFETY, EMERGENCY & POLICE-STYLE HELPER (LAWFUL)",
+      "subpowers": [
+        {
+          "id": "0626",
+          "title": "Evidence Organizer",
+          "description": "Organizes photos, receipts and messages for a case"
+        },
+        {
+          "id": "0627",
+          "title": "Timeline Builder",
+          "description": "Builds a dated timeline of an incident"
+        },
+        {
+          "id": "0628",
+          "title": "Legal Rights Explainer",
+          "description": "Explains your rights in simple words"
+        },
+        {
+          "id": "0629",
+          "title": "Lawyer Finder",
+          "description": "Finds free legal aid services"
+        },
+        {
+          "id": "0630",
+          "title": "Consumer Complaint Filer",
+          "description": "Helps file consumer court complaints"
+        },
+        {
+          "id": "0631",
+          "title": "Traffic Rules Guide",
+          "description": "Explains traffic rules and fines"
+        },
+        {
+          "id": "0632",
+          "title": "Challan Checker",
+          "description": "Checks traffic fines on official portals"
+        },
+        {
+          "id": "0633",
+          "title": "Licence Renewal Guide",
+          "description": "Guides renewal of driving licence and documents"
+        },
+        {
+          "id": "0634",
+          "title": "Fire Safety Coach",
+          "description": "Explains fire escape plans and extinguisher use"
+        },
+        {
+          "id": "0635",
+          "title": "Smoke Alarm Monitor",
+          "description": "Alerts you when a smart smoke alarm sounds"
+        },
+        {
+          "id": "0636",
+          "title": "Gas Leak Alert",
+          "description": "Alerts when a gas sensor detects a leak"
+        },
+        {
+          "id": "0637",
+          "title": "Water Leak Alert",
+          "description": "Alerts when a leak sensor gets wet"
+        },
+        {
+          "id": "0638",
+          "title": "Flood Watcher",
+          "description": "Warns about flood alerts in your area"
+        },
+        {
+          "id": "0639",
+          "title": "Storm Watcher",
+          "description": "Warns about cyclones and severe weather"
+        },
+        {
+          "id": "0640",
+          "title": "Heat Wave Alerter",
+          "description": "Warns about extreme heat and gives tips"
+        },
+        {
+          "id": "0641",
+          "title": "Lightning Alerter",
+          "description": "Warns when lightning is detected near you"
+        },
+        {
+          "id": "0642",
+          "title": "Earthquake Safety Coach",
+          "description": "Explains what to do during an earthquake"
+        },
+        {
+          "id": "0643",
+          "title": "Disaster Kit Planner",
+          "description": "Builds an emergency supply checklist"
+        },
+        {
+          "id": "0644",
+          "title": "Evacuation Planner",
+          "description": "Plans escape routes for your home and area"
+        },
+        {
+          "id": "0645",
+          "title": "Power Cut Helper",
+          "description": "Tracks outages and conserves battery"
+        },
+        {
+          "id": "0646",
+          "title": "Doorbell Watcher",
+          "description": "Shows who is at the door"
+        },
+        {
+          "id": "0647",
+          "title": "Visitor Logger",
+          "description": "Logs visitors seen by your own door camera"
+        },
+        {
+          "id": "0648",
+          "title": "Package Theft Guard",
+          "description": "Alerts when a delivery is left and picked up"
+        },
+        {
+          "id": "0649",
+          "title": "Home Alarm Controller",
+          "description": "Arms and disarms your own security system"
+        },
+        {
+          "id": "0650",
+          "title": "Motion Alert",
+          "description": "Alerts when your own camera sees motion while away"
+        }
+      ]
+    },
+    {
+      "id": "family-travel-safety",
+      "name": "Home, Family & Personal Safety",
+      "description": "Home safety, child/elder care, health/food safety, route, and travel safeguards.",
+      "section": "SAFETY, EMERGENCY & POLICE-STYLE HELPER (LAWFUL)",
+      "subpowers": [
+        {
+          "id": "0651",
+          "title": "Away Mode",
+          "description": "Turns lights on and off to look like someone is home"
+        },
+        {
+          "id": "0652",
+          "title": "Window and Door Monitor",
+          "description": "Reports which doors or windows are open"
+        },
+        {
+          "id": "0653",
+          "title": "Child Safety Monitor",
+          "description": "Alerts if kids open dangerous cabinets or doors"
+        },
+        {
+          "id": "0654",
+          "title": "Baby Monitor",
+          "description": "Alerts when the baby cries"
+        },
+        {
+          "id": "0655",
+          "title": "Elder Care Watcher",
+          "description": "Checks on elderly family with gentle reminders"
+        },
+        {
+          "id": "0656",
+          "title": "Medication Safety Checker",
+          "description": "Warns about dangerous medicine combinations"
+        },
+        {
+          "id": "0657",
+          "title": "Food Safety Checker",
+          "description": "Says if food is safe after a given time"
+        },
+        {
+          "id": "0658",
+          "title": "Recall Watcher",
+          "description": "Alerts you about recalled products you own"
+        },
+        {
+          "id": "0659",
+          "title": "Scam Hotline Helper",
+          "description": "Gives official numbers to report scams"
+        },
+        {
+          "id": "0660",
+          "title": "Fraud Pattern Spotter",
+          "description": "Spots unusual transactions in your accounts"
+        },
+        {
+          "id": "0661",
+          "title": "Missing Person Guide",
+          "description": "Lists official steps if someone goes missing"
+        },
+        {
+          "id": "0662",
+          "title": "Safety Route Planner",
+          "description": "Plans well-lit, busy walking routes"
+        },
+        {
+          "id": "0663",
+          "title": "Ride Safety Checker",
+          "description": "Shares cab details with family"
+        },
+        {
+          "id": "0664",
+          "title": "Driver Fatigue Alerter",
+          "description": "Reminds you to rest on long drives"
+        },
+        {
+          "id": "0665",
+          "title": "Speed Limit Reminder",
+          "description": "Tells the speed limit on your current road"
+        },
+        {
+          "id": "0666",
+          "title": "Drunk Driving Preventer",
+          "description": "Suggests a cab when you should not drive"
+        },
+        {
+          "id": "0667",
+          "title": "Road Hazard Alerter",
+          "description": "Warns about reported accidents ahead"
+        },
+        {
+          "id": "0668",
+          "title": "Travel Advisory Checker",
+          "description": "Checks official travel safety advisories"
+        },
+        {
+          "id": "0669",
+          "title": "Embassy Finder",
+          "description": "Finds your embassy abroad"
+        },
+        {
+          "id": "0670",
+          "title": "Lost Passport Helper",
+          "description": "Guides you when a passport is lost abroad"
+        },
+        {
+          "id": "0671",
+          "title": "Cyberbullying Helper",
+          "description": "Helps record and report online harassment"
+        },
+        {
+          "id": "0672",
+          "title": "Harassment Reporter",
+          "description": "Helps report harassment to platforms and police"
+        },
+        {
+          "id": "0673",
+          "title": "Threat Message Saver",
+          "description": "Saves threatening messages as evidence"
+        },
+        {
+          "id": "0674",
+          "title": "Safe Contact List",
+          "description": "Keeps important emergency numbers ready"
+        },
+        {
+          "id": "0675",
+          "title": "Medical ID Keeper",
+          "description": "Stores blood group and allergies for responders"
+        }
+      ]
+    },
+    {
+      "id": "public-safety-followup",
+      "name": "Travel, Fraud & Public Safety Follow-up",
+      "description": "Claims, disaster readiness, workplace safety, harassment, fraud, and public resources.",
+      "section": "SAFETY, EMERGENCY & POLICE-STYLE HELPER (LAWFUL)",
+      "subpowers": [
+        {
+          "id": "0676",
+          "title": "Insurance Claim Helper",
+          "description": "Guides you through accident or theft claims"
+        },
+        {
+          "id": "0677",
+          "title": "Neighbourhood Alert Reader",
+          "description": "Reads local safety alerts"
+        },
+        {
+          "id": "0678",
+          "title": "Weather Emergency Planner",
+          "description": "Plans what to do before a storm hits"
+        },
+        {
+          "id": "0679",
+          "title": "Generator Safety Coach",
+          "description": "Explains safe generator and inverter use"
+        },
+        {
+          "id": "0680",
+          "title": "Electrical Safety Coach",
+          "description": "Warns about overloaded sockets"
+        },
+        {
+          "id": "0681",
+          "title": "Pool Safety Watcher",
+          "description": "Alerts if a child goes near a pool alone"
+        },
+        {
+          "id": "0682",
+          "title": "Workplace Safety Coach",
+          "description": "Explains safety rules for your work"
+        },
+        {
+          "id": "0683",
+          "title": "Lab Safety Coach",
+          "description": "Explains chemical and lab safety"
+        },
+        {
+          "id": "0684",
+          "title": "Self Defence Teacher",
+          "description": "Teaches basic self-defence moves"
+        },
+        {
+          "id": "0685",
+          "title": "Calm Down Coach",
+          "description": "Guides breathing during panic or shock"
+        },
+        {
+          "id": "0686",
+          "title": "Crisis Line Connector",
+          "description": "Connects you to mental health helplines"
+        },
+        {
+          "id": "0687",
+          "title": "Report Writer",
+          "description": "Writes a formal report of any incident"
+        },
+        {
+          "id": "0688",
+          "title": "Case Follow-up Tracker",
+          "description": "Reminds you to follow up on a complaint"
+        },
+        {
+          "id": "0689",
+          "title": "Court Date Reminder",
+          "description": "Reminds you about hearing dates"
+        },
+        {
+          "id": "0690",
+          "title": "Document Verifier",
+          "description": "Explains how to verify official documents"
+        },
+        {
+          "id": "0691",
+          "title": "Counterfeit Note Checker",
+          "description": "Explains how to spot fake currency"
+        },
+        {
+          "id": "0692",
+          "title": "Fake Product Checker",
+          "description": "Explains how to verify genuine products"
+        },
+        {
+          "id": "0693",
+          "title": "Safe Online Shopping Guide",
+          "description": "Checks a seller before you buy"
+        },
+        {
+          "id": "0694",
+          "title": "Rental Scam Checker",
+          "description": "Spots fake rental listings"
+        },
+        {
+          "id": "0695",
+          "title": "Job Scam Checker",
+          "description": "Spots fake job offers"
+        },
+        {
+          "id": "0696",
+          "title": "Loan App Scam Checker",
+          "description": "Warns about illegal loan apps"
+        },
+        {
+          "id": "0697",
+          "title": "Charity Verifier",
+          "description": "Checks if a charity is registered"
+        },
+        {
+          "id": "0698",
+          "title": "Public Safety Briefer",
+          "description": "Gives a daily local safety summary"
+        },
+        {
+          "id": "0699",
+          "title": "Women Safety Helpline Connector",
+          "description": "Connects to women's safety helplines"
+        },
+        {
+          "id": "0700",
+          "title": "Child Helpline Connector",
+          "description": "Connects to child helplines and explains how to report abuse"
+        }
+      ]
+    },
+    {
+      "id": "device-travel-tracking",
+      "name": "Personal Devices, Travel & Price Alerts",
+      "description": "Personal device/location tracking, travel status, delivery, commute, and price tracking.",
+      "section": "TRACKER & MONITOR (YOUR OWN THINGS, WITH CONSENT)",
+      "subpowers": [
+        {
+          "id": "0701",
+          "title": "Phone Finder",
+          "description": "Locates your own lost phone"
+        },
+        {
+          "id": "0702",
+          "title": "Laptop Finder",
+          "description": "Locates your own lost laptop"
+        },
+        {
+          "id": "0703",
+          "title": "Earbud Finder",
+          "description": "Locates your Bluetooth earbuds"
+        },
+        {
+          "id": "0704",
+          "title": "Key Finder",
+          "description": "Finds keys with a Bluetooth tag"
+        },
+        {
+          "id": "0705",
+          "title": "Bag Tracker",
+          "description": "Tracks your luggage with a tag"
+        },
+        {
+          "id": "0706",
+          "title": "Vehicle Tracker",
+          "description": "Shows where your own car or bike is parked"
+        },
+        {
+          "id": "0707",
+          "title": "Parking Spot Saver",
+          "description": "Remembers where you parked"
+        },
+        {
+          "id": "0708",
+          "title": "Family Locator",
+          "description": "Shows family locations when they share them"
+        },
+        {
+          "id": "0709",
+          "title": "Kid Location Alerts",
+          "description": "Alerts when your child reaches or leaves school"
+        },
+        {
+          "id": "0710",
+          "title": "Pet Tracker",
+          "description": "Tracks your pet with a GPS collar"
+        },
+        {
+          "id": "0711",
+          "title": "Parcel Tracker",
+          "description": "Tracks deliveries from any courier"
+        },
+        {
+          "id": "0712",
+          "title": "Order Tracker",
+          "description": "Tracks online orders from all shops"
+        },
+        {
+          "id": "0713",
+          "title": "Return Tracker",
+          "description": "Tracks refunds and return pickups"
+        },
+        {
+          "id": "0714",
+          "title": "Flight Tracker",
+          "description": "Tracks flight status and gate changes"
+        },
+        {
+          "id": "0715",
+          "title": "Train Tracker",
+          "description": "Tracks live train running status"
+        },
+        {
+          "id": "0716",
+          "title": "Bus Tracker",
+          "description": "Shows when the next bus arrives"
+        },
+        {
+          "id": "0717",
+          "title": "Cab Tracker",
+          "description": "Tracks your booked cab"
+        },
+        {
+          "id": "0718",
+          "title": "Traffic Tracker",
+          "description": "Reports live traffic on your route"
+        },
+        {
+          "id": "0719",
+          "title": "Commute Timer",
+          "description": "Tells when to leave to arrive on time"
+        },
+        {
+          "id": "0720",
+          "title": "Fuel Price Tracker",
+          "description": "Tracks petrol and diesel prices"
+        },
+        {
+          "id": "0721",
+          "title": "Price Drop Tracker",
+          "description": "Alerts when a product gets cheaper"
+        },
+        {
+          "id": "0722",
+          "title": "Stock Tracker",
+          "description": "Tracks share prices you follow"
+        },
+        {
+          "id": "0723",
+          "title": "Crypto Tracker",
+          "description": "Tracks cryptocurrency prices"
+        },
+        {
+          "id": "0724",
+          "title": "Gold Price Tracker",
+          "description": "Tracks gold and silver rates"
+        },
+        {
+          "id": "0725",
+          "title": "Exchange Rate Tracker",
+          "description": "Tracks currency rates"
+        }
+      ]
+    },
+    {
+      "id": "money-usage-health",
+      "name": "Money, Usage & Health Metrics",
+      "description": "Financial activity, household usage, digital wellbeing, productivity, and health measures.",
+      "section": "TRACKER & MONITOR (YOUR OWN THINGS, WITH CONSENT)",
+      "subpowers": [
+        {
+          "id": "0726",
+          "title": "Expense Tracker",
+          "description": "Tracks spending by category"
+        },
+        {
+          "id": "0727",
+          "title": "Bank Balance Watcher",
+          "description": "Reports balances from bank messages"
+        },
+        {
+          "id": "0728",
+          "title": "Salary Tracker",
+          "description": "Confirms salary has arrived"
+        },
+        {
+          "id": "0729",
+          "title": "Investment Tracker",
+          "description": "Tracks mutual funds and portfolio value"
+        },
+        {
+          "id": "0730",
+          "title": "Loan Tracker",
+          "description": "Tracks EMIs and loan balance"
+        },
+        {
+          "id": "0731",
+          "title": "Credit Score Watcher",
+          "description": "Reminds you to check your credit score"
+        },
+        {
+          "id": "0732",
+          "title": "Bill Tracker",
+          "description": "Tracks utility bills and usage"
+        },
+        {
+          "id": "0733",
+          "title": "Electricity Usage Tracker",
+          "description": "Tracks home power consumption"
+        },
+        {
+          "id": "0734",
+          "title": "Water Usage Tracker",
+          "description": "Tracks water consumption"
+        },
+        {
+          "id": "0735",
+          "title": "Data Usage Tracker",
+          "description": "Tracks mobile and Wi-Fi data use"
+        },
+        {
+          "id": "0736",
+          "title": "Screen Time Tracker",
+          "description": "Tracks your own device usage"
+        },
+        {
+          "id": "0737",
+          "title": "Phone Pickup Counter",
+          "description": "Counts how often you unlock your phone"
+        },
+        {
+          "id": "0738",
+          "title": "Productivity Tracker",
+          "description": "Measures focused work hours"
+        },
+        {
+          "id": "0739",
+          "title": "Time Tracker",
+          "description": "Tracks time spent on projects"
+        },
+        {
+          "id": "0740",
+          "title": "Study Tracker",
+          "description": "Tracks study hours and topics"
+        },
+        {
+          "id": "0741",
+          "title": "Reading Tracker",
+          "description": "Tracks books and pages read"
+        },
+        {
+          "id": "0742",
+          "title": "Workout Tracker",
+          "description": "Logs exercises, sets and reps"
+        },
+        {
+          "id": "0743",
+          "title": "Step Tracker",
+          "description": "Reports daily steps from a wearable"
+        },
+        {
+          "id": "0744",
+          "title": "Running Tracker",
+          "description": "Tracks runs, pace and distance"
+        },
+        {
+          "id": "0745",
+          "title": "Cycling Tracker",
+          "description": "Tracks rides and routes"
+        },
+        {
+          "id": "0746",
+          "title": "Sleep Tracker",
+          "description": "Tracks sleep hours and quality"
+        },
+        {
+          "id": "0747",
+          "title": "Heart Rate Tracker",
+          "description": "Reports heart rate from a wearable"
+        },
+        {
+          "id": "0748",
+          "title": "Blood Pressure Logger",
+          "description": "Logs blood pressure readings"
+        },
+        {
+          "id": "0749",
+          "title": "Blood Sugar Logger",
+          "description": "Logs glucose readings"
+        },
+        {
+          "id": "0750",
+          "title": "Weight Tracker",
+          "description": "Tracks weight trends"
+        }
+      ]
+    },
+    {
+      "id": "health-home-inventory",
+      "name": "Health, Household Inventory & Ownership",
+      "description": "Nutrition and health logs, home inventory, lending, warranties, and recurring costs.",
+      "section": "TRACKER & MONITOR (YOUR OWN THINGS, WITH CONSENT)",
+      "subpowers": [
+        {
+          "id": "0751",
+          "title": "Calorie Tracker",
+          "description": "Logs meals and calories"
+        },
+        {
+          "id": "0752",
+          "title": "Water Intake Tracker",
+          "description": "Tracks how much water you drink"
+        },
+        {
+          "id": "0753",
+          "title": "Period Tracker",
+          "description": "Tracks cycles privately"
+        },
+        {
+          "id": "0754",
+          "title": "Symptom Tracker",
+          "description": "Logs symptoms for doctor visits"
+        },
+        {
+          "id": "0755",
+          "title": "Medicine Stock Tracker",
+          "description": "Warns when medicines run low"
+        },
+        {
+          "id": "0756",
+          "title": "Vaccination Tracker",
+          "description": "Tracks vaccine schedules for family"
+        },
+        {
+          "id": "0757",
+          "title": "Mood Tracker",
+          "description": "Shows mood patterns over time"
+        },
+        {
+          "id": "0758",
+          "title": "Weekly Report Maker",
+          "description": "Sends a weekly report of your health, money and time"
+        },
+        {
+          "id": "0759",
+          "title": "Life Dashboard",
+          "description": "Shows all your tracked numbers on one screen"
+        },
+        {
+          "id": "0760",
+          "title": "Weather Tracker",
+          "description": "Tracks weather where you and family are"
+        },
+        {
+          "id": "0761",
+          "title": "Rain Tracker",
+          "description": "Warns when rain is about to start"
+        },
+        {
+          "id": "0762",
+          "title": "Air Quality Tracker",
+          "description": "Tracks pollution levels"
+        },
+        {
+          "id": "0763",
+          "title": "Pollen Tracker",
+          "description": "Warns on high pollen days"
+        },
+        {
+          "id": "0764",
+          "title": "UV Tracker",
+          "description": "Warns when sun exposure is high"
+        },
+        {
+          "id": "0765",
+          "title": "Room Climate Tracker",
+          "description": "Tracks room temperature and humidity"
+        },
+        {
+          "id": "0766",
+          "title": "Plant Health Tracker",
+          "description": "Tracks soil moisture with sensors"
+        },
+        {
+          "id": "0767",
+          "title": "Fridge Inventory Tracker",
+          "description": "Tracks food in your fridge and expiry"
+        },
+        {
+          "id": "0768",
+          "title": "Pantry Tracker",
+          "description": "Tracks groceries at home"
+        },
+        {
+          "id": "0769",
+          "title": "Inventory Tracker",
+          "description": "Tracks items in your home or shop"
+        },
+        {
+          "id": "0770",
+          "title": "Lending Tracker",
+          "description": "Remembers what you lent and to whom"
+        },
+        {
+          "id": "0771",
+          "title": "Borrowing Tracker",
+          "description": "Remembers what you borrowed"
+        },
+        {
+          "id": "0772",
+          "title": "Debt Tracker",
+          "description": "Tracks who owes whom money"
+        },
+        {
+          "id": "0773",
+          "title": "Shared Expense Tracker",
+          "description": "Splits trip or flat expenses"
+        },
+        {
+          "id": "0774",
+          "title": "Subscription Tracker",
+          "description": "Tracks recurring payments"
+        },
+        {
+          "id": "0775",
+          "title": "Warranty Tracker",
+          "description": "Tracks warranty end dates"
+        }
+      ]
+    },
+    {
+      "id": "device-work-environment",
+      "name": "Device, Work & Environment Tracking",
+      "description": "Device and server status, applications, business signals, weather, and environmental alerts.",
+      "section": "TRACKER & MONITOR (YOUR OWN THINGS, WITH CONSENT)",
+      "subpowers": [
+        {
+          "id": "0776",
+          "title": "Device Health Tracker",
+          "description": "Tracks battery health of your devices"
+        },
+        {
+          "id": "0777",
+          "title": "Weather Station Reader",
+          "description": "Reads data from your own home weather station"
+        },
+        {
+          "id": "0778",
+          "title": "Server Tracker",
+          "description": "Tracks your servers' health"
+        },
+        {
+          "id": "0779",
+          "title": "Domain Expiry Tracker",
+          "description": "Warns before your domains expire"
+        },
+        {
+          "id": "0780",
+          "title": "GitHub Activity Tracker",
+          "description": "Reports activity on your repositories"
+        },
+        {
+          "id": "0781",
+          "title": "Build Status Tracker",
+          "description": "Reports failing builds"
+        },
+        {
+          "id": "0782",
+          "title": "Job Application Tracker",
+          "description": "Tracks jobs you applied to"
+        },
+        {
+          "id": "0783",
+          "title": "Exam Result Tracker",
+          "description": "Watches for results to be published"
+        },
+        {
+          "id": "0784",
+          "title": "Admission Tracker",
+          "description": "Tracks college application status"
+        },
+        {
+          "id": "0785",
+          "title": "Government Application Tracker",
+          "description": "Tracks passport or document applications"
+        },
+        {
+          "id": "0786",
+          "title": "Complaint Status Tracker",
+          "description": "Tracks complaint ticket progress"
+        },
+        {
+          "id": "0787",
+          "title": "Package Delivery Predictor",
+          "description": "Predicts when a parcel will arrive"
+        },
+        {
+          "id": "0788",
+          "title": "Sports Score Tracker",
+          "description": "Tracks live scores of your teams"
+        },
+        {
+          "id": "0789",
+          "title": "Match Schedule Tracker",
+          "description": "Tracks upcoming matches"
+        },
+        {
+          "id": "0790",
+          "title": "Release Tracker",
+          "description": "Tracks release dates of movies, games and shows"
+        },
+        {
+          "id": "0791",
+          "title": "Episode Tracker",
+          "description": "Tracks which episodes you watched"
+        },
+        {
+          "id": "0792",
+          "title": "Ticket Availability Tracker",
+          "description": "Alerts when tickets become available"
+        },
+        {
+          "id": "0793",
+          "title": "Sale Tracker",
+          "description": "Tracks big sales and offers"
+        },
+        {
+          "id": "0794",
+          "title": "Coupon Tracker",
+          "description": "Tracks coupons before they expire"
+        },
+        {
+          "id": "0795",
+          "title": "News Topic Tracker",
+          "description": "Tracks news about a company or topic"
+        },
+        {
+          "id": "0796",
+          "title": "Keyword Alert Tracker",
+          "description": "Alerts when a keyword appears online"
+        },
+        {
+          "id": "0797",
+          "title": "Brand Mention Tracker",
+          "description": "Tracks mentions of your business"
+        },
+        {
+          "id": "0798",
+          "title": "Satellite Pass Tracker",
+          "description": "Tracks satellites passing overhead"
+        },
+        {
+          "id": "0799",
+          "title": "Earthquake Tracker",
+          "description": "Tracks earthquakes worldwide"
+        },
+        {
+          "id": "0800",
+          "title": "Wildfire Tracker",
+          "description": "Tracks fires near you"
+        }
+      ]
+    },
+    {
+      "id": "personal-finance",
+      "name": "Personal Finance & Small-Business Accounting",
+      "description": "Budgets, savings, investing, loans, taxes, invoicing, bookkeeping, and pricing.",
+      "section": "FINANCE, BUSINESS & CAREER",
+      "subpowers": [
+        {
+          "id": "0801",
+          "title": "Budget Planner",
+          "description": "Builds a monthly budget from your income"
+        },
+        {
+          "id": "0802",
+          "title": "Spending Analyst",
+          "description": "Explains where your money went"
+        },
+        {
+          "id": "0803",
+          "title": "Savings Coach",
+          "description": "Suggests ways to save more each month"
+        },
+        {
+          "id": "0804",
+          "title": "Savings Goal Planner",
+          "description": "Plans how to save for a big purchase"
+        },
+        {
+          "id": "0805",
+          "title": "Emergency Fund Planner",
+          "description": "Calculates how much emergency money you need"
+        },
+        {
+          "id": "0806",
+          "title": "Investment Explainer",
+          "description": "Explains stocks, funds and bonds simply"
+        },
+        {
+          "id": "0807",
+          "title": "SIP Calculator",
+          "description": "Calculates future value of monthly investments"
+        },
+        {
+          "id": "0808",
+          "title": "Loan Calculator",
+          "description": "Calculates EMI and total interest"
+        },
+        {
+          "id": "0809",
+          "title": "Loan Comparer",
+          "description": "Compares loan offers"
+        },
+        {
+          "id": "0810",
+          "title": "Credit Card Advisor",
+          "description": "Explains card fees and rewards"
+        },
+        {
+          "id": "0811",
+          "title": "Interest Calculator",
+          "description": "Calculates simple and compound interest"
+        },
+        {
+          "id": "0812",
+          "title": "Retirement Planner",
+          "description": "Estimates savings needed to retire"
+        },
+        {
+          "id": "0813",
+          "title": "Tax Estimator",
+          "description": "Estimates income tax"
+        },
+        {
+          "id": "0814",
+          "title": "Tax Filing Guide",
+          "description": "Explains how to file returns step by step"
+        },
+        {
+          "id": "0815",
+          "title": "Tax Document Collector",
+          "description": "Gathers documents needed for tax filing"
+        },
+        {
+          "id": "0816",
+          "title": "Invoice Maker",
+          "description": "Creates professional invoices"
+        },
+        {
+          "id": "0817",
+          "title": "Invoice Tracker",
+          "description": "Tracks unpaid invoices"
+        },
+        {
+          "id": "0818",
+          "title": "Payment Reminder Sender",
+          "description": "Reminds clients about due payments"
+        },
+        {
+          "id": "0819",
+          "title": "Receipt Scanner",
+          "description": "Reads receipts into expense records"
+        },
+        {
+          "id": "0820",
+          "title": "Accounting Helper",
+          "description": "Keeps simple books for a small business"
+        },
+        {
+          "id": "0821",
+          "title": "GST Helper",
+          "description": "Explains GST rules and calculates tax"
+        },
+        {
+          "id": "0822",
+          "title": "Payroll Helper",
+          "description": "Calculates salaries and deductions"
+        },
+        {
+          "id": "0823",
+          "title": "Price Setter",
+          "description": "Helps price a product or service"
+        },
+        {
+          "id": "0824",
+          "title": "Profit Calculator",
+          "description": "Calculates margins and profit"
+        },
+        {
+          "id": "0825",
+          "title": "Break-even Calculator",
+          "description": "Tells how many sales cover costs"
+        }
+      ]
+    },
+    {
+      "id": "business-growth",
+      "name": "Business Planning, Marketing & Customers",
+      "description": "Business plans, market research, branding, campaigns, sales, leads, and customer operations.",
+      "section": "FINANCE, BUSINESS & CAREER",
+      "subpowers": [
+        {
+          "id": "0826",
+          "title": "Business Planner",
+          "description": "Writes a business plan"
+        },
+        {
+          "id": "0827",
+          "title": "Startup Advisor",
+          "description": "Guides idea validation and first steps"
+        },
+        {
+          "id": "0828",
+          "title": "Market Researcher",
+          "description": "Researches market size and competitors"
+        },
+        {
+          "id": "0829",
+          "title": "Competitor Watcher",
+          "description": "Tracks competitor prices and launches"
+        },
+        {
+          "id": "0830",
+          "title": "Customer Researcher",
+          "description": "Summarizes what customers want from reviews"
+        },
+        {
+          "id": "0831",
+          "title": "Business Name Generator",
+          "description": "Suggests business names and checks domains"
+        },
+        {
+          "id": "0832",
+          "title": "Logo Brief Writer",
+          "description": "Writes design briefs for logos"
+        },
+        {
+          "id": "0833",
+          "title": "Brand Voice Writer",
+          "description": "Defines how a brand should sound"
+        },
+        {
+          "id": "0834",
+          "title": "Marketing Planner",
+          "description": "Plans marketing campaigns"
+        },
+        {
+          "id": "0835",
+          "title": "Ad Copywriter",
+          "description": "Writes ads for social media and search"
+        },
+        {
+          "id": "0836",
+          "title": "Email Marketer",
+          "description": "Writes marketing email campaigns"
+        },
+        {
+          "id": "0837",
+          "title": "SEO Writer",
+          "description": "Writes search-friendly website content"
+        },
+        {
+          "id": "0838",
+          "title": "Product Description Writer",
+          "description": "Writes shop listings"
+        },
+        {
+          "id": "0839",
+          "title": "Sales Script Writer",
+          "description": "Writes sales pitches"
+        },
+        {
+          "id": "0840",
+          "title": "Lead Organizer",
+          "description": "Tracks potential customers"
+        },
+        {
+          "id": "0841",
+          "title": "CRM Assistant",
+          "description": "Logs customer calls and follow-ups"
+        },
+        {
+          "id": "0842",
+          "title": "Customer Support Agent",
+          "description": "Answers customer questions automatically"
+        },
+        {
+          "id": "0843",
+          "title": "FAQ Builder",
+          "description": "Builds FAQs from common questions"
+        },
+        {
+          "id": "0844",
+          "title": "Order Manager",
+          "description": "Tracks orders for a small shop"
+        },
+        {
+          "id": "0845",
+          "title": "Stock Reorder Alerter",
+          "description": "Alerts when stock runs low"
+        },
+        {
+          "id": "0846",
+          "title": "Supplier Comparer",
+          "description": "Compares supplier quotes"
+        },
+        {
+          "id": "0847",
+          "title": "Quotation Maker",
+          "description": "Creates price quotations"
+        },
+        {
+          "id": "0848",
+          "title": "Contract Explainer",
+          "description": "Explains contract terms simply"
+        },
+        {
+          "id": "0849",
+          "title": "Contract Drafter",
+          "description": "Drafts simple agreements for review"
+        },
+        {
+          "id": "0850",
+          "title": "Meeting Scheduler for Clients",
+          "description": "Books client meetings"
+        }
+      ]
+    },
+    {
+      "id": "business-career",
+      "name": "Business Delivery & Career Growth",
+      "description": "Projects, teams, recruiting, career documents, job search, and professional advancement.",
+      "section": "FINANCE, BUSINESS & CAREER",
+      "subpowers": [
+        {
+          "id": "0851",
+          "title": "Proposal Writer",
+          "description": "Writes project proposals"
+        },
+        {
+          "id": "0852",
+          "title": "Pitch Deck Maker",
+          "description": "Builds investor pitch decks"
+        },
+        {
+          "id": "0853",
+          "title": "Financial Report Maker",
+          "description": "Summarizes monthly business numbers"
+        },
+        {
+          "id": "0854",
+          "title": "KPI Reporter",
+          "description": "Reports key business metrics"
+        },
+        {
+          "id": "0855",
+          "title": "Survey Maker",
+          "description": "Creates customer surveys"
+        },
+        {
+          "id": "0856",
+          "title": "Survey Analyzer",
+          "description": "Summarizes survey results"
+        },
+        {
+          "id": "0857",
+          "title": "Project Manager",
+          "description": "Tracks project tasks and deadlines"
+        },
+        {
+          "id": "0858",
+          "title": "Team Task Assigner",
+          "description": "Assigns tasks to team members"
+        },
+        {
+          "id": "0859",
+          "title": "Standup Summarizer",
+          "description": "Summarizes team updates"
+        },
+        {
+          "id": "0860",
+          "title": "Workload Balancer",
+          "description": "Spots overloaded team members"
+        },
+        {
+          "id": "0861",
+          "title": "Resume Writer",
+          "description": "Writes and improves your resume"
+        },
+        {
+          "id": "0862",
+          "title": "Cover Letter Writer",
+          "description": "Writes tailored cover letters"
+        },
+        {
+          "id": "0863",
+          "title": "LinkedIn Optimizer",
+          "description": "Improves your LinkedIn profile"
+        },
+        {
+          "id": "0864",
+          "title": "Job Matcher",
+          "description": "Matches your skills to job posts"
+        },
+        {
+          "id": "0865",
+          "title": "Skill Gap Finder",
+          "description": "Lists skills needed for your dream job"
+        },
+        {
+          "id": "0866",
+          "title": "Career Coach",
+          "description": "Advises on career moves"
+        },
+        {
+          "id": "0867",
+          "title": "Salary Researcher",
+          "description": "Finds typical salaries for a role"
+        },
+        {
+          "id": "0868",
+          "title": "Salary Negotiation Coach",
+          "description": "Practises salary negotiation"
+        },
+        {
+          "id": "0869",
+          "title": "Interview Question Predictor",
+          "description": "Predicts likely interview questions"
+        },
+        {
+          "id": "0870",
+          "title": "Aptitude Test Coach",
+          "description": "Practises aptitude and reasoning tests"
+        },
+        {
+          "id": "0871",
+          "title": "Portfolio Builder",
+          "description": "Builds an online portfolio"
+        },
+        {
+          "id": "0872",
+          "title": "Freelance Finder",
+          "description": "Finds freelance gigs"
+        },
+        {
+          "id": "0873",
+          "title": "Freelance Rate Advisor",
+          "description": "Suggests what to charge clients"
+        },
+        {
+          "id": "0874",
+          "title": "Contract Renewal Reminder",
+          "description": "Reminds you before client contracts end"
+        },
+        {
+          "id": "0875",
+          "title": "Internship Finder",
+          "description": "Finds internships for students"
+        }
+      ]
+    },
+    {
+      "id": "learning-finance",
+      "name": "Learning, Reporting & Financial Decisions",
+      "description": "Career learning, business reports, finance analysis, insurance, and income planning.",
+      "section": "FINANCE, BUSINESS & CAREER",
+      "subpowers": [
+        {
+          "id": "0876",
+          "title": "Hackathon Finder",
+          "description": "Finds hackathons and competitions"
+        },
+        {
+          "id": "0877",
+          "title": "Certification Advisor",
+          "description": "Suggests useful certifications"
+        },
+        {
+          "id": "0878",
+          "title": "Learning Path Planner",
+          "description": "Plans what to learn and in what order"
+        },
+        {
+          "id": "0879",
+          "title": "Workplace Writer",
+          "description": "Writes reports and memos"
+        },
+        {
+          "id": "0880",
+          "title": "Presentation Maker",
+          "description": "Creates slide presentations"
+        },
+        {
+          "id": "0881",
+          "title": "Spreadsheet Builder",
+          "description": "Builds spreadsheets from a description"
+        },
+        {
+          "id": "0882",
+          "title": "Document Formatter",
+          "description": "Formats documents neatly"
+        },
+        {
+          "id": "0883",
+          "title": "Minutes Writer",
+          "description": "Writes formal meeting minutes"
+        },
+        {
+          "id": "0884",
+          "title": "Policy Writer",
+          "description": "Drafts company policies"
+        },
+        {
+          "id": "0885",
+          "title": "Job Description Writer",
+          "description": "Writes job postings"
+        },
+        {
+          "id": "0886",
+          "title": "Candidate Screener",
+          "description": "Summarizes resumes against a job description"
+        },
+        {
+          "id": "0887",
+          "title": "Onboarding Guide",
+          "description": "Walks new team members through setup"
+        },
+        {
+          "id": "0888",
+          "title": "Performance Review Writer",
+          "description": "Helps write fair reviews"
+        },
+        {
+          "id": "0889",
+          "title": "Expense Report Maker",
+          "description": "Builds expense reports from receipts"
+        },
+        {
+          "id": "0890",
+          "title": "Travel Expense Tracker",
+          "description": "Tracks business trip costs"
+        },
+        {
+          "id": "0891",
+          "title": "Tender Finder",
+          "description": "Finds public tenders for your business"
+        },
+        {
+          "id": "0892",
+          "title": "Grant Finder",
+          "description": "Finds business grants"
+        },
+        {
+          "id": "0893",
+          "title": "Bank Statement Analyzer",
+          "description": "Summarizes bank statements"
+        },
+        {
+          "id": "0894",
+          "title": "Cashback Maximizer",
+          "description": "Tells which card or app gives the best cashback"
+        },
+        {
+          "id": "0895",
+          "title": "Refund Claimer",
+          "description": "Drafts refund requests"
+        },
+        {
+          "id": "0896",
+          "title": "Insurance Comparer",
+          "description": "Compares insurance plans"
+        },
+        {
+          "id": "0897",
+          "title": "Policy Renewal Reminder",
+          "description": "Reminds you before insurance renews"
+        },
+        {
+          "id": "0898",
+          "title": "Net Worth Calculator",
+          "description": "Calculates your total net worth"
+        },
+        {
+          "id": "0899",
+          "title": "Financial Literacy Tutor",
+          "description": "Teaches money basics"
+        },
+        {
+          "id": "0900",
+          "title": "Side Income Advisor",
+          "description": "Suggests legal ways to earn extra money"
+        }
+      ]
+    },
+    {
+      "id": "health-home-travel",
+      "name": "Health, Home Automation & Trip Planning",
+      "description": "Personal health guidance, smart-home control, and trip/route planning.",
+      "section": "HEALTH, HOME, TRAVEL, LEARNING, CREATIVE & FUN",
+      "subpowers": [
+        {
+          "id": "0901",
+          "title": "Symptom Explainer",
+          "description": "Explains symptoms and when to see a doctor"
+        },
+        {
+          "id": "0902",
+          "title": "Doctor Finder",
+          "description": "Finds doctors by speciality nearby"
+        },
+        {
+          "id": "0903",
+          "title": "Appointment Booker",
+          "description": "Books doctor appointments"
+        },
+        {
+          "id": "0904",
+          "title": "Medical Report Explainer",
+          "description": "Explains lab reports in simple words"
+        },
+        {
+          "id": "0905",
+          "title": "Workout Planner",
+          "description": "Creates exercise plans"
+        },
+        {
+          "id": "0906",
+          "title": "Yoga Guide",
+          "description": "Talks you through yoga poses"
+        },
+        {
+          "id": "0907",
+          "title": "Meditation Guide",
+          "description": "Leads guided meditation"
+        },
+        {
+          "id": "0908",
+          "title": "Breathing Coach",
+          "description": "Leads breathing exercises"
+        },
+        {
+          "id": "0909",
+          "title": "Diet Planner",
+          "description": "Creates diet plans for your goals"
+        },
+        {
+          "id": "0910",
+          "title": "Smart Light Controller",
+          "description": "Turns lights on, off or dims them"
+        },
+        {
+          "id": "0911",
+          "title": "Smart Fan and AC Controller",
+          "description": "Controls fans and air conditioners"
+        },
+        {
+          "id": "0912",
+          "title": "Smart Plug Controller",
+          "description": "Turns appliances on or off"
+        },
+        {
+          "id": "0913",
+          "title": "TV Controller",
+          "description": "Controls the TV and switches channels"
+        },
+        {
+          "id": "0914",
+          "title": "Scene Creator",
+          "description": "Sets a mood like movie, party or study mode"
+        },
+        {
+          "id": "0915",
+          "title": "Robot Vacuum Controller",
+          "description": "Starts or stops the robot vacuum"
+        },
+        {
+          "id": "0916",
+          "title": "Geyser Controller",
+          "description": "Turns the water heater on before your bath"
+        },
+        {
+          "id": "0917",
+          "title": "Curtain Controller",
+          "description": "Opens and closes smart curtains"
+        },
+        {
+          "id": "0918",
+          "title": "Energy Saver",
+          "description": "Turns off devices nobody is using"
+        },
+        {
+          "id": "0919",
+          "title": "Trip Planner",
+          "description": "Plans a full trip itinerary"
+        },
+        {
+          "id": "0920",
+          "title": "Flight Finder",
+          "description": "Finds cheap flights"
+        },
+        {
+          "id": "0921",
+          "title": "Hotel Finder",
+          "description": "Finds hotels by budget and rating"
+        },
+        {
+          "id": "0922",
+          "title": "Train Ticket Helper",
+          "description": "Finds trains and seat availability"
+        },
+        {
+          "id": "0923",
+          "title": "Route Planner",
+          "description": "Gives directions by car, bike, bus or walking"
+        },
+        {
+          "id": "0924",
+          "title": "Visa Guide",
+          "description": "Explains visa requirements"
+        },
+        {
+          "id": "0925",
+          "title": "Local Guide",
+          "description": "Suggests things to do in a city"
+        }
+      ]
+    },
+    {
+      "id": "travel-media-creative",
+      "name": "Travel, Media & Creative Studio",
+      "description": "Travel language, music/video/media control, books, games, and creative production.",
+      "section": "HEALTH, HOME, TRAVEL, LEARNING, CREATIVE & FUN",
+      "subpowers": [
+        {
+          "id": "0926",
+          "title": "Phrasebook",
+          "description": "Teaches useful phrases for travel"
+        },
+        {
+          "id": "0927",
+          "title": "Budget Travel Advisor",
+          "description": "Finds cheap ways to travel"
+        },
+        {
+          "id": "0928",
+          "title": "Music Player",
+          "description": "Plays songs, albums and playlists"
+        },
+        {
+          "id": "0929",
+          "title": "Music Recommender",
+          "description": "Recommends music for your mood"
+        },
+        {
+          "id": "0930",
+          "title": "Podcast Player",
+          "description": "Plays and follows podcasts"
+        },
+        {
+          "id": "0931",
+          "title": "Radio Player",
+          "description": "Plays internet radio stations"
+        },
+        {
+          "id": "0932",
+          "title": "YouTube Controller",
+          "description": "Searches and plays YouTube videos"
+        },
+        {
+          "id": "0933",
+          "title": "Media Key Controller",
+          "description": "Plays, pauses and skips tracks"
+        },
+        {
+          "id": "0934",
+          "title": "Movie Recommender",
+          "description": "Recommends movies and shows"
+        },
+        {
+          "id": "0935",
+          "title": "Book Recommender",
+          "description": "Recommends books"
+        },
+        {
+          "id": "0936",
+          "title": "Audiobook Reader",
+          "description": "Reads e-books aloud"
+        },
+        {
+          "id": "0937",
+          "title": "Game Partner",
+          "description": "Plays word games and quizzes"
+        },
+        {
+          "id": "0938",
+          "title": "Chess Partner",
+          "description": "Plays and teaches chess"
+        },
+        {
+          "id": "0939",
+          "title": "Riddle Master",
+          "description": "Asks riddles"
+        },
+        {
+          "id": "0940",
+          "title": "Story Writer",
+          "description": "Writes short stories"
+        },
+        {
+          "id": "0941",
+          "title": "Poet",
+          "description": "Writes poems on any topic"
+        },
+        {
+          "id": "0942",
+          "title": "Songwriter",
+          "description": "Writes song lyrics"
+        },
+        {
+          "id": "0943",
+          "title": "Screenplay Writer",
+          "description": "Writes video and film scripts"
+        },
+        {
+          "id": "0944",
+          "title": "Comic Idea Maker",
+          "description": "Creates comic strip ideas"
+        },
+        {
+          "id": "0945",
+          "title": "Image Generator",
+          "description": "Creates images from a description"
+        },
+        {
+          "id": "0946",
+          "title": "Image Editor",
+          "description": "Removes backgrounds and enhances photos"
+        },
+        {
+          "id": "0947",
+          "title": "Photo Organizer",
+          "description": "Sorts photos by people, place and date"
+        },
+        {
+          "id": "0948",
+          "title": "Meme Maker",
+          "description": "Makes memes from your ideas"
+        },
+        {
+          "id": "0949",
+          "title": "Thumbnail Maker",
+          "description": "Designs YouTube thumbnails"
+        },
+        {
+          "id": "0950",
+          "title": "Video Editor",
+          "description": "Trims, joins and adds captions to videos"
+        }
+      ]
+    },
+    {
+      "id": "video-home-learning",
+      "name": "Video, Home Projects & Learning",
+      "description": "Video tools, design, home projects, personal care, parenting, and structured learning.",
+      "section": "HEALTH, HOME, TRAVEL, LEARNING, CREATIVE & FUN",
+      "subpowers": [
+        {
+          "id": "0951",
+          "title": "Subtitle Maker",
+          "description": "Creates subtitles for videos"
+        },
+        {
+          "id": "0952",
+          "title": "Voiceover Maker",
+          "description": "Creates voiceovers from text"
+        },
+        {
+          "id": "0953",
+          "title": "Music Generator",
+          "description": "Creates background music"
+        },
+        {
+          "id": "0954",
+          "title": "Sound Effect Finder",
+          "description": "Finds free sound effects"
+        },
+        {
+          "id": "0955",
+          "title": "Infographic Maker",
+          "description": "Turns facts into simple infographics"
+        },
+        {
+          "id": "0956",
+          "title": "Poster Designer",
+          "description": "Designs posters and flyers"
+        },
+        {
+          "id": "0957",
+          "title": "Colour Palette Maker",
+          "description": "Suggests matching colour schemes"
+        },
+        {
+          "id": "0958",
+          "title": "Interior Design Advisor",
+          "description": "Suggests room layouts and decor"
+        },
+        {
+          "id": "0959",
+          "title": "Garden Planner",
+          "description": "Plans what to plant and when"
+        },
+        {
+          "id": "0960",
+          "title": "DIY Guide",
+          "description": "Explains home repair projects step by step"
+        },
+        {
+          "id": "0961",
+          "title": "Car Problem Diagnoser",
+          "description": "Explains car warning lights and noises"
+        },
+        {
+          "id": "0962",
+          "title": "Appliance Troubleshooter",
+          "description": "Helps fix common appliance problems"
+        },
+        {
+          "id": "0963",
+          "title": "Fashion Advisor",
+          "description": "Suggests style tips"
+        },
+        {
+          "id": "0964",
+          "title": "Skincare Advisor",
+          "description": "Suggests a simple skincare routine"
+        },
+        {
+          "id": "0965",
+          "title": "Hair Care Advisor",
+          "description": "Suggests hair care tips"
+        },
+        {
+          "id": "0966",
+          "title": "Parenting Advisor",
+          "description": "Gives parenting tips by child age"
+        },
+        {
+          "id": "0967",
+          "title": "Kids Learning Buddy",
+          "description": "Teaches kids with games"
+        },
+        {
+          "id": "0968",
+          "title": "Exam Planner",
+          "description": "Plans revision before exams"
+        },
+        {
+          "id": "0969",
+          "title": "Revision Scheduler",
+          "description": "Schedules spaced-repetition reviews so you remember longer"
+        },
+        {
+          "id": "0970",
+          "title": "Language Course",
+          "description": "Runs daily lessons in a new language"
+        },
+        {
+          "id": "0971",
+          "title": "Coding Teacher",
+          "description": "Teaches programming from zero"
+        },
+        {
+          "id": "0972",
+          "title": "Music Teacher",
+          "description": "Teaches music theory and instruments"
+        },
+        {
+          "id": "0973",
+          "title": "Drawing Teacher",
+          "description": "Teaches drawing step by step"
+        },
+        {
+          "id": "0974",
+          "title": "Elocution Coach",
+          "description": "Helps children practise recitation"
+        },
+        {
+          "id": "0975",
+          "title": "Memory Trainer",
+          "description": "Trains memory with games"
+        }
+      ]
+    },
+    {
+      "id": "life-enrichment",
+      "name": "Brain Games, Lifestyle & Local Services",
+      "description": "Puzzles, culture, environment, pets, local services, shopping, and event bookings.",
+      "section": "HEALTH, HOME, TRAVEL, LEARNING, CREATIVE & FUN",
+      "subpowers": [
+        {
+          "id": "0976",
+          "title": "Brain Trainer",
+          "description": "Runs puzzles to keep your mind sharp"
+        },
+        {
+          "id": "0977",
+          "title": "Typing Speed Tester",
+          "description": "Tests your typing speed"
+        },
+        {
+          "id": "0978",
+          "title": "General Knowledge Quizzer",
+          "description": "Runs daily GK quizzes"
+        },
+        {
+          "id": "0979",
+          "title": "Philosophy Partner",
+          "description": "Discusses big questions about life"
+        },
+        {
+          "id": "0980",
+          "title": "Religious Calendar Reader",
+          "description": "Tells festivals and auspicious dates"
+        },
+        {
+          "id": "0981",
+          "title": "Horoscope Reader",
+          "description": "Reads daily horoscopes for fun"
+        },
+        {
+          "id": "0982",
+          "title": "Astronomy Night Planner",
+          "description": "Plans the best night to stargaze"
+        },
+        {
+          "id": "0983",
+          "title": "Weather Outfit Advisor",
+          "description": "Tells whether to carry an umbrella or jacket"
+        },
+        {
+          "id": "0984",
+          "title": "Charity Matcher",
+          "description": "Suggests causes to support"
+        },
+        {
+          "id": "0985",
+          "title": "Volunteer Finder",
+          "description": "Finds volunteering opportunities"
+        },
+        {
+          "id": "0986",
+          "title": "Eco Coach",
+          "description": "Suggests ways to reduce waste and energy"
+        },
+        {
+          "id": "0987",
+          "title": "Carbon Footprint Calculator",
+          "description": "Estimates your carbon footprint"
+        },
+        {
+          "id": "0988",
+          "title": "Recycling Guide",
+          "description": "Tells how to recycle an item"
+        },
+        {
+          "id": "0989",
+          "title": "Pet Trainer",
+          "description": "Gives pet training tips"
+        },
+        {
+          "id": "0990",
+          "title": "Pet Health Advisor",
+          "description": "Explains pet symptoms and when to see a vet"
+        },
+        {
+          "id": "0991",
+          "title": "Vehicle Service Booker",
+          "description": "Books car or bike servicing"
+        },
+        {
+          "id": "0992",
+          "title": "Home Service Booker",
+          "description": "Books plumbers, electricians and cleaners"
+        },
+        {
+          "id": "0993",
+          "title": "Grocery Orderer",
+          "description": "Orders groceries from your list"
+        },
+        {
+          "id": "0994",
+          "title": "Food Orderer",
+          "description": "Orders food from apps with your confirmation"
+        },
+        {
+          "id": "0995",
+          "title": "Restaurant Booker",
+          "description": "Books restaurant tables"
+        },
+        {
+          "id": "0996",
+          "title": "Movie Ticket Booker",
+          "description": "Books movie tickets"
+        },
+        {
+          "id": "0997",
+          "title": "Event Ticket Booker",
+          "description": "Books concert and event tickets"
+        },
+        {
+          "id": "0998",
+          "title": "Weekend Planner",
+          "description": "Suggests weekend plans from weather, budget and interests"
+        },
+        {
+          "id": "0999",
+          "title": "Board Game Referee",
+          "description": "Explains rules and keeps score in board games"
+        },
+        {
+          "id": "1000",
+          "title": "Karaoke Host",
+          "description": "Plays karaoke tracks with lyrics on screen"
+        }
+      ]
+    }
+  ]
+}
