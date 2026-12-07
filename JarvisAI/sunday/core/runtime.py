@@ -216,7 +216,18 @@ def notify_gui(
                 temp_file = status_file + '.tmp'
                 with open(temp_file, 'w') as f:
                     json.dump(status_data, f)
-                os.replace(temp_file, status_file)
+                # On Windows the swap fails with "Access is denied" while the GUI or
+                # HUD has the file open for reading; retry briefly, and never let a
+                # status-file hiccup stop the event below from being recorded.
+                for attempt in range(10):
+                    try:
+                        os.replace(temp_file, status_file)
+                        break
+                    except PermissionError:
+                        if attempt == 9:
+                            LOGGER.debug("Status file busy; skipped one live update.")
+                        else:
+                            time.sleep(0.01)
 
             if event_file and record_event:
                 event_id += 1
