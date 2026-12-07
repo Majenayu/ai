@@ -213,23 +213,45 @@ the wake word.
 - `assistant1.py` is the assistant launched by the desktop UI. The alternate
   `assistant.py` is not part of this setup.
 
-## Tools
+## Powers and plugins
 
-Tools are separate Python modules registered by `JarvisAI/tools/`. Sunday uses
-the first available configured provider to return a strict JSON intent for a registered
-tool; unknown tools, invalid JSON, and invalid parameters are rejected. Only
-the user's direct utterance is used for intent selection. Text obtained from
-email or web pages is treated as untrusted content and is never routed back
-through tool selection.
+Sunday discovers one folder per power from `plugins/`. The enabled plugin
+registry is the source of truth for AI tool schemas, local phrase matching,
+the system prompt, voice controls, catalog status, and the Powers manager.
+Invalid plugins are reported and skipped without preventing the other plugins
+from loading. Tool parameters are validated against the manifest schema before
+execution. Only the user's direct utterance is used for intent selection;
+email, web, and file content is untrusted and cannot initiate a tool call.
 
-The registered tools cover local time/date, web search, desktop apps and
-windows, volume, screenshots, shutdown, and restart. Chrome is the only
-allowlisted desktop app until the allowlist is explicitly expanded in
-`tools/apps.py`. Window closing, shutdown, and restart require the user to say
-exactly "yes" aloud after Sunday asks for confirmation; typing confirmation in
-text mode is not accepted. Screenshots are saved locally in the ignored
-`screenshots/` directory. App control requires Windows and the configured
-packages in `requirements.txt`.
+The migrated built-in plugins cover date/time and web search, allowlisted
+Chrome/window/volume/screenshot controls, confirmed shutdown and restart,
+OpenStreetMap search/directions, and Gmail. Tools requiring confirmation must
+receive an aloud "yes"; typing yes is rejected. App control requires Windows
+and its packages from `requirements.txt`. Gmail setup is documented above.
+
+Open **Powers** in the HUD or Tk fallback to inspect Installed plugins, the
+1,000-entry Catalog, and redacted Activity. Plugin enablement and manifest
+settings are saved in `sunday_settings.json`; the global kill switch disables
+plugin execution. Reload plugins discovers a new plugin folder without
+restarting Sunday.
+
+To scaffold a power for catalog IDs 49 and 50:
+
+```powershell
+.\.venv\Scripts\python.exe -m sunday.plugins.new reminder --list-ids 49,50
+```
+
+IDs assigned to one plugin must come from the same catalog section. Follow
+[`docs/PLUGINS.md`](docs/PLUGINS.md) to implement the generated handler, declare
+permissions and requirements, and test it. To inspect current coverage:
+
+```powershell
+.\.venv\Scripts\python.exe -m sunday.plugins.status
+```
+
+Unused historical launchers are retained under `legacy/` and documented in
+[`legacy/README.md`](legacy/README.md); the separate `../JARVIS_GM` project was
+not modified.
 
 Map tools use OpenStreetMap Nominatim for geocoding, the public OSRM demo
 server for driving routes, and Overpass for nearby amenities. These services
