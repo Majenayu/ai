@@ -125,14 +125,16 @@ class ChatHistoryTests(unittest.TestCase):
         self.assertEqual(payload["max_tokens"], 1200)
         system_prompt = payload["messages"][0]["content"]
         self.assertIn("speak aloud", system_prompt)
-        self.assertIn("list_emails", system_prompt)
+        self.assertIn("search_web", system_prompt)
+        self.assertNotIn("list_emails", system_prompt)
         self.assertIn("requested full answer", system_prompt)
 
     def test_default_reply_prompt_stays_concise_but_knows_current_powers(self):
         prompt = assistant1.build_system_prompt()
 
         self.assertIn("usually one to three sentences", prompt)
-        self.assertIn("take_screenshot", prompt)
+        self.assertIn("get_time", prompt)
+        self.assertNotIn("take_screenshot", prompt)
         self.assertNotIn("I'm a text-only assistant", prompt)
 
     def test_empty_reasoning_only_replies_return_spoken_fallback(self):

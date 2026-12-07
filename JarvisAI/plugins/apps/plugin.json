@@ -1,0 +1,55 @@
+{
+  "id": "apps",
+  "name": "Desktop Controls",
+  "version": "1.0.0",
+  "description": "Control allowlisted desktop apps, windows, volume, and screenshots.",
+  "author": "Sunday",
+  "category": "COMPUTER & SYSTEM CONTROL",
+  "list_ids": [301, 303, 328, 340],
+  "tools": [
+    {
+      "name": "launch_app",
+      "description": "Launch an allowlisted desktop application.",
+      "parameters": {"type": "object", "properties": {"app": {"type": "string", "enum": ["chrome"]}}, "required": ["app"], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": ["system"],
+      "examples": ["open Chrome"]
+    },
+    {
+      "name": "focus_window",
+      "description": "Focus an existing window belonging to an allowlisted app.",
+      "parameters": {"type": "object", "properties": {"app": {"type": "string", "enum": ["chrome"]}}, "required": ["app"], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": ["system"],
+      "examples": ["switch to Chrome"]
+    },
+    {
+      "name": "close_window",
+      "description": "Close an allowlisted app window. Requires spoken confirmation.",
+      "parameters": {"type": "object", "properties": {"app": {"type": "string", "enum": ["chrome"]}}, "required": ["app"], "additionalProperties": false},
+      "risk": "confirm",
+      "permissions": ["system"],
+      "examples": ["close Chrome"]
+    },
+    {
+      "name": "control_volume",
+      "description": "Set, raise, lower, mute, or unmute Windows system volume.",
+      "parameters": {"type": "object", "properties": {"action": {"type": "string", "enum": ["up", "down", "mute", "unmute", "set"]}, "level": {"type": "integer", "minimum": 0, "maximum": 100}}, "required": ["action"], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": ["system"],
+      "examples": ["turn the volume down"]
+    },
+    {
+      "name": "take_screenshot",
+      "description": "Capture the desktop and save a PNG locally.",
+      "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": ["system"],
+      "examples": ["take a screenshot"]
+    }
+  ],
+  "permissions": ["system"],
+  "requires": {"pip": ["pygetwindow", "pycaw", "PIL"], "env": [], "os": ["windows"]},
+  "settings": [],
+  "examples": ["open Chrome", "mute the volume"]
+}

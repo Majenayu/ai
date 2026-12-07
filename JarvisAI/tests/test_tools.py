@@ -60,7 +60,7 @@ class ConfirmationTests(unittest.TestCase):
             assistant1.handle_system_command("yes", "text")
             run.assert_not_called()
             assistant1.handle_system_command("yes", "voice")
-            run.assert_called_once_with("shutdown", {})
+            run.assert_called_once_with("shutdown", {}, spoken_confirmation=True)
 
     def test_expired_confirmation_cannot_execute(self):
         with (
@@ -99,7 +99,9 @@ class ConfirmationTests(unittest.TestCase):
                 "Please say yes to close the chrome window, or no to cancel."
             )
             assistant1.handle_system_command("yes", "voice")
-            run.assert_called_once_with("close_window", {"app": "chrome"})
+            run.assert_called_once_with(
+                "close_window", {"app": "chrome"}, spoken_confirmation=True
+            )
 
 
 class BuiltinCommandTests(unittest.TestCase):

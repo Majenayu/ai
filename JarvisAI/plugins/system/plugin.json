@@ -1,0 +1,31 @@
+{
+  "id": "system",
+  "name": "System Power",
+  "version": "1.0.0",
+  "description": "Shutdown and restart Windows after spoken confirmation.",
+  "author": "Sunday",
+  "category": "COMPUTER & SYSTEM CONTROL",
+  "list_ids": [376, 378],
+  "tools": [
+    {
+      "name": "shutdown",
+      "description": "Shut down this Windows computer. Requires spoken confirmation.",
+      "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "risk": "dangerous",
+      "permissions": ["system"],
+      "examples": ["shut down the computer"]
+    },
+    {
+      "name": "restart",
+      "description": "Restart this Windows computer. Requires spoken confirmation.",
+      "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "risk": "dangerous",
+      "permissions": ["system"],
+      "examples": ["restart the computer"]
+    }
+  ],
+  "permissions": ["system"],
+  "requires": {"pip": [], "env": [], "os": ["windows"]},
+  "settings": [],
+  "examples": ["restart my computer"]
+}

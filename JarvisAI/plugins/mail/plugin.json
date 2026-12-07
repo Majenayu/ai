@@ -1,0 +1,55 @@
+{
+  "id": "mail",
+  "name": "Gmail",
+  "version": "1.0.0",
+  "description": "Read, summarize, and draft Gmail messages with spoken confirmation for send and trash.",
+  "author": "Sunday",
+  "category": "COMMUNICATION & SOCIAL",
+  "list_ids": [101, 103, 104, 105, 108],
+  "tools": [
+    {
+      "name": "list_emails",
+      "description": "List up to 10 recent inbox email sender and subject lines.",
+      "parameters": {"type": "object", "properties": {"max_results": {"type": "integer", "minimum": 1, "maximum": 10}}, "required": [], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": ["email"],
+      "examples": ["read my latest emails"]
+    },
+    {
+      "name": "summarize_email",
+      "description": "Summarize an email by its number in the latest inbox listing.",
+      "parameters": {"type": "object", "properties": {"email_number": {"type": "integer", "minimum": 1, "maximum": 10}}, "required": ["email_number"], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": ["email"],
+      "examples": ["summarize email one"]
+    },
+    {
+      "name": "create_email_draft",
+      "description": "Save an email draft without sending it.",
+      "parameters": {"type": "object", "properties": {"to": {"type": "string", "minLength": 3, "maxLength": 254}, "subject": {"type": "string", "minLength": 1, "maxLength": 300}, "body": {"type": "string", "minLength": 1, "maxLength": 10000}}, "required": ["to", "subject", "body"], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": ["email"],
+      "examples": ["draft an email to Alex"]
+    },
+    {
+      "name": "send_email_draft",
+      "description": "Send a saved Gmail draft. Requires spoken confirmation.",
+      "parameters": {"type": "object", "properties": {"draft_id": {"type": "string", "minLength": 1, "maxLength": 256}}, "required": ["draft_id"], "additionalProperties": false},
+      "risk": "dangerous",
+      "permissions": ["email"],
+      "examples": ["send the draft"]
+    },
+    {
+      "name": "trash_email",
+      "description": "Move a numbered message in the latest inbox listing to Trash. Requires spoken confirmation.",
+      "parameters": {"type": "object", "properties": {"email_number": {"type": "integer", "minimum": 1, "maximum": 10}}, "required": ["email_number"], "additionalProperties": false},
+      "risk": "dangerous",
+      "permissions": ["email"],
+      "examples": ["delete email one"]
+    }
+  ],
+  "permissions": ["email", "network"],
+  "requires": {"pip": ["googleapiclient", "google_auth_oauthlib", "google.auth"], "env": [], "os": []},
+  "settings": [],
+  "examples": ["read my latest email", "draft a reply"]
+}

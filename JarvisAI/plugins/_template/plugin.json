@@ -1,0 +1,28 @@
+{
+  "id": "hello-world",
+  "name": "Hello World",
+  "version": "1.0.0",
+  "description": "A minimal example power plugin.",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "list_ids": [1],
+  "tools": [
+    {
+      "name": "say_hello",
+      "description": "Say hello to the user.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["say hello"]
+    }
+  ],
+  "permissions": [],
+  "requires": {"pip": [], "env": [], "os": []},
+  "settings": [],
+  "examples": ["say hello"]
+}

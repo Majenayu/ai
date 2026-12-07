@@ -3,6 +3,7 @@ import os
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from email import message_from_bytes
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -135,18 +136,37 @@ class MailToolTests(unittest.TestCase):
 
 
 class MailConfirmationTests(unittest.TestCase):
+    def setUp(self):
+        self.original_tools = {
+            name: assistant1.tool_registry.get(name)
+            for name in ("send_email_draft", "trash_email")
+        }
+        for name, tool in self.original_tools.items():
+            if tool is not None:
+                assistant1.tool_registry._tools[name] = replace(tool, enabled=True)
+
     def tearDown(self):
         assistant1.pending_confirmation = None
+        for name, tool in self.original_tools.items():
+            if tool is not None:
+                assistant1.tool_registry._tools[name] = tool
+
+    @staticmethod
+    def plugin_actions(tool_name):
+        plugin = assistant1.plugin_manager.plugins["mail"]["instance"]
+        handler = plugin._legacy_registry.get(tool_name).run
+        return sys.modules[handler.__globals__["__name__"]]
 
     def test_send_email_executes_only_after_spoken_yes(self):
         service = Mock()
+        actions = self.plugin_actions("send_email_draft")
         with (
             patch.object(
                 assistant1, "classify_tool_intent",
                 return_value=("send_email_draft", {"draft_id": "draft-123"}),
             ),
             patch.object(assistant1, "speak"),
-            patch.object(mail, "_gmail_service", return_value=service),
+            patch.object(actions, "_gmail_service", return_value=service),
         ):
             assistant1.handle_system_command("send the draft", "voice")
             service.users.return_value.drafts.return_value.send.assert_not_called()
@@ -158,14 +178,15 @@ class MailConfirmationTests(unittest.TestCase):
 
     def test_trashing_email_executes_only_after_spoken_yes(self):
         service = Mock()
-        mail._reported_email_ids = ["message-123"]
+        actions = self.plugin_actions("trash_email")
+        actions._reported_email_ids = ["message-123"]
         with (
             patch.object(
                 assistant1, "classify_tool_intent",
                 return_value=("trash_email", {"email_number": 1}),
             ),
             patch.object(assistant1, "speak"),
-            patch.object(mail, "_gmail_service", return_value=service),
+            patch.object(actions, "_gmail_service", return_value=service),
         ):
             assistant1.handle_system_command("delete email one", "voice")
             service.users.return_value.messages.return_value.trash.assert_not_called()

@@ -19,6 +19,9 @@ sunday_hud_control/
 sunday_settings.json
 sunday_hud_error.json
 chat_history.json
+plugin_activity.json
+scheduled_jobs.json
+plugin_data/
 *.wav
 voices/
 screenshots/

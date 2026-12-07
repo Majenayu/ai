@@ -1,0 +1,37 @@
+{
+  "id": "core",
+  "name": "Everyday Assistant",
+  "version": "1.0.0",
+  "description": "Local date/time answers and web search.",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "list_ids": [1, 72, 201],
+  "tools": [
+    {
+      "name": "get_time",
+      "description": "Tell the user the current local time.",
+      "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "risk": "safe",
+      "examples": ["what time is it"]
+    },
+    {
+      "name": "get_date",
+      "description": "Tell the user today's date.",
+      "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "risk": "safe",
+      "examples": ["what is today's date"]
+    },
+    {
+      "name": "search_web",
+      "description": "Search the web for the user's query.",
+      "parameters": {"type": "object", "properties": {"query": {"type": "string", "minLength": 1, "maxLength": 300}}, "required": ["query"], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": ["network"],
+      "examples": ["search the web for current weather"]
+    }
+  ],
+  "permissions": ["network"],
+  "requires": {"pip": [], "env": [], "os": []},
+  "settings": [],
+  "examples": ["what time is it", "search for a free weather service"]
+}

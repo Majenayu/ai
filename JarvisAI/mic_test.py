@@ -2,11 +2,9 @@
 
 import argparse
 import math
-import os
 from pathlib import Path
 
-from dotenv import load_dotenv
-
+from sunday.config import SundayConfig
 from audio_devices import (
     pcm_rms_peak,
     pcm_to_16k_mono,
@@ -31,10 +29,10 @@ def main():
     if args.duration <= 0:
         parser.error("--duration must be positive.")
 
-    load_dotenv(BASE_DIR / ".env")
+    config = SundayConfig.load(BASE_DIR)
     configured_device = (
         args.device if args.device is not None
-        else os.getenv("SUNDAY_MIC_DEVICE", "")
+        else config.settings.mic_device or config.environ.get("SUNDAY_MIC_DEVICE", "")
     )
     pyaudio_devices, sounddevice_devices, default_pa, default_sd = query_input_devices()
     print("PyAudio input devices:")
@@ -80,12 +78,12 @@ def main():
 
     model_paths = [
         path for path in openwakeword.get_pretrained_model_paths()
-        if os.path.basename(path).startswith("hey_jarvis_")
+        if Path(path).name.startswith("hey_jarvis_")
     ]
     if not model_paths:
         raise RuntimeError("The packaged Hey Jarvis model file was not found.")
     model = Model(wakeword_model_paths=[model_paths[0]])
-    model_name = os.path.splitext(os.path.basename(model_paths[0]))[0]
+    model_name = Path(model_paths[0]).stem
     blocksize = max(1, int(round(microphone.sounddevice_sample_rate * 0.08)))
     block_count = int(math.ceil(
         args.duration * microphone.sounddevice_sample_rate / blocksize

@@ -1,0 +1,39 @@
+{
+  "id": "maps",
+  "name": "Maps & Places",
+  "version": "1.0.0",
+  "description": "Search places and find approximate driving directions with OpenStreetMap services.",
+  "author": "Sunday",
+  "category": "RESEARCH, SEARCH & KNOWLEDGE",
+  "list_ids": [236, 923],
+  "tools": [
+    {
+      "name": "geocode_location",
+      "description": "Find the coordinates and full address of a named place.",
+      "parameters": {"type": "object", "properties": {"place": {"type": "string", "minLength": 1, "maxLength": 300}}, "required": ["place"], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": ["network", "location"],
+      "examples": ["where is the Eiffel Tower"]
+    },
+    {
+      "name": "get_directions",
+      "description": "Get approximate driving distance and duration between two places.",
+      "parameters": {"type": "object", "properties": {"origin": {"type": "string", "minLength": 1, "maxLength": 300}, "destination": {"type": "string", "minLength": 1, "maxLength": 300}}, "required": ["origin", "destination"], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": ["network", "location"],
+      "examples": ["directions from home to the airport"]
+    },
+    {
+      "name": "find_nearby",
+      "description": "Search for common named amenities or parks near a place.",
+      "parameters": {"type": "object", "properties": {"place": {"type": "string", "minLength": 1, "maxLength": 300}, "category": {"type": "string", "enum": ["cafe", "restaurant", "pharmacy", "hospital", "atm", "fuel", "park"]}, "radius_m": {"type": "integer", "minimum": 100, "maximum": 5000}}, "required": ["place", "category"], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": ["network", "location"],
+      "examples": ["find nearby pharmacies"]
+    }
+  ],
+  "permissions": ["network", "location"],
+  "requires": {"pip": ["requests"], "env": [], "os": []},
+  "settings": [],
+  "examples": ["find nearby cafes", "directions to the station"]
+}
