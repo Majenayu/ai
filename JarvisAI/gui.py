@@ -13,18 +13,12 @@ import uuid
 
 from gui_state import event_message, reduce_status
 from hud_bridge import start_process, stop_process
+from sunday.config import SundayConfig, SundaySettings
+from sunday.plugins.loader import PluginManager
 
 
 BASE_DIR = Path(__file__).resolve().parent
-DEFAULT_SETTINGS = {
-    "wake_word_threshold": 0.5,
-    "voice_speed": 160,
-    "chime_enabled": True,
-    "always_on_top": False,
-    "start_minimized": False,
-    "reduced_motion": False,
-    "mic_device": None,
-}
+DEFAULT_SETTINGS = SundaySettings().to_dict()
 COLORS = {
     "background": "#0a0a1a",
     "surface": "#111a2b",
@@ -49,18 +43,20 @@ class SundayDashboard:
         self.root.bind("<Escape>", lambda _event: self.on_closing())
         self._set_initial_geometry()
 
-        self.status_file = str(BASE_DIR / "sunday_status.json")
-        self.event_file = str(BASE_DIR / "sunday_events.jsonl")
-        self.commands_dir = BASE_DIR / "sunday_commands"
-        self.window_commands_dir = BASE_DIR / "sunday_window_commands"
-        self.hud_control_dir = BASE_DIR / "sunday_hud_control"
-        self.hud_error_file = BASE_DIR / "sunday_hud_error.json"
-        self.settings_file = BASE_DIR / "sunday_settings.json"
-        self.log_file = BASE_DIR / "sunday.log"
-        self.hud_log_file = BASE_DIR / "hud.log"
+        self.config = SundayConfig.load(BASE_DIR)
+        self.status_file = str(self.config.status_file)
+        self.event_file = str(self.config.event_file)
+        self.commands_dir = self.config.commands_dir
+        self.window_commands_dir = self.config.window_commands_dir
+        self.hud_control_dir = self.config.hud_control_dir
+        self.hud_error_file = self.config.hud_error_file
+        self.settings_file = self.config.settings_path
+        self.log_file = BASE_DIR / "logs" / "sunday-gui.log"
+        self.hud_log_file = BASE_DIR / "logs" / "sunday-hud.log"
         self._prepare_runtime_paths()
 
         self.settings = self._load_settings()
+        self.power_manager = PluginManager(BASE_DIR, start_scheduler=False)
         self.state = {
             "action": "offline",
             "label": "Offline",
@@ -119,6 +115,7 @@ class SundayDashboard:
         self.commands_dir.mkdir(parents=True, exist_ok=True)
         self.window_commands_dir.mkdir(parents=True, exist_ok=True)
         self.hud_control_dir.mkdir(parents=True, exist_ok=True)
+        self.log_file.parent.mkdir(parents=True, exist_ok=True)
         self.hud_fallback = False
         self.hud_error = None
         try:
@@ -135,22 +132,8 @@ class SundayDashboard:
 
     def _load_settings(self):
         try:
-            raw = json.loads(self.settings_file.read_text(encoding="utf-8"))
-            settings = {**DEFAULT_SETTINGS, **raw}
-            settings["wake_word_threshold"] = max(
-                0.05, min(0.99, float(settings["wake_word_threshold"]))
-            )
-            settings["voice_speed"] = max(
-                80, min(300, int(settings["voice_speed"]))
-            )
-            for key in (
-                "chime_enabled", "always_on_top", "start_minimized", "reduced_motion"
-            ):
-                settings[key] = bool(settings[key])
-            return settings
-        except FileNotFoundError:
-            return dict(DEFAULT_SETTINGS)
-        except (OSError, ValueError, TypeError, json.JSONDecodeError) as error:
+            return self.config.settings.to_dict()
+        except (OSError, ValueError, TypeError) as error:
             print(f"Could not read Sunday settings: {error}")
             return dict(DEFAULT_SETTINGS)
 
@@ -246,14 +229,17 @@ class SundayDashboard:
             row=0, column=0, sticky="w"
         )
         ttk.Button(
-            header, text="Settings", style="Sunday.TButton", command=self.open_settings
+            header, text="Powers", style="Sunday.TButton", command=self.open_powers
         ).grid(row=0, column=1, padx=(4, 0))
         ttk.Button(
-            header, text="Mini", style="Sunday.TButton", command=self.toggle_minimize
+            header, text="Settings", style="Sunday.TButton", command=self.open_settings
         ).grid(row=0, column=2, padx=(4, 0))
         ttk.Button(
-            header, text="×", style="Sunday.TButton", command=self.on_closing
+            header, text="Mini", style="Sunday.TButton", command=self.toggle_minimize
         ).grid(row=0, column=3, padx=(4, 0))
+        ttk.Button(
+            header, text="×", style="Sunday.TButton", command=self.on_closing
+        ).grid(row=0, column=4, padx=(4, 0))
 
         state_panel = ttk.Frame(
             self.main_frame, style="Sunday.TFrame", padding=(8, 2)
@@ -886,6 +872,283 @@ class SundayDashboard:
         self.seen_messages.clear()
         self.chat_canvas.yview_moveto(0)
 
+    def open_powers(self):
+        self.power_manager.reload()
+        window = tk.Toplevel(self.root)
+        window.title("Sunday Powers")
+        window.configure(bg=COLORS["background"])
+        window.geometry("960x680")
+        window.minsize(760, 500)
+        window.transient(self.root)
+
+        frame = ttk.Frame(window, style="Sunday.TFrame", padding=12)
+        frame.pack(fill=tk.BOTH, expand=True)
+        header = ttk.Frame(frame, style="Sunday.TFrame")
+        header.pack(fill=tk.X)
+        ttk.Label(header, text="Sunday Powers", style="Title.TLabel").pack(side=tk.LEFT)
+        killed = tk.BooleanVar(value=self.power_manager.registry.kill_switch)
+        ttk.Checkbutton(
+            header,
+            text="Disable all powers",
+            variable=killed,
+            command=lambda: self._set_plugin_kill_switch(killed.get(), refresh),
+        ).pack(side=tk.RIGHT, padx=4)
+        ttk.Button(
+            header, text="Reload plugins", style="Sunday.TButton",
+            command=lambda: (self.power_manager.reload(), self._reload_backend_plugins(), refresh()),
+        ).pack(side=tk.RIGHT, padx=4)
+
+        notebook = ttk.Notebook(frame)
+        notebook.pack(fill=tk.BOTH, expand=True, pady=(10, 0))
+        installed = ttk.Frame(notebook)
+        catalog = ttk.Frame(notebook)
+        activity = ttk.Frame(notebook)
+        notebook.add(installed, text="Installed")
+        notebook.add(catalog, text="Catalog")
+        notebook.add(activity, text="Activity")
+
+        installed.columnconfigure(0, weight=1)
+        installed.rowconfigure(0, weight=1)
+        columns = ("category", "version", "health", "list_ids")
+        tree = ttk.Treeview(installed, columns=columns, show="tree headings", height=12)
+        tree.heading("#0", text="Plugin")
+        for column, title in zip(columns, ("Category", "Version", "Health", "List IDs")):
+            tree.heading(column, text=title)
+        tree.column("#0", width=150)
+        tree.column("category", width=220)
+        tree.column("version", width=80)
+        tree.column("health", width=160)
+        tree.column("list_ids", width=150)
+        tree.grid(row=0, column=0, columnspan=4, sticky="nsew")
+        details = tk.Text(
+            installed, height=5, wrap=tk.WORD, bg=COLORS["surface"],
+            fg=COLORS["text"], relief=tk.FLAT, insertbackground=COLORS["cyan"],
+        )
+        details.grid(row=1, column=0, columnspan=4, sticky="ew", pady=(8, 4))
+
+        def selected_plugin():
+            selection = tree.selection()
+            return selection[0] if selection else None
+
+        def selected_entry():
+            plugin_id = selected_plugin()
+            return self.power_manager.plugins.get(plugin_id) if plugin_id else None
+
+        def show_selected(_event=None):
+            entry = selected_entry()
+            details.delete("1.0", tk.END)
+            if entry is None:
+                return
+            manifest = entry["manifest"]
+            details.insert(
+                tk.END,
+                f"{manifest.description}\nPermissions: "
+                f"{', '.join(manifest.permissions) or 'none'}\nExamples: "
+                f"{' / '.join(manifest.examples) or 'none'}",
+            )
+
+        tree.bind("<<TreeviewSelect>>", show_selected)
+
+        def refresh():
+            for item in tree.get_children():
+                tree.delete(item)
+            snapshot = self.power_manager.snapshot()
+            killed.set(snapshot["kill_switch"])
+            for plugin in snapshot["plugins"]:
+                manifest = plugin["manifest"]
+                tree.insert(
+                    "", tk.END, iid=manifest["id"], text=manifest["name"],
+                    values=(
+                        manifest["category"], manifest["version"],
+                        f'{plugin["health"]["status"]}: {plugin["health"]["message"]}',
+                        ", ".join(manifest["list_ids"]),
+                    ),
+                )
+            populate_catalog()
+            populate_activity()
+
+        def selected_enable():
+            plugin_id = selected_plugin()
+            if not plugin_id:
+                return
+            entry = self.power_manager.plugins[plugin_id]
+            self.power_manager.set_enabled(plugin_id, not entry["enabled"])
+            self._reload_backend_plugins()
+            refresh()
+
+        def test_health():
+            plugin_id = selected_plugin()
+            if not plugin_id:
+                return
+            result = self.power_manager.health_check(plugin_id)
+            from tkinter import messagebox
+            messagebox.showinfo("Plugin health", f'{result["status"]}: {result["message"]}', parent=window)
+            self._reload_backend_plugins()
+            refresh()
+
+        def edit_settings():
+            entry = selected_entry()
+            if entry is None:
+                return
+            manifest = entry["manifest"]
+            settings = self.power_manager.config.settings.plugin_settings.get(
+                manifest.id, {}
+            )
+            if not manifest.settings:
+                return
+            dialog = tk.Toplevel(window)
+            dialog.title(f"{manifest.name} settings")
+            dialog.configure(bg=COLORS["background"])
+            dialog.transient(window)
+            controls = {}
+            body = ttk.Frame(dialog, style="Sunday.TFrame", padding=14)
+            body.pack(fill=tk.BOTH, expand=True)
+            for setting in manifest.settings:
+                key = setting["key"]
+                value = settings.get(key, setting["default"])
+                ttk.Label(body, text=setting["label"], style="Sunday.TLabel").pack(anchor="w")
+                if setting["type"] == "boolean":
+                    variable = tk.BooleanVar(value=bool(value))
+                    ttk.Checkbutton(body, text="Enabled", variable=variable).pack(anchor="w", pady=(0, 8))
+                else:
+                    variable = tk.StringVar(value=str(value))
+                    ttk.Entry(body, textvariable=variable).pack(fill=tk.X, pady=(2, 8))
+                controls[key] = (setting["type"], variable)
+
+            def save_plugin_settings():
+                values = {}
+                try:
+                    for key, (kind, variable) in controls.items():
+                        raw = variable.get()
+                        values[key] = (
+                            raw if kind == "string" else
+                            int(raw) if kind == "integer" else
+                            float(raw) if kind == "number" else bool(raw)
+                        )
+                    self.power_manager.set_plugin_settings(manifest.id, values)
+                    self._reload_backend_plugins()
+                    refresh()
+                    dialog.destroy()
+                except (TypeError, ValueError, OSError) as error:
+                    from tkinter import messagebox
+                    messagebox.showerror("Invalid setting", str(error), parent=dialog)
+
+            ttk.Button(
+                body, text="Save settings", style="Sunday.TButton",
+                command=save_plugin_settings,
+            ).pack(anchor="e", pady=(6, 0))
+
+        action_row = ttk.Frame(installed, style="Sunday.TFrame")
+        action_row.grid(row=2, column=0, columnspan=4, sticky="ew")
+        ttk.Button(
+            action_row, text="Enable / disable selected", style="Sunday.TButton",
+            command=selected_enable,
+        ).pack(side=tk.LEFT, padx=(0, 6))
+        ttk.Button(
+            action_row, text="Settings", style="Sunday.TButton",
+            command=edit_settings,
+        ).pack(side=tk.LEFT, padx=6)
+        ttk.Button(
+            action_row, text="Test health", style="Sunday.TButton",
+            command=test_health,
+        ).pack(side=tk.LEFT, padx=6)
+
+        catalog.columnconfigure(0, weight=1)
+        catalog.rowconfigure(1, weight=1)
+        search = tk.StringVar()
+        section = tk.StringVar(value="")
+        status_filter = tk.StringVar(value="")
+        filters = ttk.Frame(catalog)
+        filters.grid(row=0, column=0, sticky="ew", pady=(4, 8))
+        ttk.Entry(filters, textvariable=search).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=3)
+        sections = [""] + sorted(self.power_manager.catalog()["coverage"]["sections"])
+        ttk.Combobox(
+            filters, textvariable=section, values=sections, state="readonly", width=32
+        ).pack(side=tk.LEFT, padx=3)
+        ttk.Combobox(
+            filters, textvariable=status_filter,
+            values=["", "planned", "enabled", "disabled", "error"],
+            state="readonly", width=14,
+        ).pack(side=tk.LEFT, padx=3)
+        catalog_tree = ttk.Treeview(
+            catalog, columns=("title", "section", "status", "plugin"),
+            show="headings", height=20,
+        )
+        for key, title, width in (
+            ("title", "Capability", 240), ("section", "Section", 230),
+            ("status", "Status", 90), ("plugin", "Plugin", 120),
+        ):
+            catalog_tree.heading(key, text=title)
+            catalog_tree.column(key, width=width)
+        catalog_tree.grid(row=1, column=0, sticky="nsew")
+        catalog_scroll = ttk.Scrollbar(
+            catalog, orient=tk.VERTICAL, command=catalog_tree.yview
+        )
+        catalog_scroll.grid(row=1, column=1, sticky="ns")
+        catalog_tree.configure(yscrollcommand=catalog_scroll.set)
+        coverage_label = ttk.Label(catalog, style="Sunday.TLabel")
+        coverage_label.grid(row=2, column=0, sticky="w", pady=(5, 0))
+
+        def populate_catalog(*_args):
+            if not window.winfo_exists():
+                return
+            result = self.power_manager.catalog(
+                query=search.get(), section=section.get(), status=status_filter.get()
+            )
+            catalog_tree.delete(*catalog_tree.get_children())
+            for item in result["items"]:
+                catalog_tree.insert(
+                    "", tk.END, iid=item["id"],
+                    values=(item["title"], item["section"], item["status"], item["plugin_id"] or "—"),
+                )
+            coverage_label.configure(
+                text=(
+                    f'{result["coverage"]["covered"]} / {result["coverage"]["total"]} '
+                    f'capabilities covered · {result["coverage"]["enabled"]} enabled'
+                )
+            )
+
+        search.trace_add("write", populate_catalog)
+        section.trace_add("write", populate_catalog)
+        status_filter.trace_add("write", populate_catalog)
+
+        activity.columnconfigure(0, weight=1)
+        activity.rowconfigure(0, weight=1)
+        activity_tree = ttk.Treeview(
+            activity, columns=("time", "plugin", "tool", "result", "confirmation"),
+            show="headings",
+        )
+        for key, title, width in (
+            ("time", "Time", 180), ("plugin", "Plugin", 120),
+            ("tool", "Tool", 180), ("result", "Result", 100),
+            ("confirmation", "Confirmation", 130),
+        ):
+            activity_tree.heading(key, text=title)
+            activity_tree.column(key, width=width)
+        activity_tree.grid(row=0, column=0, sticky="nsew")
+
+        def populate_activity():
+            activity_tree.delete(*activity_tree.get_children())
+            for index, item in enumerate(reversed(self.power_manager.registry.activity[-200:])):
+                activity_tree.insert(
+                    "", tk.END, iid=f"activity-{index}",
+                    values=(
+                        item.get("timestamp", "—"), item.get("plugin_id", "—"),
+                        item.get("tool", "—"), item.get("result", "—"),
+                        "used" if item.get("confirmation_used") else "not used",
+                    ),
+                )
+
+        refresh()
+
+    def _reload_backend_plugins(self):
+        self.send_backend_command({"type": "reload_plugins"})
+
+    def _set_plugin_kill_switch(self, disabled, refresh):
+        self.power_manager.set_kill_switch(disabled)
+        self._reload_backend_plugins()
+        refresh()
+
     def open_settings(self):
         window = tk.Toplevel(self.root)
         window.title("Sunday Settings")
@@ -1150,6 +1413,9 @@ class SundayDashboard:
         if self.hud_process is not None:
             stop_process(self.hud_process, timeout=1.0)
             self.hud_process = None
+        if self.power_manager is not None:
+            self.power_manager.close()
+            self.power_manager = None
         try:
             self.root.destroy()
         except tk.TclError:

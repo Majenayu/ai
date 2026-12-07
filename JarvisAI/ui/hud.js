@@ -72,6 +72,10 @@
   let resizeObserver = null;
   let demoStage = -1;
   let toastTimer = 0;
+  let catalogItems = [];
+  let catalogOffset = 0;
+  let catalogSections = [];
+  let catalogQueryTimer = 0;
   const canvas = $("#coreCanvas");
   const context = canvas.getContext("2d", { alpha: true, desynchronized: true });
 
@@ -645,10 +649,297 @@
         snapshot.events.forEach(applyEvent);
       }
       renderStatus(snapshot.status || {}, snapshot.telemetry || {});
+      if (snapshot.powers && $("#powersDialog").open) {
+        renderPowerCards(snapshot.powers);
+        renderPowerActivity(snapshot.powers.activity || []);
+        $("#killSwitch").checked = Boolean(snapshot.powers.kill_switch);
+        const catalog = await invoke("get_catalog");
+        if (catalog) updatePowerCoverage(catalog.coverage);
+      }
+      if (Array.isArray(snapshot.powers_activity) && $("#powersDialog").open) {
+        renderPowerActivity(snapshot.powers_activity);
+      }
       if (snapshot.demo) $("#demoRibbon").classList.remove("hidden");
     } catch (error) {
       showToast(`Status update failed: ${error.message || error}`);
     }
+  }
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function demoPowers() {
+    return {
+      kill_switch: false,
+      plugins: [
+        {
+          manifest: {
+            id: "core", name: "Everyday Assistant", version: "1.0.0",
+            category: "PERSONAL ASSISTANT & ORGANIZER", list_ids: ["0001", "0072", "0201"],
+            icon: "◈", permissions: [], examples: ["What time is it?"],
+            tools: [{ name: "get_time", description: "Tell the local time." }],
+            settings: [],
+          },
+          enabled: true, health: { status: "ok", message: "Ready" }, setting_values: {},
+        },
+        {
+          manifest: {
+            id: "mail", name: "Gmail", version: "1.0.0",
+            category: "COMMUNICATION & SOCIAL", list_ids: ["0101", "0103"],
+            icon: "✉", permissions: ["email", "network"],
+            examples: ["Summarize my latest email"],
+            tools: [{ name: "list_emails", description: "Read recent inbox messages." }],
+            settings: [],
+          },
+          enabled: true, health: { status: "missing_key", message: "OAuth credentials are not configured." },
+          setting_values: {},
+        },
+        {
+          manifest: {
+            id: "maps", name: "Maps & Places", version: "1.0.0",
+            category: "RESEARCH, SEARCH & KNOWLEDGE", list_ids: ["0236", "0923"],
+            icon: "⌖", permissions: ["location", "network"],
+            examples: ["Find a pharmacy nearby"],
+            tools: [{ name: "find_nearby", description: "Find amenities near a place." }],
+            settings: [],
+          },
+          enabled: true, health: { status: "ok", message: "Ready" }, setting_values: {},
+        },
+      ],
+      activity: [
+        { timestamp: new Date().toISOString(), plugin_id: "core", tool: "get_time", result: "success", ok: true },
+        { timestamp: new Date(Date.now() - 60000).toISOString(), plugin_id: "maps", tool: "find_nearby", result: "failed", ok: false },
+      ],
+    };
+  }
+
+  function updatePowerCoverage(coverage) {
+    const covered = Number(coverage?.covered ?? coverage?.enabled ?? 0);
+    const total = Number(coverage?.total || 1000);
+    $("#powersCoverage").textContent = `${covered} / ${total}`;
+    $("#powersCoverageBar").style.width = `${total ? Math.min(100, covered * 100 / total) : 0}%`;
+  }
+
+  function renderPowerCards(snapshot) {
+    const container = $("#powerCardList");
+    container.replaceChildren();
+    for (const plugin of snapshot.plugins || []) {
+      const manifest = plugin.manifest || {};
+      const card = element("article", "power-card");
+      const heading = element("div", "power-card-heading");
+      const name = element("div", "power-name");
+      name.append(
+        element("span", "power-icon", manifest.icon || "◈"),
+      );
+      const titleWrap = element("div");
+      titleWrap.append(
+        element("h3", "", manifest.name || manifest.id || "Plugin"),
+        element("small", "", `${manifest.id || "—"} · v${manifest.version || "—"}`),
+      );
+      name.append(titleWrap);
+      const toggleLabel = element("label", "power-toggle-label");
+      const toggle = element("input", "power-toggle");
+      toggle.type = "checkbox";
+      toggle.checked = Boolean(plugin.enabled);
+      toggle.setAttribute("aria-label", `Enable ${manifest.name || manifest.id}`);
+      toggle.addEventListener("change", async () => {
+        const updated = await invoke("set_plugin_enabled", manifest.id, toggle.checked);
+        if (updated) {
+          renderPowerCards(updated);
+          updatePowerCoverage((await invoke("get_catalog"))?.coverage);
+        }
+      });
+      toggleLabel.append(toggle);
+      heading.append(name, toggleLabel);
+      card.append(heading);
+
+      const health = element("div", "power-health", plugin.health?.message || "Health unknown");
+      health.dataset.health = plugin.health?.status || "error";
+      card.append(health);
+      card.append(element(
+        "div", "power-meta",
+        `${manifest.category || "Uncategorized"} · Lists ${manifest.list_ids?.join(", ") || "none"}`,
+      ));
+      card.append(element(
+        "div", "power-permissions",
+        `PERMISSIONS  ${manifest.permissions?.join(" · ") || "none"}`,
+      ));
+      card.append(element(
+        "div", "power-examples",
+        `EXAMPLES  ${manifest.examples?.slice(0, 3).join(" / ") || "No phrases listed"}`,
+      ));
+
+      const footer = element("div", "power-card-footer");
+      const settingsButton = element("button", "button button-quiet", "SETTINGS");
+      const testButton = element("button", "button button-quiet", "TEST");
+      const panel = element("div", "power-settings hidden");
+      settingsButton.disabled = !(manifest.settings || []).length;
+      settingsButton.title = settingsButton.disabled ? "This plugin has no settings." : "Edit plugin settings";
+      settingsButton.addEventListener("click", () => {
+        panel.classList.toggle("hidden");
+      });
+      testButton.addEventListener("click", async () => {
+        const result = await invoke("test_plugin", manifest.id);
+        if (result) {
+          showToast(`${manifest.name}: ${result.status} — ${result.message}`);
+          const updated = await invoke("get_powers");
+          if (updated) renderPowerCards(updated);
+        }
+      });
+      footer.append(settingsButton, testButton);
+      card.append(footer, panel);
+
+      for (const setting of manifest.settings || []) {
+        const row = element("label", "power-setting");
+        row.append(element("span", "", setting.label || setting.key));
+        const input = element("input");
+        input.dataset.settingKey = setting.key;
+        input.type = setting.type === "boolean" ? "checkbox" :
+          setting.type === "integer" || setting.type === "number" ? "number" : "text";
+        const value = plugin.setting_values?.[setting.key] ?? setting.default;
+        if (input.type === "checkbox") input.checked = Boolean(value);
+        else input.value = String(value ?? "");
+        if (setting.type === "integer") input.step = "1";
+        if (setting.type === "number") input.step = "any";
+        row.append(input);
+        panel.append(row);
+      }
+      if ((manifest.settings || []).length) {
+        const save = element("button", "button button-primary", "SAVE SETTINGS");
+        save.addEventListener("click", async () => {
+          const values = {};
+          for (const input of panel.querySelectorAll("[data-setting-key]")) {
+            const setting = manifest.settings.find((item) => item.key === input.dataset.settingKey);
+            values[setting.key] = input.type === "checkbox" ? input.checked :
+              input.type === "number" ? Number(input.value) : input.value;
+          }
+          const result = await invoke("set_plugin_settings", manifest.id, values);
+          if (result) {
+            showToast(`${manifest.name} settings saved.`);
+            const updated = await invoke("get_powers");
+            if (updated) renderPowerCards(updated);
+          }
+        });
+        panel.append(save);
+      }
+      container.append(card);
+    }
+    if (!container.childElementCount) {
+      container.append(element("div", "empty-chat-subtitle", "No plugins are installed."));
+    }
+  }
+
+  function renderCatalogItems(append = false) {
+    const container = $("#catalogList");
+    if (!append) container.replaceChildren();
+    const batch = catalogItems.slice(catalogOffset, catalogOffset + 100);
+    for (const item of batch) {
+      const row = element("article", "catalog-item");
+      row.dataset.status = item.status;
+      row.append(element("strong", "catalog-id", item.id));
+      const copy = element("div", "catalog-copy");
+      copy.append(element("strong", "", item.title), element("span", "", `${item.section} · ${item.description}`));
+      row.append(copy, element("span", "catalog-status", item.status));
+      container.append(row);
+    }
+    catalogOffset += batch.length;
+    $("#catalogMoreButton").classList.toggle("hidden", catalogOffset >= catalogItems.length);
+    if (!catalogItems.length && !append) {
+      container.append(element("div", "empty-chat-subtitle", "No catalog entries match these filters."));
+    }
+  }
+
+  async function loadCatalog(reset = true) {
+    if (demoMode) {
+      const query = $("#catalogSearch").value.trim().toLowerCase();
+      catalogSections = ["PERSONAL ASSISTANT & ORGANIZER", "COMMUNICATION & SOCIAL", "RESEARCH, SEARCH & KNOWLEDGE"];
+      const samples = [
+        { id: "0001", title: "Personal Assistant", description: "Answer common questions.", section: catalogSections[0], status: "enabled" },
+        { id: "0101", title: "Read Email", description: "Read recent inbox messages.", section: catalogSections[1], status: "error" },
+        { id: "0236", title: "Find Places", description: "Search nearby places.", section: catalogSections[2], status: "enabled" },
+        { id: "0500", title: "Schedule a Reminder", description: "Create a timed reminder.", section: catalogSections[0], status: "planned" },
+      ];
+      catalogItems = samples.filter((item) =>
+        (!query || `${item.id} ${item.title} ${item.description}`.toLowerCase().includes(query)) &&
+        (!$("#catalogSection").value || item.section === $("#catalogSection").value) &&
+        (!$("#catalogStatus").value || item.status === $("#catalogStatus").value));
+      updatePowerCoverage({ total: 1000, enabled: 18 });
+    } else {
+      const result = await invoke(
+        "get_catalog",
+        $("#catalogSearch").value.trim(),
+        $("#catalogSection").value,
+        $("#catalogStatus").value,
+      );
+      if (!result) return;
+      catalogItems = result.items || [];
+      catalogSections = result.sections || [];
+      updatePowerCoverage(result.coverage);
+    }
+    const section = $("#catalogSection");
+    const selected = section.value;
+    section.replaceChildren(element("option", "", "All sections"));
+    section.firstElementChild.value = "";
+    for (const name of catalogSections) {
+      const option = element("option", "", name);
+      option.value = name;
+      section.append(option);
+    }
+    section.value = selected;
+    if (reset) catalogOffset = 0;
+    renderCatalogItems(!reset);
+  }
+
+  function renderPowerActivity(activity) {
+    const container = $("#powerActivityList");
+    container.replaceChildren();
+    for (const item of [...(activity || [])].reverse().slice(0, 100)) {
+      const row = element("article", "activity-row");
+      const main = element("div", "activity-main");
+      main.append(
+        element("strong", "", `${item.plugin_id || "plugin"} / ${item.tool || "tool"}`),
+        element(
+          "span", "",
+          `${formatTime(item.timestamp)} · confirmation ${item.confirmation_used ? "used" : "not used"}`,
+        ),
+      );
+      const result = element(
+        "span",
+        `activity-result${item.ok === false || item.result === "failed" ? " failed" : ""}`,
+        item.result || (item.ok ? "success" : "failed"),
+      );
+      row.append(main, result);
+      container.append(row);
+    }
+    if (!container.childElementCount) {
+      container.append(element("div", "empty-chat-subtitle", "No power activity recorded."));
+    }
+  }
+
+  async function openPowers() {
+    $("#powersDialog").showModal();
+    $("#powersNotice").textContent = "";
+    $("#powersDemoLabel").classList.toggle("hidden", !demoMode);
+    let snapshot;
+    if (demoMode) {
+      snapshot = demoPowers();
+      updatePowerCoverage({ total: 1000, enabled: 18 });
+    } else {
+      snapshot = await invoke("get_powers");
+      if (!snapshot) return;
+      const catalog = await invoke("get_catalog");
+      if (catalog) updatePowerCoverage(catalog.coverage);
+    }
+    $("#killSwitch").checked = Boolean(snapshot.kill_switch);
+    $("#killSwitch").disabled = demoMode;
+    $("#reloadPowersButton").disabled = demoMode;
+    renderPowerCards(snapshot);
+    renderPowerActivity(snapshot.activity || []);
+    await loadCatalog();
   }
 
   function localDemoEvent(action, timestamp) {
@@ -759,6 +1050,46 @@
     $("#miniButton").addEventListener("click", () => invoke("show_mini"));
     $("#closeButton").addEventListener("click", () => invoke("close_app"));
     $("#restartButton").addEventListener("click", () => invoke("restart_assistant"));
+    $("#powersButton").addEventListener("click", openPowers);
+    $("#closePowersButton").addEventListener("click", () => $("#powersDialog").close());
+    $("#reloadPowersButton").addEventListener("click", async () => {
+      const snapshot = await invoke("reload_plugins");
+      if (snapshot) {
+        renderPowerCards(snapshot);
+        renderPowerActivity(snapshot.activity || []);
+        await loadCatalog();
+        $("#powersNotice").textContent = "Plugin discovery completed.";
+      }
+    });
+    $("#killSwitch").addEventListener("change", async (event) => {
+      const result = await invoke("set_plugins_killed", event.target.checked);
+      if (result !== null) {
+        const snapshot = await invoke("get_powers");
+        if (snapshot) {
+          renderPowerCards(snapshot);
+          $("#killSwitch").checked = Boolean(snapshot.kill_switch);
+          await loadCatalog();
+        }
+      } else {
+        event.target.checked = !event.target.checked;
+      }
+    });
+    for (const tab of document.querySelectorAll(".power-tab")) {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".power-tab").forEach((item) => item.classList.remove("active"));
+        tab.classList.add("active");
+        for (const name of ["installed", "catalog", "activity"]) {
+          $(`#${name}Pane`).classList.toggle("hidden", tab.dataset.tab !== name);
+        }
+      });
+    }
+    $("#catalogSearch").addEventListener("input", () => {
+      window.clearTimeout(catalogQueryTimer);
+      catalogQueryTimer = window.setTimeout(() => loadCatalog(), 180);
+    });
+    $("#catalogSection").addEventListener("change", () => loadCatalog());
+    $("#catalogStatus").addEventListener("change", () => loadCatalog());
+    $("#catalogMoreButton").addEventListener("click", () => loadCatalog(false));
     $("#settingsButton").addEventListener("click", async () => {
       if (!demoMode && api) {
         const loaded = await invoke("get_settings");

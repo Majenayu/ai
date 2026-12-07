@@ -203,6 +203,7 @@
         <button class="dock-button" id="activateButton"><span class="button-glyph">◉</span> ACTIVATE</button>
         <button class="dock-button" id="muteButton"><span class="button-glyph">◌</span> MUTE MIC</button>
         <button class="dock-button" id="stopButton"><span class="button-glyph">■</span> STOP SPEECH</button>
+        <button class="dock-button" id="powersButton"><span class="button-glyph">◈</span> POWERS</button>
         <button class="dock-button" id="settingsButton"><span class="button-glyph">⚙</span> SETTINGS</button>
       </div>
     </footer>
@@ -240,6 +241,52 @@
         <button class="button button-primary" id="saveSettingsButton" value="save">SAVE SETTINGS</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog class="powers-dialog" id="powersDialog">
+    <div class="powers-heading">
+      <div>
+        <span class="eyebrow">EXTENSIBLE CAPABILITY SYSTEM</span>
+        <h2>Sunday Powers</h2>
+      </div>
+      <div class="powers-toolbar">
+        <label class="kill-switch"><input type="checkbox" id="killSwitch"> Disable all powers</label>
+        <button class="button button-quiet" id="reloadPowersButton">RELOAD PLUGINS</button>
+        <button class="icon-button" id="closePowersButton" aria-label="Close powers">×</button>
+      </div>
+    </div>
+    <div class="powers-summary">
+      <div><strong id="powersCoverage">— / 1000</strong><span>CAPABILITIES COVERED</span></div>
+      <div class="coverage-track"><span id="powersCoverageBar"></span></div>
+      <span class="powers-demo-label hidden" id="powersDemoLabel">DEMO DATA</span>
+    </div>
+    <nav class="powers-tabs" aria-label="Power manager tabs">
+      <button class="power-tab active" data-tab="installed">INSTALLED</button>
+      <button class="power-tab" data-tab="catalog">CATALOG</button>
+      <button class="power-tab" data-tab="activity">ACTIVITY</button>
+    </nav>
+    <section class="powers-pane" id="installedPane">
+      <div class="power-card-list" id="powerCardList"></div>
+    </section>
+    <section class="powers-pane hidden" id="catalogPane">
+      <div class="catalog-filters">
+        <input id="catalogSearch" type="search" placeholder="Search title, description, or ID">
+        <select id="catalogSection"><option value="">All sections</option></select>
+        <select id="catalogStatus">
+          <option value="">All statuses</option>
+          <option value="planned">Planned</option>
+          <option value="enabled">Enabled</option>
+          <option value="disabled">Disabled</option>
+          <option value="error">Error</option>
+        </select>
+      </div>
+      <div class="catalog-list" id="catalogList"></div>
+      <button class="button button-quiet hidden" id="catalogMoreButton">LOAD NEXT 100</button>
+    </section>
+    <section class="powers-pane hidden" id="activityPane">
+      <div class="activity-list" id="powerActivityList"></div>
+    </section>
+    <div class="powers-notice" id="powersNotice" role="status"></div>
   </dialog>
 </body>
 </html>
