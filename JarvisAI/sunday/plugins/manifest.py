@@ -88,6 +88,7 @@ class PluginManifest:
     examples: tuple[str, ...]
     icon: str = "◈"
     agent: str | None = None
+    panels: tuple[dict[str, Any], ...] = ()
 
     @classmethod
     def from_mapping(
@@ -149,6 +150,10 @@ class PluginManifest:
         if len(set(setting_keys)) != len(setting_keys):
             raise ValueError("Plugin setting keys must be unique.")
         examples = _string_list(value["examples"], "examples")
+        panels = value.get("panels", [])
+        if not isinstance(panels, list):
+            raise ValueError("panels must be an array.")
+        parsed_panels = tuple(_parse_panel(item) for item in panels)
         return cls(
             id=plugin_id,
             name=_string(value["name"], "name"),
@@ -164,6 +169,7 @@ class PluginManifest:
             examples=tuple(examples),
             icon=_string(value.get("icon", "◈"), "icon"),
             agent=_optional_agent(value.get("agent"), "agent"),
+            panels=parsed_panels,
         )
 
 
@@ -208,6 +214,61 @@ def _parse_tool(value: Any) -> ToolManifest:
         name, description, dict(parameters), risk, tuple(permissions),
         tuple(examples), _optional_agent(value.get("agent"), f"tool {name} agent"),
     )
+
+
+def _parse_panel(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError("Every panel declaration must be an object.")
+    panel_id = _string(value.get("id"), "panel.id")
+    title = _string(value.get("title"), f"panel {panel_id} title")
+    panel_type = _string(value.get("type"), f"panel {panel_id} type")
+    supported = {
+        "list", "detail", "form", "map", "stat", "chart", "timer",
+        "editor", "gallery", "timeline",
+    }
+    if panel_type not in supported:
+        raise ValueError(
+            f"Panel {panel_id} type must be one of {sorted(supported)}."
+        )
+    size = value.get("size", "m")
+    if size not in {"s", "m", "l"}:
+        raise ValueError(f"Panel {panel_id} size must be s, m, or l.")
+    data_tool = value.get("data_tool")
+    data_endpoint = value.get("data_endpoint")
+    if data_tool is not None:
+        data_tool = _string(data_tool, f"panel {panel_id} data_tool")
+    if data_endpoint is not None:
+        data_endpoint = _string(data_endpoint, f"panel {panel_id} data_endpoint")
+    refresh_seconds = value.get("refresh_seconds", 0)
+    if (
+        isinstance(refresh_seconds, bool)
+        or not isinstance(refresh_seconds, int)
+        or refresh_seconds < 0
+    ):
+        raise ValueError(f"Panel {panel_id} refresh_seconds must be a non-negative integer.")
+    actions = value.get("actions", [])
+    if not isinstance(actions, list):
+        raise ValueError(f"Panel {panel_id} actions must be an array.")
+    parsed_actions = []
+    for action in actions:
+        if not isinstance(action, dict):
+            raise ValueError(f"Panel {panel_id} actions must contain objects.")
+        label = _string(action.get("label"), f"panel {panel_id} action label")
+        tool = _string(action.get("tool"), f"panel {panel_id} action tool")
+        risk = action.get("risk", "safe")
+        if risk not in RISK_LEVELS:
+            raise ValueError(f"Panel {panel_id} action risk must be safe, confirm, or dangerous.")
+        parsed_actions.append({"label": label, "tool": tool, "risk": risk})
+    return {
+        "id": panel_id,
+        "title": title,
+        "type": panel_type,
+        "size": size,
+        "data_tool": data_tool,
+        "data_endpoint": data_endpoint,
+        "refresh_seconds": refresh_seconds,
+        "actions": parsed_actions,
+    }
 
 
 def _optional_agent(value: Any, label: str) -> str | None:

@@ -35,5 +35,10 @@
   "permissions": ["network"],
   "requires": {"pip": [], "env": [], "os": []},
   "settings": [],
-  "examples": ["what time is it", "search for a free weather service"]
+  "examples": ["what time is it", "search for a free weather service"],
+  "panels": [
+    {"id":"clock","title":"Local clock","type":"stat","size":"s","data_tool":"get_time","refresh_seconds":1,"actions":[]},
+    {"id":"date","title":"Today's date","type":"stat","size":"s","data_tool":"get_date","refresh_seconds":60,"actions":[]},
+    {"id":"search","title":"Research search","type":"list","size":"l","data_tool":"search_web","refresh_seconds":0,"actions":[]}
+  ]
 }

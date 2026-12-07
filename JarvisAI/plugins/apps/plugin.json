@@ -52,5 +52,10 @@
   "permissions": ["system"],
   "requires": {"pip": ["pygetwindow", "pycaw", "PIL"], "env": [], "os": ["windows"]},
   "settings": [],
-  "examples": ["open Chrome", "mute the volume"]
+  "examples": ["open Chrome", "mute the volume"],
+  "panels": [
+    {"id":"apps","title":"Apps and windows","type":"list","size":"l","data_tool":null,"refresh_seconds":0,"actions":[{"label":"Open Chrome","tool":"launch_app","risk":"safe"},{"label":"Focus Chrome","tool":"focus_window","risk":"safe"},{"label":"Close Chrome","tool":"close_window","risk":"confirm"}]},
+    {"id":"volume","title":"Volume","type":"stat","size":"s","data_tool":null,"refresh_seconds":0,"actions":[{"label":"Volume down","tool":"control_volume","risk":"safe"},{"label":"Mute","tool":"control_volume","risk":"safe"}]},
+    {"id":"screenshots","title":"Screenshots","type":"gallery","size":"m","data_tool":null,"refresh_seconds":10,"actions":[{"label":"Take screenshot","tool":"take_screenshot","risk":"safe"}]}
+  ]
 }

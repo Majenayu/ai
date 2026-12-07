@@ -52,5 +52,10 @@
   "permissions": ["email", "network"],
   "requires": {"pip": ["googleapiclient", "google_auth_oauthlib", "google.auth"], "env": [], "os": []},
   "settings": [],
-  "examples": ["read my latest email", "draft a reply"]
+  "examples": ["read my latest email", "draft a reply"],
+  "panels": [
+    {"id":"inbox","title":"Inbox","type":"list","size":"l","data_tool":"list_emails","refresh_seconds":30,"actions":[]},
+    {"id":"email-detail","title":"Email detail","type":"detail","size":"m","data_tool":"summarize_email","refresh_seconds":0,"actions":[]},
+    {"id":"draft","title":"Draft reply","type":"form","size":"m","data_tool":null,"refresh_seconds":0,"actions":[{"label":"Create draft","tool":"create_email_draft","risk":"safe"},{"label":"Send draft","tool":"send_email_draft","risk":"dangerous"},{"label":"Delete email","tool":"trash_email","risk":"dangerous"}]}
+  ]
 }

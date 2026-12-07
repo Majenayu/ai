@@ -521,6 +521,7 @@ class PluginManager:
                 "examples": [],
                 "icon": "⚠",
                 "agent": source.get("agent", "sunday"),
+                "panels": source.get("panels", []) if isinstance(source.get("panels"), list) else [],
             },
             "enabled": False,
             "health": {"status": "error", "message": message},
@@ -556,6 +557,7 @@ class PluginManager:
                 "examples": list(manifest.examples),
                 "icon": manifest.icon,
                 "agent": entry.get("agent_id", "sunday"),
+                "panels": list(manifest.panels),
             },
             "enabled": bool(entry["enabled"]),
             "agent_enabled": self.config.settings.agents_enabled.get(

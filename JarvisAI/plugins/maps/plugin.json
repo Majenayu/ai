@@ -36,5 +36,10 @@
   "permissions": ["network", "location"],
   "requires": {"pip": ["requests"], "env": [], "os": []},
   "settings": [],
-  "examples": ["find nearby cafes", "directions to the station"]
+  "examples": ["find nearby cafes", "directions to the station"],
+  "panels": [
+    {"id":"map","title":"Map","type":"map","size":"l","data_tool":"geocode_location","refresh_seconds":0,"actions":[]},
+    {"id":"directions","title":"Route","type":"detail","size":"m","data_tool":"get_directions","refresh_seconds":0,"actions":[]},
+    {"id":"nearby","title":"Nearby places","type":"list","size":"m","data_tool":"find_nearby","refresh_seconds":0,"actions":[]}
+  ]
 }

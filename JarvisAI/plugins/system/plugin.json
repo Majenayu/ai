@@ -28,5 +28,8 @@
   "permissions": ["system"],
   "requires": {"pip": [], "env": [], "os": ["windows"]},
   "settings": [],
-  "examples": ["restart my computer"]
+  "examples": ["restart my computer"],
+  "panels": [
+    {"id":"power","title":"PC power","type":"stat","size":"s","data_tool":null,"refresh_seconds":0,"actions":[{"label":"Restart","tool":"restart","risk":"dangerous"},{"label":"Shut down","tool":"shutdown","risk":"dangerous"}]}
+  ]
 }

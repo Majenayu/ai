@@ -1,0 +1,43 @@
+{
+  "id": "notes",
+  "name": "Forge Notes",
+  "version": "1.0.0",
+  "description": "A local notepad and code notes workspace for Forge.",
+  "author": "Sunday",
+  "category": "DEVELOPER & ENGINEER",
+  "agent": "forge",
+  "list_ids": [401, 402],
+  "tools": [
+    {
+      "name": "save_note",
+      "description": "Save text to a local note.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 100},
+          "text": {"type": "string", "minLength": 0, "maxLength": 100000}
+        },
+        "required": ["name", "text"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["save my code notes"]
+    },
+    {
+      "name": "list_notes",
+      "description": "List locally saved notes.",
+      "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["show my notes"]
+    }
+  ],
+  "permissions": ["files"],
+  "requires": {"pip": [], "env": [], "os": []},
+  "settings": [],
+  "examples": ["save a note", "show my notes"],
+  "panels": [
+    {"id":"notepad","title":"Notepad","type":"editor","size":"l","data_tool":"list_notes","refresh_seconds":5,"actions":[{"label":"Save","tool":"save_note","risk":"safe"}]}
+  ]
+}
