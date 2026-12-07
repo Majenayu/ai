@@ -32,6 +32,9 @@
   };
   const messages = [];
   const seenMessages = new Set();
+  const agentProfiles = new Map();
+  let activePage = "home";
+  let selectedAgentFilter = "";
   const timing = { recognized: null, aiReply: null, speechStart: null };
   let api = null;
   let settings = {
@@ -134,20 +137,39 @@
     toastTimer = window.setTimeout(() => toast.classList.add("hidden"), 3200);
   }
 
-  function addMessage(role, text, timestamp, typing = false, turnId = null) {
+  function setPage(page) {
+    activePage = page;
+    document.body.dataset.page = page;
+    $("#powersDialog").classList.toggle(
+      "hidden", page !== "powers",
+    );
+    $("#agentsView").classList.toggle("hidden", page !== "agents");
+    $("#activityView").classList.toggle("hidden", page !== "activity");
+    for (const button of document.querySelectorAll(".main-nav-button")) {
+      button.classList.toggle(
+        "active",
+        button.dataset.page === page ||
+          (page === "activity" && button.dataset.page === "activity"),
+      );
+    }
+  }
+
+  function addMessage(
+    role, text, timestamp, typing = false, turnId = null, agentId = "sunday",
+  ) {
     if (typeof text !== "string" || !text.trim()) return;
     const cleanText = text.trim();
     const key = turnId
-      ? `${role}|turn:${turnId}`
-      : `${role}|${cleanText}|${timestamp || ""}`;
+      ? `${role}|turn:${turnId}|${agentId}`
+      : `${role}|${cleanText}|${timestamp || ""}|${agentId}`;
     if (seenMessages.has(key)) return;
     seenMessages.add(key);
-    messages.push({ role, text: cleanText, timestamp });
-    renderMessage(role, cleanText, timestamp, typing);
+    messages.push({ role, text: cleanText, timestamp, agentId });
+    renderMessage(role, cleanText, timestamp, typing, agentId);
     $("#messageCount").textContent = `${messages.length} MESSAGE${messages.length === 1 ? "" : "S"}`;
   }
 
-  function renderMessage(role, text, timestamp, typing) {
+  function renderMessage(role, text, timestamp, typing, agentId = "sunday") {
     const empty = $(".empty-chat");
     if (empty) empty.remove();
     const card = document.createElement("article");
@@ -155,7 +177,14 @@
     const meta = document.createElement("div");
     meta.className = "message-meta";
     const speaker = document.createElement("span");
-    speaker.textContent = role === "user" ? "YOU" : role === "warning" ? "SUNDAY · NOTICE" : "SUNDAY";
+    const agent = agentProfiles.get(agentId);
+    const speakerName = agent?.name || "Sunday";
+    speaker.textContent = role === "user" ? "YOU" :
+      role === "warning" ? `${speakerName.toUpperCase()} · NOTICE` :
+        speakerName.toUpperCase();
+    if (role !== "user" && agent?.color) {
+      card.style.setProperty("--speaker-color", agent.color);
+    }
     const time = document.createElement("time");
     time.textContent = formatTime(timestamp);
     meta.append(speaker, time);
@@ -196,7 +225,10 @@
       if (!entry || typeof entry !== "object") continue;
       const timestamp = entry.timestamp;
       if (typeof entry.user_command === "string") {
-        addMessage("user", entry.user_command, timestamp || index, false, entry.turn_id);
+        addMessage(
+          "user", entry.user_command, timestamp || index, false,
+          entry.turn_id, entry.agent_id || "sunday",
+        );
       }
       if (typeof entry.ai_response === "string") {
         const warning = entry.type === "error" ||
@@ -207,6 +239,7 @@
           timestamp || index,
           false,
           entry.turn_id,
+          entry.agent_id || "sunday",
         );
       }
     }
@@ -217,7 +250,10 @@
     const eventTime = timestampSeconds(event.timestamp);
     if (typeof event.user_command === "string" && event.user_command.trim()) {
       timing.recognized = eventTime;
-      addMessage("user", event.user_command, event.timestamp, false, event.turn_id);
+      addMessage(
+        "user", event.user_command, event.timestamp, false,
+        event.turn_id, event.agent_id || "sunday",
+      );
     }
     if (event.action === "thinking" && typeof event.ai_response === "string") {
       timing.aiReply = eventTime;
@@ -234,9 +270,10 @@
         event.timestamp,
         true,
         event.turn_id,
+        event.agent_id || "sunday",
       );
     } else if (event.action === "error" && typeof event.ai_response === "string") {
-      addMessage("warning", event.ai_response, event.timestamp);
+      addMessage("warning", event.ai_response, event.timestamp, false, null, event.agent_id || "sunday");
     }
     if (event.action && allowedStates.has(event.action)) {
       const changed = status.action !== event.action;
@@ -389,7 +426,10 @@
     const cy = height / 2;
     const base = Math.min(width, height) * 0.37;
     const action = status.action || "offline";
-    const color = stateColors[action] || stateColors.offline;
+    const speaker = agentProfiles.get(status.agent_id);
+    const color = action === "speaking" && speaker?.color
+      ? speaker.color
+      : stateColors[action] || stateColors.offline;
     const elapsed = now / 1000;
     const stateElapsed = Math.max(0, (now - stateSince) / 1000);
     const reduced = settings.reduced_motion || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -649,14 +689,16 @@
         snapshot.events.forEach(applyEvent);
       }
       renderStatus(snapshot.status || {}, snapshot.telemetry || {});
-      if (snapshot.powers && $("#powersDialog").open) {
+      if (snapshot.powers && ["powers", "activity"].includes(activePage)) {
         renderPowerCards(snapshot.powers);
         renderPowerActivity(snapshot.powers.activity || []);
         $("#killSwitch").checked = Boolean(snapshot.powers.kill_switch);
-        const catalog = await invoke("get_catalog");
+        const catalog = await invoke(
+          "get_catalog", "", "", "", selectedAgentFilter,
+        );
         if (catalog) updatePowerCoverage(catalog.coverage);
       }
-      if (Array.isArray(snapshot.powers_activity) && $("#powersDialog").open) {
+      if (Array.isArray(snapshot.powers_activity) && ["powers", "activity"].includes(activePage)) {
         renderPowerActivity(snapshot.powers_activity);
       }
       if (snapshot.demo) $("#demoRibbon").classList.remove("hidden");
@@ -680,6 +722,7 @@
           manifest: {
             id: "core", name: "Everyday Assistant", version: "1.0.0",
             category: "PERSONAL ASSISTANT & ORGANIZER", list_ids: ["0001", "0072", "0201"],
+            agent: "chrono",
             icon: "◈", permissions: [], examples: ["What time is it?"],
             tools: [{ name: "get_time", description: "Tell the local time." }],
             settings: [],
@@ -690,6 +733,7 @@
           manifest: {
             id: "mail", name: "Gmail", version: "1.0.0",
             category: "COMMUNICATION & SOCIAL", list_ids: ["0101", "0103"],
+            agent: "echo",
             icon: "✉", permissions: ["email", "network"],
             examples: ["Summarize my latest email"],
             tools: [{ name: "list_emails", description: "Read recent inbox messages." }],
@@ -702,6 +746,7 @@
           manifest: {
             id: "maps", name: "Maps & Places", version: "1.0.0",
             category: "RESEARCH, SEARCH & KNOWLEDGE", list_ids: ["0236", "0923"],
+            agent: "atlas",
             icon: "⌖", permissions: ["location", "network"],
             examples: ["Find a pharmacy nearby"],
             tools: [{ name: "find_nearby", description: "Find amenities near a place." }],
@@ -711,8 +756,8 @@
         },
       ],
       activity: [
-        { timestamp: new Date().toISOString(), plugin_id: "core", tool: "get_time", result: "success", ok: true },
-        { timestamp: new Date(Date.now() - 60000).toISOString(), plugin_id: "maps", tool: "find_nearby", result: "failed", ok: false },
+        { timestamp: new Date().toISOString(), agent_id: "chrono", plugin_id: "core", tool: "get_time", result: "success", ok: true },
+        { timestamp: new Date(Date.now() - 60000).toISOString(), agent_id: "atlas", plugin_id: "maps", tool: "find_nearby", result: "failed", ok: false },
       ],
     };
   }
@@ -725,20 +770,30 @@
   }
 
   function renderPowerCards(snapshot) {
+    lastPowerSnapshot = snapshot;
     const container = $("#powerCardList");
     container.replaceChildren();
     for (const plugin of snapshot.plugins || []) {
       const manifest = plugin.manifest || {};
+      if (selectedAgentFilter && manifest.agent !== selectedAgentFilter) continue;
       const card = element("article", "power-card");
+      card.id = `power-card-${manifest.id}`;
       const heading = element("div", "power-card-heading");
       const name = element("div", "power-name");
       name.append(
         element("span", "power-icon", manifest.icon || "◈"),
       );
       const titleWrap = element("div");
+      const owner = agentProfiles.get(manifest.agent || "sunday");
       titleWrap.append(
         element("h3", "", manifest.name || manifest.id || "Plugin"),
         element("small", "", `${manifest.id || "—"} · v${manifest.version || "—"}`),
+      );
+      titleWrap.append(element(
+        "span", "agent-badge", `${owner?.name || "Sunday"} · ${manifest.agent || "sunday"}`,
+      ));
+      titleWrap.lastElementChild.style.setProperty(
+        "--agent-color", owner?.color || "#00e5ff",
       );
       name.append(titleWrap);
       const toggleLabel = element("label", "power-toggle-label");
@@ -750,7 +805,11 @@
         const updated = await invoke("set_plugin_enabled", manifest.id, toggle.checked);
         if (updated) {
           renderPowerCards(updated);
-          updatePowerCoverage((await invoke("get_catalog"))?.coverage);
+          const ownerName = owner?.name || "Sunday";
+          showToast(`${ownerName}: ${manifest.name} power ${toggle.checked ? "enabled" : "disabled"}`);
+          updatePowerCoverage((await invoke(
+            "get_catalog", "", "", "", selectedAgentFilter,
+          ))?.coverage);
         }
       });
       toggleLabel.append(toggle);
@@ -772,15 +831,29 @@
         "div", "power-examples",
         `EXAMPLES  ${manifest.examples?.slice(0, 3).join(" / ") || "No phrases listed"}`,
       ));
+      const panel = element("div", "power-settings hidden");
+      const toolList = element("div", "power-tool-list");
+      for (const tool of manifest.tools || []) {
+        const row = element("div", "power-tool");
+        row.append(
+          element("span", "", `${tool.name} · ${(tool.permissions || []).join(", ") || "no permissions"}`),
+          element("span", "power-risk", tool.risk || "safe"),
+        );
+        toolList.append(row);
+      }
+      panel.append(toolList);
 
       const footer = element("div", "power-card-footer");
+      const detailsButton = element("button", "button button-quiet", "DETAILS");
       const settingsButton = element("button", "button button-quiet", "SETTINGS");
       const testButton = element("button", "button button-quiet", "TEST");
-      const panel = element("div", "power-settings hidden");
       settingsButton.disabled = !(manifest.settings || []).length;
       settingsButton.title = settingsButton.disabled ? "This plugin has no settings." : "Edit plugin settings";
-      settingsButton.addEventListener("click", () => {
+      detailsButton.addEventListener("click", () => {
         panel.classList.toggle("hidden");
+      });
+      settingsButton.addEventListener("click", () => {
+        panel.classList.remove("hidden");
       });
       testButton.addEventListener("click", async () => {
         const result = await invoke("test_plugin", manifest.id);
@@ -790,7 +863,7 @@
           if (updated) renderPowerCards(updated);
         }
       });
-      footer.append(settingsButton, testButton);
+      footer.append(detailsButton, settingsButton, testButton);
       card.append(footer, panel);
 
       for (const setting of manifest.settings || []) {
@@ -844,6 +917,24 @@
       const copy = element("div", "catalog-copy");
       copy.append(element("strong", "", item.title), element("span", "", `${item.section} · ${item.description}`));
       row.append(copy, element("span", "catalog-status", item.status));
+      if (item.plugin_id) {
+        const link = element("button", "catalog-plugin-link", item.plugin_id);
+        link.title = `Show ${item.plugin_id} plugin`;
+        link.addEventListener("click", () => {
+          selectedAgentFilter = item.agent_id || "";
+          $("#powerAgentFilter").value = selectedAgentFilter;
+          renderPowerCards(lastPowerSnapshot || {});
+          document.querySelectorAll(".power-tab").forEach((tab) => {
+            tab.classList.toggle("active", tab.dataset.tab === "installed");
+          });
+          $("#installedPane").classList.remove("hidden");
+          $("#catalogPane").classList.add("hidden");
+          $("#activityPane").classList.add("hidden");
+          const card = $(`#power-card-${CSS.escape(item.plugin_id)}`);
+          card?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+        row.append(link);
+      }
       container.append(row);
     }
     catalogOffset += batch.length;
@@ -874,6 +965,7 @@
         $("#catalogSearch").value.trim(),
         $("#catalogSection").value,
         $("#catalogStatus").value,
+        $("#catalogAgent").value,
       );
       if (!result) return;
       catalogItems = result.items || [];
@@ -890,55 +982,291 @@
       section.append(option);
     }
     section.value = selected;
+    const agentSelect = $("#catalogAgent");
+    const selectedAgent = agentSelect.value;
+    agentSelect.replaceChildren(element("option", "", "All agents"));
+    agentSelect.firstElementChild.value = "";
+    for (const [agentId, profile] of agentProfiles) {
+      const option = element("option", "", profile.name);
+      option.value = agentId;
+      agentSelect.append(option);
+    }
+    agentSelect.value = selectedAgent || selectedAgentFilter;
     if (reset) catalogOffset = 0;
     renderCatalogItems(!reset);
   }
 
   function renderPowerActivity(activity) {
-    const container = $("#powerActivityList");
-    container.replaceChildren();
-    for (const item of [...(activity || [])].reverse().slice(0, 100)) {
-      const row = element("article", "activity-row");
-      const main = element("div", "activity-main");
-      main.append(
-        element("strong", "", `${item.plugin_id || "plugin"} / ${item.tool || "tool"}`),
-        element(
-          "span", "",
-          `${formatTime(item.timestamp)} · confirmation ${item.confirmation_used ? "used" : "not used"}`,
-        ),
-      );
-      const result = element(
-        "span",
-        `activity-result${item.ok === false || item.result === "failed" ? " failed" : ""}`,
-        item.result || (item.ok ? "success" : "failed"),
-      );
-      row.append(main, result);
-      container.append(row);
-    }
-    if (!container.childElementCount) {
-      container.append(element("div", "empty-chat-subtitle", "No power activity recorded."));
+    for (const container of [$("#powerActivityList"), $("#activityList")]) {
+      container.replaceChildren();
+      for (const item of [...(activity || [])].reverse().slice(0, 100)) {
+        const row = element("article", "activity-row");
+        const main = element("div", "activity-main");
+        const owner = agentProfiles.get(item.agent_id || "sunday");
+        main.append(
+          element(
+            "strong", "",
+            `${owner?.name || "Sunday"} · ${item.plugin_id || "plugin"} / ${item.tool || "tool"}`,
+          ),
+          element(
+            "span", "",
+            `${formatTime(item.timestamp)} · confirmation ${item.confirmation_used ? "used" : "not used"}`,
+          ),
+        );
+        const result = element(
+          "span",
+          `activity-result${item.ok === false || item.result === "failed" ? " failed" : ""}`,
+          item.result || (item.ok ? "success" : "failed"),
+        );
+        row.append(main, result);
+        container.append(row);
+      }
+      if (!container.childElementCount) {
+        container.append(element("div", "empty-chat-subtitle", "No power activity recorded."));
+      }
     }
   }
 
-  async function openPowers() {
-    $("#powersDialog").showModal();
+  function demoAgents() {
+    const roles = [
+      ["sunday", "Sunday", "Main assistant, conversation, and task routing", "#00e5ff"],
+      ["echo", "Echo", "Mail, messages, calls, and social communication", "#b388ff"],
+      ["chrono", "Chrono", "Calendar, reminders, alarms, timers, and to-do planning", "#00ff88"],
+      ["scout", "Scout", "Web search, research, facts, and news", "#ffb300"],
+      ["pilot", "Pilot", "PC control, apps, windows, volume, files, and power", "#4080ff"],
+      ["forge", "Forge", "Code, Git, builds, and debugging", "#ff7a1a"],
+      ["aegis", "Aegis", "Defensive cybersecurity for the user's own systems", "#ff3355"],
+      ["guardian", "Guardian", "Lawful emergency and first-aid support", "#ffd700"],
+      ["radar", "Radar", "Tracking the user's parcels, devices, prices, and statistics", "#1de9b6"],
+      ["ledger", "Ledger", "Personal finance, budgets, business, and career", "#2ecc71"],
+      ["atlas", "Atlas", "Maps, directions, travel, and weather", "#40c4ff"],
+      ["nova", "Nova", "Home, health, media, creative work, learning, and fun", "#ff4fa3"],
+    ];
+    return {
+      agents: roles.map(([id, name, role, color]) => ({
+        id, name, role, color, icon: name[0], persona: `${name} is ready to help.`,
+        greeting: `${name} here.`, enabled: true, sections: [], plugins: [],
+        voice: { provider: "sapi", id: "", speed: 160 },
+        model_preference: [], settings: {}, counts: { enabled: id === "echo" ? 0 : 4, installed: id === "echo" ? 2 : 4, planned: 80, total: 84 },
+      })),
+    };
+  }
+
+  function renderAgents(snapshot, voiceOptions, modelOptions) {
+    const container = $("#agentCardGrid");
+    container.replaceChildren();
+    const agents = snapshot?.agents || [];
+    for (const agent of agents) {
+      agentProfiles.set(agent.id, agent);
+      const card = element("article", "agent-card");
+      card.style.setProperty("--agent-color", agent.color || "#00e5ff");
+      const head = element("div", "agent-card-head");
+      const title = element("div", "agent-card-title");
+      title.append(
+        element("span", "agent-avatar", agent.icon || agent.name?.[0] || "A"),
+      );
+      const titleCopy = element("div");
+      titleCopy.append(
+        element("h3", "", agent.name || agent.id),
+        element("div", "agent-role", agent.role || "Specialist"),
+      );
+      title.append(titleCopy);
+      const toggle = element("input", "power-toggle");
+      toggle.type = "checkbox";
+      toggle.checked = Boolean(agent.enabled);
+      toggle.setAttribute("aria-label", `Enable ${agent.name}`);
+      toggle.addEventListener("change", async () => {
+        const result = await invoke("set_agent_enabled", agent.id, toggle.checked);
+        if (result) {
+          renderAgents(result, voiceOptions, modelOptions);
+          showToast(`${agent.name} agent ${toggle.checked ? "enabled" : "disabled"}`);
+        } else {
+          toggle.checked = !toggle.checked;
+        }
+      });
+      head.append(title, toggle);
+      card.append(head);
+      card.append(element("div", "agent-persona", agent.persona || agent.role));
+      const counts = agent.counts || {};
+      const countRow = element("div", "agent-counts");
+      countRow.append(
+        document.createTextNode("POWERS "),
+        element("strong", "", `${counts.enabled || 0} enabled`),
+        document.createTextNode(" / "),
+        element("strong", "", `${counts.installed || 0} installed`),
+        document.createTextNode(" / "),
+        element("strong", "", `${counts.planned || 0} planned`),
+      );
+      card.append(countRow);
+      card.append(element(
+        "div", "agent-plugin-list",
+        `PLUGINS  ${(agent.plugins || []).join(" · ") || "No plugin integrations yet"}`,
+      ));
+      const controls = element("div", "agent-settings");
+      const voiceLabel = element("label");
+      voiceLabel.append(element("span", "", "VOICE"));
+      const voiceSelect = element("select");
+      voiceSelect.setAttribute("aria-label", `${agent.name} voice`);
+      const defaultVoice = element("option", "", "System default");
+      defaultVoice.value = "";
+      voiceSelect.append(defaultVoice);
+      for (const voice of voiceOptions || []) {
+        const option = element("option", "", voice.name);
+        option.value = voice.id;
+        voiceSelect.append(option);
+      }
+      voiceSelect.value = agent.settings?.voice_id ?? agent.voice?.id ?? "";
+      voiceLabel.append(voiceSelect);
+      controls.append(voiceLabel);
+
+      const modelLabel = element("label");
+      modelLabel.append(element("span", "", "MODEL"));
+      const modelSelect = element("select");
+      modelSelect.setAttribute("aria-label", `${agent.name} model preference`);
+      const defaultModel = element("option", "", "Default fallback chain");
+      defaultModel.value = "";
+      modelSelect.append(defaultModel);
+      for (const model of modelOptions || []) {
+        const option = element("option", "", model);
+        option.value = model;
+        modelSelect.append(option);
+      }
+      const currentModels = agent.settings?.model_preference || agent.model_preference || [];
+      modelSelect.value = currentModels[0] || "";
+      modelLabel.append(modelSelect);
+      controls.append(modelLabel);
+
+      const actions = element("div", "agent-card-actions");
+      const powersButton = element("button", "button button-quiet", "POWERS");
+      powersButton.addEventListener("click", () => {
+        selectedAgentFilter = agent.id;
+        $("#powerAgentFilter").value = agent.id;
+        $("#catalogAgent").value = agent.id;
+        openPowers("installed");
+      });
+      const talkButton = element("button", "button button-quiet", `TALK TO ${agent.name.toUpperCase()}`);
+      talkButton.addEventListener("click", () => {
+        setPage("home");
+        $("#commandInput").value = `${agent.name}, `;
+        $("#commandInput").focus();
+      });
+      const previewButton = element("button", "button button-quiet", "PREVIEW");
+      previewButton.addEventListener("click", async () => {
+        const saved = await invoke("set_agent_settings", agent.id, {
+          voice_provider: "sapi",
+          voice_id: voiceSelect.value,
+        });
+        if (saved) {
+          const started = await invoke("preview_agent_voice", agent.id);
+          if (started) showToast(`Previewing ${agent.name}'s voice.`);
+        }
+      });
+      const saveButton = element("button", "button button-primary", "SAVE");
+      saveButton.addEventListener("click", async () => {
+        const preference = modelSelect.value ? [modelSelect.value] : [];
+        const result = await invoke("set_agent_settings", agent.id, {
+          voice_provider: "sapi",
+          voice_id: voiceSelect.value,
+          model_preference: preference,
+        });
+        if (result) {
+          showToast(`${agent.name} voice and model preferences saved.`);
+          const updated = await invoke("get_agents");
+          if (updated) renderAgents(updated, voiceOptions, modelOptions);
+        }
+      });
+      actions.append(powersButton, talkButton, previewButton, saveButton);
+      controls.append(actions);
+      card.append(controls);
+      container.append(card);
+    }
+    const select = $("#powerAgentFilter");
+    const selected = select.value || selectedAgentFilter;
+    select.replaceChildren(element("option", "", "All agents"));
+    select.firstElementChild.value = "";
+    for (const agent of agents) {
+      const option = element("option", "", agent.name);
+      option.value = agent.id;
+      select.append(option);
+    }
+    select.value = selected;
+    if (!container.childElementCount) {
+      container.append(element("div", "empty-chat-subtitle", "No agent profiles loaded."));
+    }
+  }
+
+  async function openAgents() {
+    setPage("agents");
+    $("#agentsNotice").textContent = "";
+    let snapshot;
+    let voiceOptions = [];
+    let modelOptions = [];
+    if (demoMode) {
+      snapshot = demoAgents();
+    } else {
+      snapshot = await invoke("get_agents");
+      if (!snapshot) return;
+      const [voiceResult, models] = await Promise.all([
+        invoke("get_agent_voices"),
+        invoke("get_agent_models"),
+      ]);
+      voiceOptions = voiceResult?.voices || [];
+      modelOptions = Array.isArray(models) ? models : [];
+      const notices = [];
+      if (voiceResult?.error) notices.push(voiceResult.error);
+      if (snapshot.errors && Object.keys(snapshot.errors).length) {
+        notices.push(
+          "Agent manifest errors: " +
+            Object.entries(snapshot.errors).map(([id, error]) => `${id}: ${error}`).join(" · "),
+        );
+      }
+      $("#agentsNotice").textContent = notices.join(" · ");
+    }
+    agentProfiles.clear();
+    renderAgents(snapshot, voiceOptions, modelOptions);
+  }
+
+  let lastPowerSnapshot = null;
+  async function openPowers(tab = "installed") {
+    setPage("powers");
     $("#powersNotice").textContent = "";
     $("#powersDemoLabel").classList.toggle("hidden", !demoMode);
     let snapshot;
     if (demoMode) {
       snapshot = demoPowers();
+      for (const agent of demoAgents().agents) agentProfiles.set(agent.id, agent);
       updatePowerCoverage({ total: 1000, enabled: 18 });
     } else {
       snapshot = await invoke("get_powers");
       if (!snapshot) return;
+      const profileSnapshot = await invoke("get_agents");
+      agentProfiles.clear();
+      for (const agent of profileSnapshot?.agents || []) agentProfiles.set(agent.id, agent);
+      const agentSelect = $("#powerAgentFilter");
+      const currentAgent = agentSelect.value || selectedAgentFilter;
+      agentSelect.replaceChildren(element("option", "", "All agents"));
+      agentSelect.firstElementChild.value = "";
+      for (const agent of agentProfiles.values()) {
+        const option = element("option", "", agent.name);
+        option.value = agent.id;
+        agentSelect.append(option);
+      }
+      agentSelect.value = currentAgent;
       const catalog = await invoke("get_catalog");
       if (catalog) updatePowerCoverage(catalog.coverage);
     }
+    lastPowerSnapshot = snapshot;
     $("#killSwitch").checked = Boolean(snapshot.kill_switch);
     $("#killSwitch").disabled = demoMode;
     $("#reloadPowersButton").disabled = demoMode;
     renderPowerCards(snapshot);
     renderPowerActivity(snapshot.activity || []);
+    document.querySelectorAll(".power-tab").forEach((item) => {
+      item.classList.toggle("active", item.dataset.tab === tab);
+    });
+    for (const name of ["installed", "catalog", "activity"]) {
+      $(`#${name}Pane`).classList.toggle("hidden", name !== tab);
+    }
     await loadCatalog();
   }
 
@@ -1010,6 +1338,10 @@
   async function boot() {
     if (booted) return;
     booted = true;
+    setPage("home");
+    if (demoMode) {
+      for (const agent of demoAgents().agents) agentProfiles.set(agent.id, agent);
+    }
     updateClock();
     window.setInterval(updateClock, 1000);
     $("#conversationScroll").addEventListener("scroll", () => {
@@ -1050,8 +1382,40 @@
     $("#miniButton").addEventListener("click", () => invoke("show_mini"));
     $("#closeButton").addEventListener("click", () => invoke("close_app"));
     $("#restartButton").addEventListener("click", () => invoke("restart_assistant"));
-    $("#powersButton").addEventListener("click", openPowers);
-    $("#closePowersButton").addEventListener("click", () => $("#powersDialog").close());
+    $("#powersButton").addEventListener("click", () => openPowers("installed"));
+    $("#closePowersButton").addEventListener("click", () => setPage("home"));
+    $("#reloadAgentsButton").addEventListener("click", openAgents);
+    for (const button of document.querySelectorAll(".main-nav-button")) {
+      button.addEventListener("click", async () => {
+        switch (button.dataset.page) {
+          case "home":
+            setPage("home");
+            break;
+          case "agents":
+            await openAgents();
+            break;
+          case "powers":
+            await openPowers("installed");
+            break;
+          case "activity":
+            await openPowers("activity");
+            setPage("activity");
+            break;
+          case "settings":
+            setPage("settings");
+            $("#settingsButton").click();
+            break;
+          default:
+            break;
+        }
+      });
+    }
+    $("#powerAgentFilter").addEventListener("change", async (event) => {
+      selectedAgentFilter = event.target.value;
+      $("#catalogAgent").value = selectedAgentFilter;
+      renderPowerCards(lastPowerSnapshot || {});
+      await loadCatalog();
+    });
     $("#reloadPowersButton").addEventListener("click", async () => {
       const snapshot = await invoke("reload_plugins");
       if (snapshot) {
@@ -1076,6 +1440,7 @@
     });
     for (const tab of document.querySelectorAll(".power-tab")) {
       tab.addEventListener("click", () => {
+        setPage("powers");
         document.querySelectorAll(".power-tab").forEach((item) => item.classList.remove("active"));
         tab.classList.add("active");
         for (const name of ["installed", "catalog", "activity"]) {
@@ -1088,6 +1453,12 @@
       catalogQueryTimer = window.setTimeout(() => loadCatalog(), 180);
     });
     $("#catalogSection").addEventListener("change", () => loadCatalog());
+    $("#catalogAgent").addEventListener("change", () => {
+      selectedAgentFilter = $("#catalogAgent").value;
+      $("#powerAgentFilter").value = selectedAgentFilter;
+      renderPowerCards(lastPowerSnapshot || {});
+      loadCatalog();
+    });
     $("#catalogStatus").addEventListener("change", () => loadCatalog());
     $("#catalogMoreButton").addEventListener("click", () => loadCatalog(false));
     $("#settingsButton").addEventListener("click", async () => {
@@ -1151,6 +1522,15 @@
 
     if (demoMode && !window.pywebview) {
       startLocalDemo();
+      const demoPage = demoParams.get("page");
+      if (demoPage === "agents") {
+        await openAgents();
+      } else if (demoPage === "activity") {
+        await openPowers("activity");
+        setPage("activity");
+      } else if (demoPage === "powers") {
+        await openPowers(demoParams.get("tab") || "installed");
+      }
       return;
     }
     if (!window.pywebview || !window.pywebview.api) {
@@ -1163,6 +1543,10 @@
     api = window.pywebview.api;
     try {
       settings = { ...settings, ...(await api.get_settings()) };
+      const agentSnapshot = await api.get_agents();
+      for (const agent of agentSnapshot?.agents || []) {
+        agentProfiles.set(agent.id, agent);
+      }
       renderHistory(await api.get_history());
       await pollBridge();
       window.setInterval(pollBridge, 160);

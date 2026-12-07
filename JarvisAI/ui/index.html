@@ -32,6 +32,14 @@
       </div>
     </header>
 
+    <nav class="main-nav" aria-label="Main navigation">
+      <button class="main-nav-button active" data-page="home">HOME</button>
+      <button class="main-nav-button" data-page="agents">AGENTS</button>
+      <button class="main-nav-button" data-page="powers">POWERS</button>
+      <button class="main-nav-button" data-page="activity">ACTIVITY</button>
+      <button class="main-nav-button" data-page="settings">SETTINGS</button>
+    </nav>
+
     <main class="workspace">
       <section class="panel conversation-panel" aria-label="Conversation">
         <div class="panel-heading">
@@ -243,16 +251,19 @@
     </form>
   </dialog>
 
-  <dialog class="powers-dialog" id="powersDialog">
+  <section class="manager-view hidden" id="powersDialog" aria-label="Powers manager">
     <div class="powers-heading">
       <div>
         <span class="eyebrow">EXTENSIBLE CAPABILITY SYSTEM</span>
-        <h2>Sunday Powers</h2>
+        <h2>Powers</h2>
       </div>
       <div class="powers-toolbar">
         <label class="kill-switch"><input type="checkbox" id="killSwitch"> Disable all powers</label>
+        <select id="powerAgentFilter" aria-label="Filter by agent">
+          <option value="">All agents</option>
+        </select>
         <button class="button button-quiet" id="reloadPowersButton">RELOAD PLUGINS</button>
-        <button class="icon-button" id="closePowersButton" aria-label="Close powers">×</button>
+        <button class="icon-button" id="closePowersButton" aria-label="Return home">×</button>
       </div>
     </div>
     <div class="powers-summary">
@@ -272,6 +283,7 @@
       <div class="catalog-filters">
         <input id="catalogSearch" type="search" placeholder="Search title, description, or ID">
         <select id="catalogSection"><option value="">All sections</option></select>
+        <select id="catalogAgent"><option value="">All agents</option></select>
         <select id="catalogStatus">
           <option value="">All statuses</option>
           <option value="planned">Planned</option>
@@ -287,6 +299,28 @@
       <div class="activity-list" id="powerActivityList"></div>
     </section>
     <div class="powers-notice" id="powersNotice" role="status"></div>
-  </dialog>
+  </section>
+
+  <section class="manager-view activity-view hidden" id="activityView" aria-label="Recent activity">
+    <div class="powers-heading">
+      <div>
+        <span class="eyebrow">EXTENSIBLE CAPABILITY SYSTEM</span>
+        <h2>Activity</h2>
+      </div>
+    </div>
+    <div class="activity-list" id="activityList"></div>
+  </section>
+
+  <section class="manager-view agent-view hidden" id="agentsView" aria-label="Specialist agents">
+    <div class="powers-heading">
+      <div>
+        <span class="eyebrow">SPECIALIST NETWORK</span>
+        <h2>Agents</h2>
+      </div>
+      <button class="button button-quiet" id="reloadAgentsButton">RELOAD</button>
+    </div>
+    <div class="agent-card-grid" id="agentCardGrid"></div>
+    <div class="powers-notice" id="agentsNotice" role="status"></div>
+  </section>
 </body>
 </html>

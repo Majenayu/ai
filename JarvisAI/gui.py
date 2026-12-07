@@ -917,12 +917,17 @@ class SundayDashboard:
 
         installed.columnconfigure(0, weight=1)
         installed.rowconfigure(0, weight=1)
-        columns = ("category", "version", "health", "list_ids")
+        columns = ("agent", "enabled", "category", "version", "health", "list_ids")
         tree = ttk.Treeview(installed, columns=columns, show="tree headings", height=12)
         tree.heading("#0", text="Plugin")
-        for column, title in zip(columns, ("Category", "Version", "Health", "List IDs")):
+        for column, title in zip(
+            columns,
+            ("Agent", "Enabled (click box)", "Category", "Version", "Health", "List IDs"),
+        ):
             tree.heading(column, text=title)
         tree.column("#0", width=150)
+        tree.column("agent", width=90)
+        tree.column("enabled", width=115, anchor=tk.CENTER)
         tree.column("category", width=220)
         tree.column("version", width=80)
         tree.column("health", width=160)
@@ -957,6 +962,28 @@ class SundayDashboard:
 
         tree.bind("<<TreeviewSelect>>", show_selected)
 
+        def toggle_tree_checkbox(event):
+            if (
+                tree.identify("region", event.x, event.y) != "cell"
+                or tree.identify_column(event.x) != "#2"
+            ):
+                return
+            plugin_id = tree.identify_row(event.y)
+            entry = self.power_manager.plugins.get(plugin_id)
+            if entry is None:
+                return "break"
+            enabled = not entry["enabled"]
+            self.power_manager.set_enabled(plugin_id, enabled)
+            self.send_backend_command({
+                "type": "set_plugin_enabled",
+                "plugin_id": plugin_id,
+                "enabled": enabled,
+            })
+            refresh()
+            return "break"
+
+        tree.bind("<Button-1>", toggle_tree_checkbox)
+
         def refresh():
             for item in tree.get_children():
                 tree.delete(item)
@@ -967,6 +994,10 @@ class SundayDashboard:
                 tree.insert(
                     "", tk.END, iid=manifest["id"], text=manifest["name"],
                     values=(
+                        self.power_manager.agents.get(
+                            manifest.get("agent", "sunday"), {}
+                        ).get("name", "Sunday"),
+                        "[x] ON" if plugin["enabled"] else "[ ] OFF",
                         manifest["category"], manifest["version"],
                         f'{plugin["health"]["status"]}: {plugin["health"]["message"]}',
                         ", ".join(manifest["list_ids"]),
@@ -980,8 +1011,13 @@ class SundayDashboard:
             if not plugin_id:
                 return
             entry = self.power_manager.plugins[plugin_id]
-            self.power_manager.set_enabled(plugin_id, not entry["enabled"])
-            self._reload_backend_plugins()
+            enabled = not entry["enabled"]
+            self.power_manager.set_enabled(plugin_id, enabled)
+            self.send_backend_command({
+                "type": "set_plugin_enabled",
+                "plugin_id": plugin_id,
+                "enabled": enabled,
+            })
             refresh()
 
         def test_health():
