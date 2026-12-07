@@ -116,6 +116,14 @@ class SundayDashboard:
         self.window_commands_dir.mkdir(parents=True, exist_ok=True)
         self.hud_control_dir.mkdir(parents=True, exist_ok=True)
         self.log_file.parent.mkdir(parents=True, exist_ok=True)
+        # Commands left over from a previous (crashed) session must not run now:
+        # a stale "close_app" would shut the new session down immediately.
+        for directory in (self.commands_dir, self.window_commands_dir, self.hud_control_dir):
+            for stale in Path(directory).glob("*.json"):
+                try:
+                    stale.unlink()
+                except OSError:
+                    pass
         self.hud_fallback = False
         self.hud_error = None
         try:

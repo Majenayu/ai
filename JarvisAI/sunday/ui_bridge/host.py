@@ -112,11 +112,19 @@ def main(argv=None):
         )
         bridge.window = window
         stopping = threading.Event()
+        page_loaded = threading.Event()
+
+        def on_window_loaded(*_args):
+            page_loaded.set()
 
         def on_window_closed(*_args):
-            if not args.demo:
+            # pywebview also fires "closed" when WebView2 fails to initialise.
+            # Only a HUD that actually loaded may close the whole app; otherwise
+            # gui.py notices the HUD exit and falls back to the Tkinter view.
+            if not args.demo and page_loaded.is_set():
                 bridge.close_app()
 
+        window.events.loaded += on_window_loaded
         window.events.closed += on_window_closed
         threading.Thread(
             target=_watch_hud_controls,
