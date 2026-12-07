@@ -102,6 +102,39 @@ class ChatHistoryTests(unittest.TestCase):
             request.call_args_list[1].args[0],
         )
 
+    def test_long_list_requests_get_full_reply_and_capability_aware_prompt(self):
+        long_answer = "\n".join(f"{number}. Example item {number}." for number in range(1, 21))
+
+        class FakeResponse:
+            status_code = 200
+            headers = {}
+
+            def json(self):
+                return {"choices": [{"message": {"content": long_answer}}]}
+
+        with (
+            patch.object(assistant1, "provider_router", build_router(groq=["fast"])),
+            patch.object(
+                assistant1.requests, "post", return_value=FakeResponse()
+            ) as request,
+        ):
+            answer = assistant1.chat_with_ai("Give me 20 things I can do.")
+
+        self.assertEqual(answer, long_answer)
+        payload = request.call_args.kwargs["json"]
+        self.assertEqual(payload["max_tokens"], 1200)
+        system_prompt = payload["messages"][0]["content"]
+        self.assertIn("speak aloud", system_prompt)
+        self.assertIn("list_emails", system_prompt)
+        self.assertIn("requested full answer", system_prompt)
+
+    def test_default_reply_prompt_stays_concise_but_knows_current_powers(self):
+        prompt = assistant1.build_system_prompt()
+
+        self.assertIn("usually one to three sentences", prompt)
+        self.assertIn("take_screenshot", prompt)
+        self.assertNotIn("I'm a text-only assistant", prompt)
+
     def test_empty_reasoning_only_replies_return_spoken_fallback(self):
         class FakeResponse:
             status_code = 200
@@ -263,6 +296,83 @@ class GuiEventTests(unittest.TestCase):
                 event = json.loads(event_file.readline())
 
         self.assertEqual(event["mic_device"], "Realtek Microphone Array")
+
+    def test_voice_recognition_defers_user_event_to_single_turn_handler(self):
+        source = SimpleNamespace(stream=object(), SAMPLE_WIDTH=2)
+        microphone = Mock()
+        microphone.__enter__ = Mock(return_value=source)
+        microphone.__exit__ = Mock(return_value=False)
+        recognizer = Mock()
+        recognizer.listen.return_value = object()
+
+        with (
+            patch.object(
+                assistant1, "get_microphone_device",
+                return_value=SimpleNamespace(pyaudio_index=1, sample_rate=44100),
+            ),
+            patch.object(assistant1.sr, "Microphone", return_value=microphone),
+            patch.object(assistant1, "recognizer", recognizer),
+            patch.object(
+                assistant1, "recognize_command_audio", return_value="hello Sunday"
+            ),
+            patch.object(assistant1, "start_turn"),
+            patch.object(assistant1, "timing_log"),
+            patch.object(assistant1, "play_ack_chime"),
+            patch.object(assistant1, "notify_gui") as notify,
+        ):
+            result = assistant1.listen_for_command()
+
+        self.assertEqual(result, "hello Sunday")
+        self.assertFalse(any(
+            call.kwargs.get("user_command") for call in notify.call_args_list
+        ))
+
+    def test_typed_turn_emits_user_message_once_and_keeps_full_display_reply(self):
+        with (
+            patch.object(assistant1, "load_chat_history", return_value=[]),
+            patch.object(assistant1, "save_chat_history"),
+            patch.object(assistant1, "start_turn"),
+            patch.object(assistant1, "handle_system_command", return_value=False),
+            patch.object(assistant1, "chat_with_ai", return_value="I don't know: 20–25."),
+            patch.object(assistant1, "speak") as speak,
+            patch.object(assistant1, "notify_gui") as notify,
+        ):
+            assistant1._process_user_command("Tell me a list", "text")
+
+        user_events = [
+            call for call in notify.call_args_list
+            if call.kwargs.get("user_command") == "Tell me a list"
+        ]
+        self.assertEqual(len(user_events), 1)
+        speak.assert_called_once_with(
+            "I don't know: 20–25. The full answer is on screen.",
+            display_text="I don't know: 20–25.",
+        )
+
+    def test_tts_event_displays_original_text_not_cleaned_tts_text(self):
+        events = []
+
+        def fake_tts(text):
+            assistant1._begin_speaking(text)
+            return True
+
+        with (
+            patch.object(assistant1, "notify_gui", side_effect=lambda *a, **k: events.append((a, k))),
+            patch.object(assistant1, "speak_piper", side_effect=fake_tts),
+            patch.object(assistant1, "speak_pyttsx3"),
+            patch.object(assistant1, "speak_powershell"),
+            patch.object(assistant1, "speak_windows_sapi"),
+            patch.object(assistant1, "is_listening", False),
+        ):
+            self.assertTrue(
+                assistant1.speak(
+                    "I don't know: 20-25.",
+                    display_text="I don't know: 20–25.",
+                )
+            )
+
+        speech_event = next(kwargs for args, kwargs in events if args[0] == "speaking")
+        self.assertEqual(speech_event["ai_response"], "I don't know: 20–25.")
 
     def test_settings_can_clear_mic_override_and_reselect_automatically(self):
         with (

@@ -1,7 +1,7 @@
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import assistant1
@@ -100,6 +100,53 @@ class ConfirmationTests(unittest.TestCase):
             )
             assistant1.handle_system_command("yes", "voice")
             run.assert_called_once_with("close_window", {"app": "chrome"})
+
+
+class BuiltinCommandTests(unittest.TestCase):
+    def setUp(self):
+        assistant1.pending_confirmation = None
+        assistant1.assistant_sleeping = False
+
+    def test_clear_session_removes_history_and_notifies_both_guis(self):
+        with (
+            patch.object(assistant1, "save_chat_history") as save,
+            patch.object(assistant1, "notify_gui") as notify,
+            patch.object(assistant1, "speak") as speak,
+        ):
+            self.assertTrue(
+                assistant1.handle_system_command("forget this chat", "text")
+            )
+
+        save.assert_called_once_with([])
+        notify.assert_called_once_with("clear_history", confirmation=None)
+        speak.assert_called_once()
+
+    def test_voice_settings_commands_change_and_persist(self):
+        engine = Mock()
+        with (
+            patch.object(assistant1, "VOICE_SPEED", 160),
+            patch.object(assistant1, "tts_engine", engine),
+            patch.object(assistant1, "_save_voice_settings") as save,
+            patch.object(assistant1, "speak"),
+        ):
+            self.assertTrue(assistant1.handle_system_command("talk faster"))
+            self.assertEqual(assistant1.VOICE_SPEED, 180)
+
+        engine.setProperty.assert_called_once_with("rate", 180)
+        save.assert_called_once_with(voice_speed=180)
+
+    def test_stop_and_sleep_are_handled_without_provider_calls(self):
+        with (
+            patch.object(assistant1, "interrupt_speech") as interrupt,
+            patch.object(assistant1, "classify_tool_intent") as classify,
+            patch.object(assistant1, "speak"),
+        ):
+            self.assertTrue(assistant1.handle_system_command("stop"))
+            self.assertTrue(assistant1.handle_system_command("go to sleep"))
+
+        interrupt.assert_called_once_with()
+        classify.assert_not_called()
+        self.assertTrue(assistant1.assistant_sleeping)
 
 
 if __name__ == "__main__":

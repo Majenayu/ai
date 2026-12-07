@@ -130,10 +130,12 @@
     toastTimer = window.setTimeout(() => toast.classList.add("hidden"), 3200);
   }
 
-  function addMessage(role, text, timestamp, typing = false) {
+  function addMessage(role, text, timestamp, typing = false, turnId = null) {
     if (typeof text !== "string" || !text.trim()) return;
     const cleanText = text.trim();
-    const key = `${role}|${cleanText}|${timestamp || ""}`;
+    const key = turnId
+      ? `${role}|turn:${turnId}`
+      : `${role}|${cleanText}|${timestamp || ""}`;
     if (seenMessages.has(key)) return;
     seenMessages.add(key);
     messages.push({ role, text: cleanText, timestamp });
@@ -190,12 +192,18 @@
       if (!entry || typeof entry !== "object") continue;
       const timestamp = entry.timestamp;
       if (typeof entry.user_command === "string") {
-        addMessage("user", entry.user_command, timestamp || index);
+        addMessage("user", entry.user_command, timestamp || index, false, entry.turn_id);
       }
       if (typeof entry.ai_response === "string") {
         const warning = entry.type === "error" ||
           entry.ai_response.startsWith("Sorry, I didn't get a reply");
-        addMessage(warning ? "warning" : "assistant", entry.ai_response, timestamp || index);
+        addMessage(
+          warning ? "warning" : "assistant",
+          entry.ai_response,
+          timestamp || index,
+          false,
+          entry.turn_id,
+        );
       }
     }
   }
@@ -205,7 +213,7 @@
     const eventTime = timestampSeconds(event.timestamp);
     if (typeof event.user_command === "string" && event.user_command.trim()) {
       timing.recognized = eventTime;
-      addMessage("user", event.user_command, event.timestamp);
+      addMessage("user", event.user_command, event.timestamp, false, event.turn_id);
     }
     if (event.action === "thinking" && typeof event.ai_response === "string") {
       timing.aiReply = eventTime;
@@ -216,7 +224,13 @@
     if (event.action === "speaking" && typeof event.ai_response === "string") {
       timing.speechStart = eventTime;
       const fallback = event.ai_response.startsWith("Sorry, I didn't get a reply");
-      addMessage(fallback ? "warning" : "assistant", event.ai_response, event.timestamp, true);
+      addMessage(
+        fallback ? "warning" : "assistant",
+        event.ai_response,
+        event.timestamp,
+        true,
+        event.turn_id,
+      );
     } else if (event.action === "error" && typeof event.ai_response === "string") {
       addMessage("warning", event.ai_response, event.timestamp);
     }

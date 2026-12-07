@@ -176,7 +176,10 @@ class SundayDashboard:
                 })
                 if message:
                     message["timestamp"] = str(timestamp)
-                    message["command_id"] = ("history", entry_index, "user")
+                    message["command_id"] = (
+                        entry.get("turn_id") or ("history", entry_index),
+                        "user",
+                    )
                     self._add_message(message)
             if entry.get("ai_response"):
                 message = event_message({
@@ -185,7 +188,10 @@ class SundayDashboard:
                 })
                 if message:
                     message["timestamp"] = str(timestamp)
-                    message["command_id"] = ("history", entry_index, "assistant")
+                    message["command_id"] = (
+                        entry.get("turn_id") or ("history", entry_index),
+                        "assistant",
+                    )
                     self._add_message(message)
 
     def _build_ui(self):
@@ -454,8 +460,9 @@ class SundayDashboard:
         message = event_message(event)
         if message is not None:
             message["command_id"] = (
-                event.get("session_id"),
-                event.get("command_id"),
+                event.get("turn_id")
+                or (event.get("session_id"), event.get("command_id")),
+                message["role"],
             )
             self._add_message(message)
         if event.get("action") == "clear_history":

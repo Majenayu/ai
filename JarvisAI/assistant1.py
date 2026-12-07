@@ -105,6 +105,9 @@ current_turn_deadline = None
 last_wake_word_at = None
 selected_microphone = None
 microphone_error = None
+current_turn_id = None
+assistant_sleeping = False
+speech_display_text = None
 
 AI_FALLBACK_RESPONSE = "Sorry, I didn't get a reply. Please try again."
 _NOT_SET = object()
@@ -196,6 +199,7 @@ def notify_gui(
                 ),
                 'error': error,
                 'session_id': backend_session_id,
+                'turn_id': current_turn_id,
             }
             if confirmation is not _NOT_SET:
                 status_data["confirmation"] = confirmation
@@ -357,6 +361,21 @@ def init_tts():
         voices = tts_engine.getProperty('voices')
         
         if voices:
+            saved_voice_id = None
+            try:
+                with open(SETTINGS_FILE, encoding="utf-8") as settings_file:
+                    saved_voice_id = json.load(settings_file).get("voice_id")
+            except (OSError, ValueError, TypeError):
+                pass
+            saved_voice = next(
+                (voice for voice in voices if voice.id == saved_voice_id),
+                None,
+            )
+            if saved_voice is not None:
+                tts_engine.setProperty("voice", saved_voice.id)
+                print(f"🎙️ Restored voice: {saved_voice.name}")
+                voices = []
+        if voices:
             for voice in voices:
                 if any(name in voice.name.lower() for name in ['zira', 'hazel', 'female']):
                     tts_engine.setProperty('voice', voice.id)
@@ -395,11 +414,14 @@ def init_piper_tts():
         return False
 
 
-def _begin_speaking(text):
+def _begin_speaking(text, display_text=None):
     global is_speaking
     is_speaking = True
     timing_log("speech_started")
-    notify_gui("speaking", ai_response=text)
+    notify_gui(
+        "speaking",
+        ai_response=display_text or speech_display_text or text,
+    )
 
 
 def _finish_speaking():
@@ -439,8 +461,9 @@ def interrupt_speech():
         process.terminate()
 
 
-def speak(text):
+def speak(text, display_text=None):
     """Use cached local Piper first, then fall back to Windows SAPI."""
+    global speech_display_text
     if not text or not text.strip():
         return False
     if is_listening:
@@ -451,11 +474,15 @@ def speak(text):
     if not clean_text:
         return False
     speech_cancel_event.clear()
-    for method in (speak_piper, speak_pyttsx3, speak_powershell, speak_windows_sapi):
-        if method(clean_text):
-            return True
-        if speech_cancel_event.is_set():
-            return False
+    speech_display_text = display_text or text
+    try:
+        for method in (speak_piper, speak_pyttsx3, speak_powershell, speak_windows_sapi):
+            if method(clean_text):
+                return True
+            if speech_cancel_event.is_set():
+                return False
+    finally:
+        speech_display_text = None
     print("❌ All TTS methods failed")
     return False
 
@@ -914,7 +941,6 @@ def listen_for_command():
                 detail=f"wake_to_text_ms={wake_to_text_ms:.1f}",
             )
             recognized = True
-            notify_gui("thinking", user_command=query.strip())
             play_ack_chime()
             return query.strip()
         else:
@@ -949,14 +975,159 @@ def _extract_response_content(message):
 
 
 def _format_spoken_reply(text):
-    text = re.sub(r'[*_#>\[\]{}|`]', '', text)
-    text = re.sub(r'\s+', ' ', text).strip()
-    sentences = [sentence.strip() for sentence in re.split(r'(?<=[.!?])\s+', text) if sentence.strip()]
+    text = re.sub(r"\s+", " ", text).strip()
+    sentences = [
+        sentence.strip()
+        for sentence in re.split(r"(?<=[.!?])\s+", text)
+        if sentence.strip()
+    ]
     text = " ".join(sentences[:3])
     words = text.split()
     if len(words) > 55:
         text = " ".join(words[:55]).rstrip(" ,;:") + "."
     return text
+
+
+def _spoken_version(prompt, response):
+    """Keep normal speech brief and announce when long content is on screen."""
+    formatted = _format_spoken_reply(response)
+    if _is_expansive_request(prompt):
+        sentences = [
+            sentence.strip()
+            for sentence in re.split(r"(?<=[.!?])\s+", response.strip())
+            if sentence.strip()
+        ]
+        summary = " ".join(sentences[:1]) or formatted
+        words = summary.split()
+        if len(words) > 25:
+            summary = " ".join(words[:25]).rstrip(" ,;:") + "."
+        return f"{summary} The full answer is on screen."
+    return formatted
+
+
+def _is_expansive_request(prompt):
+    """Return whether the user explicitly requested a list, steps, or detail."""
+    return bool(re.search(
+        r"\b(list|steps?|step by step|details?|detailed|"
+        r"\d+\s+(?:things|items|examples|ways|reasons|steps))\b",
+        prompt,
+        re.IGNORECASE,
+    ))
+
+
+def enabled_power_descriptions():
+    """Describe the real tools currently exposed by Sunday's registry."""
+    categories = {
+        "get_time": "Everyday",
+        "get_date": "Everyday",
+        "search_web": "Research",
+        "shutdown": "Computer control",
+        "restart": "Computer control",
+        "launch_app": "Computer control",
+        "focus_window": "Computer control",
+        "close_window": "Computer control",
+        "control_volume": "Computer control",
+        "take_screenshot": "Computer control",
+        "geocode_location": "Maps",
+        "get_directions": "Maps",
+        "find_nearby": "Maps",
+        "list_emails": "Email",
+        "summarize_email": "Email",
+        "create_email_draft": "Email",
+        "send_email_draft": "Email",
+        "trash_email": "Email",
+    }
+    grouped = {}
+    for tool in tool_registry.definitions():
+        grouped.setdefault(categories.get(tool["name"], "Other"), []).append(
+            f"{tool['name']}: {tool['description']}"
+        )
+    return grouped
+
+
+def build_system_prompt(expansive=False):
+    """Build the assistant persona from capabilities actually registered."""
+    powers = enabled_power_descriptions()
+    capability_lines = [
+        f"{category}: " + "; ".join(descriptions)
+        for category, descriptions in powers.items()
+    ]
+    response_guidance = (
+        "When asked for a list, steps, or details, provide the requested full "
+        "answer and requested number of items; the interface can show long answers."
+        if expansive
+        else "Keep ordinary answers concise and conversational, usually one to "
+        "three sentences. Do not claim to lack a voice: you can speak aloud."
+    )
+    return (
+        "You are Sunday, a warm, capable voice assistant created by Majen. "
+        "You speak aloud through the user's computer and also display your full "
+        "answers on screen. Never claim to be text-only. Your available powers "
+        "are only the currently registered capabilities below; do not claim "
+        "other integrations or abilities. For requests to list your powers, "
+        "describe these enabled capabilities grouped by category. "
+        f"{response_guidance}\nEnabled powers:\n"
+        + "\n".join(f"- {line}" for line in capability_lines)
+    )
+
+
+def _save_voice_settings(**updates):
+    """Persist voice changes alongside other local desktop settings."""
+    settings = {}
+    try:
+        with open(SETTINGS_FILE, encoding="utf-8") as settings_file:
+            current = json.load(settings_file)
+            if isinstance(current, dict):
+                settings.update(current)
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError) as error:
+        print(f"Could not read voice settings: {error}")
+    settings.update(updates)
+    temporary = SETTINGS_FILE + ".tmp"
+    try:
+        with open(temporary, "w", encoding="utf-8") as settings_file:
+            json.dump(settings, settings_file, indent=2)
+        os.replace(temporary, SETTINGS_FILE)
+    except OSError as error:
+        print(f"Could not save voice settings: {error}")
+        try:
+            os.remove(temporary)
+        except FileNotFoundError:
+            pass
+
+
+def _change_voice(requested_name=None):
+    """Select a matching installed Windows voice or cycle to the next voice."""
+    if tts_engine is None:
+        return False
+    try:
+        voices = list(tts_engine.getProperty("voices") or [])
+        if not voices:
+            return False
+        current_id = tts_engine.getProperty("voice")
+        if requested_name:
+            selected = next(
+                (
+                    voice for voice in voices
+                    if requested_name.casefold() in voice.name.casefold()
+                ),
+                None,
+            )
+            if selected is None:
+                return False
+        else:
+            current_index = next(
+                (index for index, voice in enumerate(voices) if voice.id == current_id),
+                -1,
+            )
+            selected = voices[(current_index + 1) % len(voices)]
+        tts_engine.setProperty("voice", selected.id)
+        _save_voice_settings(voice_id=selected.id)
+        return True
+    except (AttributeError, OSError, RuntimeError) as error:
+        print(f"Could not change the installed voice: {error}")
+        return False
 
 
 def _publish_ai_reply(answer, source, started_at=None, provider=None, model=None):
@@ -992,7 +1163,7 @@ def _spoken_fallback(reason, started_at=None):
 
 
 def chat_with_ai(prompt, deadline=None):
-    """Return a short spoken reply within the shared per-turn deadline."""
+    """Return the full display reply within the shared per-turn deadline."""
     chat_started_at = time.monotonic()
     notify_gui("thinking")
     if deadline is None:
@@ -1043,12 +1214,10 @@ def chat_with_ai(prompt, deadline=None):
     messages = messages[-(MEMORY_TURNS * 2):]
     while messages and messages[0]["role"] != "user":
         messages.pop(0)
+    expansive = _is_expansive_request(prompt)
     messages.insert(0, {
         "role": "system",
-        "content": (
-            "You are Sunday, an AI assistant created by Majen. Speak naturally "
-            "and answer in one to three short sentences, ideally under 40 words."
-        ),
+        "content": build_system_prompt(expansive=expansive),
     })
 
     if remaining_turn_seconds(deadline) <= 0:
@@ -1073,7 +1242,7 @@ def chat_with_ai(prompt, deadline=None):
                 model,
                 {
                     "messages": messages,
-                    "max_tokens": 500,
+                    "max_tokens": 1200 if expansive else 500,
                     "temperature": 0.5,
                 },
                 timeout=min(MODEL_REQUEST_TIMEOUT_SECONDS, remaining),
@@ -1096,7 +1265,7 @@ def chat_with_ai(prompt, deadline=None):
                 continue
             result = response.json()
             message = result["choices"][0]["message"]
-            answer = _format_spoken_reply(_extract_response_content(message))
+            answer = _extract_response_content(message)
             if answer:
                 return _publish_ai_reply(
                     answer, provider.name, chat_started_at, provider.name, model
@@ -1319,7 +1488,7 @@ def classify_tool_intent(command, deadline=None):
 
 def handle_system_command(command, confirmation_source="text", deadline=None):
     """Dispatch an utterance to a registered tool, requiring spoken confirmation."""
-    global pending_confirmation
+    global pending_confirmation, assistant_sleeping, VOICE_SPEED
 
     normalized = command.strip().lower().rstrip(" .,!?:;")
     if pending_confirmation is not None:
@@ -1347,6 +1516,77 @@ def handle_system_command(command, confirmation_source="text", deadline=None):
             speak("Cancelled.")
             return True
         speak("Please say yes or no to confirm the pending action.")
+        return True
+
+    if normalized in {
+        "clear the session",
+        "clear session",
+        "forget this chat",
+        "clear this chat",
+        "clear conversation",
+        "forget this conversation",
+    }:
+        save_chat_history([])
+        pending_confirmation = None
+        notify_gui("clear_history", confirmation=None)
+        speak("This conversation has been cleared.")
+        return True
+
+    if normalized in {
+        "what can you do",
+        "list my powers",
+        "what are your powers",
+        "list your abilities",
+    }:
+        grouped = enabled_power_descriptions()
+        answer = "Here are my currently enabled powers:\n" + "\n".join(
+            f"{category}: " + ", ".join(
+                tool["name"].replace("_", " ")
+                for tool in tool_registry.definitions()
+                if any(
+                    tool["description"] in power_description
+                    for power_description in descriptions
+                )
+            )
+            for category, descriptions in grouped.items()
+        )
+        speak(
+            "I can help with everyday questions, web search, computer controls, "
+            "maps, and email. The full list is on screen.",
+            display_text=answer,
+        )
+        return True
+
+    if normalized in {"stop", "stop speaking", "be quiet"}:
+        interrupt_speech()
+        notify_gui("idle")
+        return True
+
+    if normalized in {"go to sleep", "sleep", "go back to sleep"}:
+        assistant_sleeping = True
+        speak("Going back to sleep. Say Hey Jarvis when you need me.")
+        return True
+
+    new_speed = None
+    if normalized in {"talk faster", "speak faster", "faster"}:
+        new_speed = min(300, VOICE_SPEED + 20)
+    elif normalized in {"talk slower", "speak slower", "slower"}:
+        new_speed = max(80, VOICE_SPEED - 20)
+    if new_speed is not None:
+        VOICE_SPEED = new_speed
+        if tts_engine is not None:
+            tts_engine.setProperty("rate", VOICE_SPEED)
+        _save_voice_settings(voice_speed=VOICE_SPEED)
+        speak(f"I'll speak at {VOICE_SPEED} words per minute.")
+        return True
+
+    voice_match = re.fullmatch(r"change (?:your )?voice(?: to (.+))?", normalized)
+    if voice_match:
+        voice_name = voice_match.group(1)
+        if _change_voice(voice_name):
+            speak("I've changed my voice.")
+        else:
+            speak("I couldn't find another installed voice.")
         return True
 
     local_started_at = time.perf_counter()
@@ -1410,11 +1650,14 @@ def handle_system_command(command, confirmation_source="text", deadline=None):
 
 
 def _process_user_command(command, confirmation_source):
+    global current_turn_id
+    current_turn_id = uuid.uuid4().hex
     chat_history = load_chat_history()
     chat_history.append({
         "type": "processing",
         "user_command": command,
         "timestamp": datetime.now().strftime("%H:%M:%S"),
+        "turn_id": current_turn_id,
     })
     save_chat_history(chat_history)
     if confirmation_source == "text":
@@ -1433,12 +1676,16 @@ def _process_user_command(command, confirmation_source):
     print(f"🧠 Getting AI response for: {command}")
     response = chat_with_ai(command, deadline=current_turn_deadline)
     if response:
-        speak(response)
+        speak(
+            _spoken_version(command, response),
+            display_text=response,
+        )
         chat_history = load_chat_history()
         chat_history.append({
             "type": "idle",
             "ai_response": response,
             "timestamp": datetime.now().strftime("%H:%M:%S"),
+            "turn_id": current_turn_id,
         })
         save_chat_history(chat_history)
 
@@ -1539,6 +1786,7 @@ def main():
                     continue
                 current_command = pending_gui_command
                 pending_gui_command = None
+                assistant_sleeping = False
                 if current_command is None or current_command["source"] == "voice":
                     speak("Yes, how can I help you?")
                     current_command = None
@@ -1569,8 +1817,8 @@ def main():
                     conversation_timeout = 0
                     if source == "voice" and any(
                         word in command.lower()
-                        for word in ["exit", "quit", "stop", "bye", "sleep", "that's all",
-                                     "thank you", "goodbye", "go to sleep"]
+                        for word in ["exit", "quit", "bye", "that's all",
+                                     "thank you", "goodbye"]
                     ):
                         pending_confirmation = None
                         notify_gui("idle", confirmation=None)
@@ -1579,6 +1827,8 @@ def main():
                         continue
 
                     _process_user_command(command, source)
+                    if assistant_sleeping:
+                        conversation_active = False
                     if source == "text":
                         conversation_active = False
                 print("💤 Conversation ended")
