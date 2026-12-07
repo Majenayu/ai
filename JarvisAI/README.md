@@ -229,16 +229,29 @@ OpenStreetMap search/directions, and Gmail. Tools requiring confirmation must
 receive an aloud "yes"; typing yes is rejected. App control requires Windows
 and its packages from `requirements.txt`. Gmail setup is documented above.
 
-Open **Powers** in the HUD or Tk fallback to inspect Installed plugins, the
-1,000-entry Catalog, and redacted Activity. Plugin enablement and manifest
-settings are saved in `sunday_settings.json`; the global kill switch disables
-plugin execution. Reload plugins discovers a new plugin folder without
-restarting Sunday.
+The HUD has permanent HOME, AGENTS, POWERS, ACTIVITY, and SETTINGS navigation.
+The Powers view contains Installed plugins, the 1,000-entry Catalog, and
+redacted Activity. Plugin toggles update the live registry without reloading
+plugin code. The Tk fallback keeps a compact powers list with clickable
+on/off controls.
+
+Sunday is the main conversational assistant and routes tool requests to
+specialists (Echo, Chrono, Scout, Pilot, Forge, Aegis, Guardian, Radar, Ledger,
+Atlas, and Nova). Agent profiles live in `agents/<id>/agent.json`; plugin
+manifests can declare an owning agent and individual tools can override it.
+Agent and plugin enablement, voice choices, model preferences, and plugin
+settings are saved in `sunday_settings.json`. Reload plugins discovers added
+agent and plugin folders without restarting Sunday.
+
+Read [`docs/AGENTS.md`](docs/AGENTS.md) for agent profiles and
+[`docs/PLUGINS.md`](docs/PLUGINS.md) for plugin implementation. The global kill
+switch disables all plugin tools. Existing tool schemas, permissions, spoken
+confirmations, and untrusted-content restrictions apply to every agent.
 
 To scaffold a power for catalog IDs 49 and 50:
 
 ```powershell
-.\.venv\Scripts\python.exe -m sunday.plugins.new reminder --list-ids 49,50
+.\.venv\Scripts\python.exe -m sunday.plugins.new reminder --list-ids 49,50 --agent chrono
 ```
 
 IDs assigned to one plugin must come from the same catalog section. Follow

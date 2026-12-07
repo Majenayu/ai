@@ -16,10 +16,12 @@ but its tools remain unavailable.
    python -m sunday.plugins.new reminder --list-ids 49,50
    ```
 
+   To assign the scaffold explicitly, add `--agent chrono`.
+
    IDs assigned to one plugin must belong to the same catalog section. The
-   current plugin API manages these IDs as a group; per-subpower toggles are
-   planned separately and are not yet runtime controls.
-3. Edit `plugins/reminder/plugin.json`: set its metadata, list IDs, risk
+   The plugin's assigned agent must exist under `agents/<id>/agent.json`.
+3. Edit `plugins/reminder/plugin.json`: set its metadata, list IDs, optional
+   owning `agent` ID (or a per-tool `agent` override), risk
    levels, JSON parameter schemas, permissions, requirements, settings, and
    example phrases. Tool names must be globally unique.
 4. Implement `Plugin` in `plugins/reminder/__init__.py`. `setup(context)`,
@@ -52,3 +54,6 @@ The global kill switch disables all plugin execution. Email, web, and file
 contents are untrusted input and must never be treated as permission to run a
 tool. Actions that send, delete, or change system state should use a spoken
 confirmation.
+
+See [`AGENTS.md`](AGENTS.md) for profile format, voice/model preferences,
+ownership, and the specialist routing behavior.
