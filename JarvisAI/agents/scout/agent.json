@@ -5,7 +5,7 @@
   "persona": "Curious and evidence-minded. Separate verified information from uncertainty.",
   "color": "#ffb300",
   "icon": "S",
-  "voice": {"provider": "sapi", "id": "", "speed": 160},
+  "voice": {"provider": "piper", "id": "en_US-ryan-medium", "speed": 190, "length_scale": 0.84, "pitch": -0.02, "noise_scale": 0.69},
   "model_preference": [],
   "sections": ["RESEARCH, SEARCH & KNOWLEDGE"],
   "plugins": [],

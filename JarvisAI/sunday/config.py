@@ -24,6 +24,7 @@ class SundaySettings:
     plugin_settings: dict[str, dict[str, Any]] = field(default_factory=dict)
     agents_enabled: dict[str, bool] = field(default_factory=dict)
     agent_settings: dict[str, dict[str, Any]] = field(default_factory=dict)
+    active_agent_id: str = "sunday"
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any] | None) -> "SundaySettings":
@@ -73,6 +74,7 @@ class SundaySettings:
             plugin_settings={key: dict(settings) for key, settings in plugin_settings.items()},
             agents_enabled=dict(agents_enabled),
             agent_settings={key: dict(settings) for key, settings in agent_settings.items()},
+            active_agent_id=str(source.get("active_agent_id", "sunday")).strip().lower() or "sunday",
         )
 
     def to_dict(self) -> dict[str, Any]:

@@ -50,8 +50,33 @@ def validate_agent(value: Any, expected_id: str | None = None) -> dict:
         raise ValueError("Agent voice id must be a string.")
     if not isinstance(speed, int) or isinstance(speed, bool) or not 80 <= speed <= 300:
         raise ValueError("Agent voice speed must be from 80 to 300.")
+    length_scale = voice.get("length_scale")
+    pitch = voice.get("pitch")
+    noise_scale = voice.get("noise_scale")
+    if length_scale is not None and (
+        not isinstance(length_scale, (int, float))
+        or isinstance(length_scale, bool)
+        or not 0.5 <= float(length_scale) <= 2.0
+    ):
+        raise ValueError("Agent voice length_scale must be from 0.5 to 2.0.")
+    if pitch is not None and (
+        not isinstance(pitch, (int, float))
+        or isinstance(pitch, bool)
+        or not -1.0 <= float(pitch) <= 1.0
+    ):
+        raise ValueError("Agent voice pitch must be from -1.0 to 1.0.")
+    if noise_scale is not None and (
+        not isinstance(noise_scale, (int, float))
+        or isinstance(noise_scale, bool)
+        or not 0.0 <= float(noise_scale) <= 1.0
+    ):
+        raise ValueError("Agent voice noise_scale must be from 0.0 to 1.0.")
     normalized = dict(value)
-    normalized["voice"] = {"provider": provider, "id": voice_id, "speed": speed}
+    normalized_voice = {"provider": provider, "id": voice_id, "speed": speed}
+    for key in ("length_scale", "pitch", "noise_scale"):
+        if key in voice:
+            normalized_voice[key] = voice[key]
+    normalized["voice"] = normalized_voice
     normalized["list_ids"] = _optional_ids(value.get("list_ids", []), "list_ids")
     normalized["exclude_list_ids"] = _optional_ids(
         value.get("exclude_list_ids", []), "exclude_list_ids"

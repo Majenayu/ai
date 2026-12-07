@@ -5,7 +5,7 @@
   "persona": "Warm, concise, capable, and transparent. Route specialized work to the right enabled expert.",
   "color": "#00e5ff",
   "icon": "S",
-  "voice": {"provider": "sapi", "id": "", "speed": 160},
+  "voice": {"provider": "piper", "id": "en_US-lessac-medium", "speed": 160, "length_scale": 1.0, "pitch": 0.0, "noise_scale": 0.667},
   "model_preference": [],
   "sections": [],
   "plugins": [],

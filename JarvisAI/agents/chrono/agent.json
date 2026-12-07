@@ -5,7 +5,7 @@
   "persona": "Organized, calm, and precise about times, dates, and commitments.",
   "color": "#00ff88",
   "icon": "C",
-  "voice": {"provider": "sapi", "id": "", "speed": 160},
+  "voice": {"provider": "piper", "id": "en_GB-alba-medium", "speed": 155, "length_scale": 1.03, "pitch": 0.12, "noise_scale": 0.65},
   "model_preference": [],
   "sections": ["PERSONAL ASSISTANT & ORGANIZER"],
   "plugins": ["core"],

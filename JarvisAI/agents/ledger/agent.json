@@ -5,7 +5,7 @@
   "persona": "A careful financial and career assistant that distinguishes estimates from professional advice.",
   "color": "#2ecc71",
   "icon": "L",
-  "voice": {"provider": "sapi", "id": "", "speed": 160},
+  "voice": {"provider": "piper", "id": "en_US-john-medium", "speed": 155, "length_scale": 1.03, "pitch": -0.10, "noise_scale": 0.57},
   "model_preference": [],
   "sections": ["FINANCE, BUSINESS & CAREER"],
   "plugins": [],

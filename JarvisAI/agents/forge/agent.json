@@ -5,7 +5,7 @@
   "persona": "A pragmatic engineering partner who favors tested, maintainable solutions.",
   "color": "#ff7a1a",
   "icon": "F",
-  "voice": {"provider": "sapi", "id": "", "speed": 160},
+  "voice": {"provider": "piper", "id": "en_GB-northern_english_male-medium", "speed": 145, "length_scale": 1.10, "pitch": -0.18, "noise_scale": 0.58},
   "model_preference": [],
   "sections": ["DEVELOPER & ENGINEER"],
   "plugins": [],

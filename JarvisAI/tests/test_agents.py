@@ -12,6 +12,8 @@ from sunday.core import runtime
 from sunday.plugins.loader import PluginManager
 from sunday.plugins.new import create_plugin
 from sunday.plugins.registry import ToolError
+from sunday.voice.manager import AgentVoiceManager
+from sunday.plugins.manifest import PluginManifest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,6 +37,24 @@ class AgentManifestTests(unittest.TestCase):
             validate_agent(source)
         with self.assertRaisesRegex(ValueError, "does not match directory"):
             validate_agent(source | {"color": "#b388ff"}, "other")
+
+    def test_panel_manifest_validation_and_plugin_loader_panels(self):
+        source = json.loads(
+            (ROOT / "plugins" / "mail" / "plugin.json").read_text(encoding="utf-8")
+        )
+        manifest = PluginManifest.from_mapping(source)
+        self.assertTrue(manifest.panels)
+        self.assertIn("draft", {panel["id"] for panel in manifest.panels})
+        source["panels"][0]["type"] = "unknown"
+        with self.assertRaisesRegex(ValueError, "[Pp]anel.*type"):
+            PluginManifest.from_mapping(source)
+
+    def test_agent_profiles_have_distinct_piper_voice_ids(self):
+        agents, errors = load_agents(ROOT / "agents")
+        self.assertFalse(errors)
+        ids = [profile["voice"]["id"] for profile in agents.values()]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertTrue(all(profile["voice"]["provider"] == "piper" for profile in agents.values()))
 
 
 class AgentPluginIntegrationTests(unittest.TestCase):
@@ -130,6 +150,25 @@ class AgentRoutingTests(unittest.TestCase):
         search_intent = runtime.local_tool_intent("search the web for weather")
         self.assertEqual(runtime.tool_registry.get(time_intent[0]).agent_id, "chrono")
         self.assertEqual(runtime.tool_registry.get(search_intent[0]).agent_id, "scout")
+
+    def test_sticky_switch_phrase_forms_and_disabled_agent(self):
+        echo, request = runtime._parse_agent_switch("Echo")
+        self.assertEqual((echo, request), ("echo", ""))
+        echo, request = runtime._parse_agent_switch("switch to Echo")
+        self.assertEqual((echo, request), ("echo", ""))
+        echo, request = runtime._parse_agent_switch("Echo, read my mail")
+        self.assertEqual((echo, request), ("echo", "read my mail"))
+        sunday, request = runtime._parse_agent_switch("back to Sunday")
+        self.assertEqual((sunday, request), ("sunday", ""))
+
+    def test_voice_manager_resolves_and_caches_each_voice_separately(self):
+        with tempfile.TemporaryDirectory() as temp:
+            manager = AgentVoiceManager(temp)
+            echo = manager.resolve("echo", {"voice": {"provider": "piper", "id": "echo-voice", "speed": 170}})
+            scout = manager.resolve("scout", {"voice": {"provider": "piper", "id": "scout-voice", "speed": 190}})
+            self.assertNotEqual(echo["id"], scout["id"])
+            self.assertEqual(echo["speed"], 170)
+            self.assertIsNone(manager.load_piper("missing"))
 
     def test_specialist_prompt_contains_only_its_enabled_tools(self):
         tools = [

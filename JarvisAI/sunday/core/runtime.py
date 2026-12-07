@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 import builtins
 from sunday.plugins.loader import PluginManager
+from sunday.voice.manager import AgentVoiceManager
 from sunday.plugins.registry import ToolError, parse_intent
 from plugins.mail.actions import set_email_summarizer
 from sunday.config import SundayConfig
@@ -68,6 +69,7 @@ recognizer = None
 wakeword_model = None
 wakeword_model_name = None
 piper_voice = None
+agent_voice_manager = AgentVoiceManager(PIPER_DATA_DIR)
 plugin_manager = PluginManager(
     RUNTIME_DIR,
     context_options={
@@ -108,6 +110,10 @@ assistant_sleeping = False
 speech_display_text = None
 active_agent_id = "sunday"
 agent_memories = {}
+pending_agent_switch = None
+
+if CONFIG.settings.active_agent_id in plugin_manager.agents:
+    active_agent_id = CONFIG.settings.active_agent_id
 
 AI_FALLBACK_RESPONSE = "Sorry, I didn't get a reply. Please try again."
 _NOT_SET = object()
@@ -274,6 +280,7 @@ def remaining_turn_seconds(deadline):
 def _process_gui_control(command):
     global mic_muted, WAKE_WORD_THRESHOLD, CHIME_ENABLED, VOICE_SPEED
     global MIC_DEVICE_SETTING, selected_microphone, tool_registry, active_agent_id
+    global pending_confirmation
     command_type = command.get("type")
     if command_type == "stop_speech":
         interrupt_speech()
@@ -339,6 +346,10 @@ def _process_gui_control(command):
                 str(command.get("agent_id", "")), bool(command.get("enabled"))
             )
             tool_registry = plugin_manager.registry
+            disabled_id = str(command.get("agent_id", ""))
+            if not bool(command.get("enabled")) and active_agent_id == disabled_id:
+                active_agent_id = "sunday"
+                _save_active_agent("sunday")
             notify_gui("idle")
         except (KeyError, OSError, ValueError) as error:
             notify_gui("error", error=f"Could not update agent enablement: {error}")
@@ -357,6 +368,30 @@ def _process_gui_control(command):
             notify_gui("idle")
         except (OSError, ValueError) as error:
             notify_gui("error", error=f"Could not reload agent settings: {error}")
+        return
+    if command_type == "panel_action":
+        tool_name = str(command.get("tool", ""))
+        arguments = command.get("arguments", {})
+        tool = tool_registry.get(tool_name)
+        if tool is None:
+            notify_gui("error", error="That panel action is not registered.")
+            return
+        if not tool.requires_confirmation:
+            notify_gui("error", error="That panel action does not require confirmation.")
+            return
+        pending_confirmation = (
+            tool_name,
+            arguments if isinstance(arguments, dict) else {},
+            time.monotonic() + CONFIRMATION_TTL_SECONDS,
+        )
+        notify_gui(
+            "confirmation",
+            confirmation={
+                "action": tool_name,
+                "expires_at": time.time() + CONFIRMATION_TTL_SECONDS,
+            },
+        )
+        speak("Please say yes to complete this action, or no to cancel.")
         return
     if command_type == "preview_agent_voice":
         agent_id = str(command.get("agent_id", ""))
@@ -471,22 +506,13 @@ def init_tts():
 
 
 def init_piper_tts():
-    global piper_voice
-    model_path = PIPER_VOICE
-    if not os.path.isfile(model_path):
-        model_path = os.path.join(PIPER_DATA_DIR, f"{PIPER_VOICE}.onnx")
-    if not os.path.isfile(model_path):
-        print(f"Piper voice model not found at {model_path}; using SAPI fallback.")
-        return False
-    try:
-        from piper_tts.voice import PiperVoice
-
-        piper_voice = PiperVoice.load(model_path)
-        print("✅ Piper voice loaded and cached.")
+    """Initialize the default Piper model; agent voices load lazily on first use."""
+    voice = agent_voice_manager.load_piper(PIPER_VOICE)
+    if voice is not None:
+        print("✅ Default Piper voice loaded.")
         return True
-    except Exception as e:
-        print(f"Piper voice could not be loaded; using SAPI fallback: {e}")
-        return False
+    print("Piper voice model not found; using SAPI fallback.")
+    return False
 
 
 def _begin_speaking(text, display_text=None):
@@ -561,6 +587,14 @@ def speak(text, display_text=None):
         try:
             if voice_id and voice_provider == "sapi":
                 tts_engine.setProperty("voice", voice_id)
+            elif voice_provider == "piper":
+                voices = list(tts_engine.getProperty("voices") or [])
+                if voices:
+                    female = [item for item in voices if "zira" in item.name.casefold() or "female" in item.name.casefold()]
+                    male = [item for item in voices if "david" in item.name.casefold() or "male" in item.name.casefold()]
+                    fallback = (female if sum(ord(ch) for ch in active_agent_id) % 2 else male) or voices
+                    if fallback:
+                        tts_engine.setProperty("voice", fallback[0].id)
             tts_engine.setProperty("rate", voice_speed)
         except (AttributeError, RuntimeError, TypeError) as error:
             print(f"Could not select voice for {active_agent_id}: {error}")
@@ -590,24 +624,40 @@ def speak(text, display_text=None):
 
 def speak_piper(text):
     """Synthesize using the cached Piper model, then play the completed WAV."""
+    global piper_voice
     audio_path = None
     synthesis_started = time.monotonic()
     try:
+        profile = plugin_manager.agents.get(active_agent_id, {})
+        settings = plugin_manager.config.settings
+        resolved = agent_voice_manager.resolve(
+            active_agent_id,
+            profile,
+            settings.agent_settings.get(active_agent_id),
+        )
+        if resolved["provider"] != "piper":
+            return False
+        piper_voice = agent_voice_manager.load_piper(resolved["id"])
         if piper_voice is None:
             return False
 
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as audio_file:
             audio_path = audio_file.name
 
-        from piper_tts import SynthesisConfig
-
-        length_scale = max(0.5, min(2.0, 160 / VOICE_SPEED))
+        try:
+            from piper_tts import SynthesisConfig
+        except ImportError:
+            SynthesisConfig = None
+        length_scale = resolved["length_scale"]
         with wave.open(audio_path, "wb") as audio_file:
-            piper_voice.synthesize_wav(
-                text,
-                audio_file,
-                syn_config=SynthesisConfig(length_scale=length_scale),
-            )
+            if SynthesisConfig is not None:
+                piper_voice.synthesize_wav(
+                    text,
+                    audio_file,
+                    syn_config=SynthesisConfig(length_scale=length_scale),
+                )
+            else:
+                piper_voice.synthesize_wav(text, audio_file)
         timing_log("speech_synthesized", started_at=synthesis_started, detail="engine=piper")
         import winsound
 
@@ -1211,6 +1261,25 @@ def _save_voice_settings(**updates):
             pass
 
 
+def _save_active_agent(agent_id):
+    """Persist the sticky active specialist across restarts."""
+    settings = {}
+    try:
+        if os.path.isfile(SETTINGS_FILE):
+            with open(SETTINGS_FILE, "r", encoding="utf-8") as settings_file:
+                current = json.load(settings_file)
+                if isinstance(current, dict):
+                    settings.update(current)
+        settings["active_agent_id"] = agent_id
+        temporary = SETTINGS_FILE + ".tmp"
+        with open(temporary, "w", encoding="utf-8") as settings_file:
+            json.dump(settings, settings_file, indent=2)
+        os.replace(temporary, SETTINGS_FILE)
+        plugin_manager.config = SundayConfig.load(RUNTIME_DIR)
+    except (OSError, json.JSONDecodeError, ValueError) as error:
+        print(f"Could not save active agent: {error}")
+
+
 def _change_voice(requested_name=None):
     """Select a matching installed Windows voice or cycle to the next voice."""
     if tts_engine is None:
@@ -1696,14 +1765,75 @@ def _parse_agent_address(command):
     return None, command
 
 
+def _parse_agent_switch(command):
+    """Parse sticky switch phrases locally and return (agent_id, remaining request)."""
+    normalized = command.strip().lower().rstrip(" .!?")
+    if normalized in {"sunday", "back to sunday", "switch back", "switch to sunday",
+                      "talk to sunday"}:
+        return "sunday", ""
+    for agent_id, profile in plugin_manager.agents.items():
+        if agent_id == "sunday":
+            continue
+        name = profile["name"].casefold()
+        names = {agent_id.casefold(), name}
+        for alias in names:
+            patterns = (
+                rf"^{re.escape(alias)}$",
+                rf"^(?:switch\s+to|talk\s+to)\s+{re.escape(alias)}$",
+                rf"^ask\s+{re.escape(alias)}(?:\s*[,:\-]\s*|\s+)(.+)$",
+                rf"^{re.escape(alias)}(?:\s*[,:\-]\s*|\s+)(.+)$",
+                rf"^switch\s+to\s+{re.escape(alias)}(?:\s*[,:\-]\s*|\s+)(.+)$",
+                rf"^talk\s+to\s+{re.escape(alias)}(?:\s*[,:\-]\s*|\s+)(.+)$",
+            )
+            for index, pattern in enumerate(patterns):
+                match = re.fullmatch(pattern, normalized, re.IGNORECASE)
+                if match:
+                    request = match.group(1).strip() if match.lastindex else ""
+                    return agent_id, request
+    return None, command
+
+
+def _switch_active_agent(agent_id, say_greeting=True):
+    """Switch active agent, reject disabled profiles, and persist the choice."""
+    global active_agent_id
+    profile = plugin_manager.agents.get(agent_id)
+    if profile is None:
+        speak("That agent is not installed.")
+        return False
+    if not plugin_manager.config.settings.agents_enabled.get(
+        agent_id, profile["enabled"]
+    ):
+        speak(f"{profile['name']} is disabled.")
+        return False
+    active_agent_id = agent_id
+    _save_active_agent(agent_id)
+    notify_gui("idle", agent_id=agent_id)
+    if say_greeting:
+        speak(profile.get("greeting", f"{profile['name']} here."))
+    return True
+
+
 def handle_system_command(
     command, confirmation_source="text", deadline=None, agent_id=None
 ):
     """Dispatch an utterance to a registered tool, requiring spoken confirmation."""
     global pending_confirmation, assistant_sleeping, VOICE_SPEED, tool_registry
-    global active_agent_id
+    global active_agent_id, pending_agent_switch
 
     normalized = command.strip().lower().rstrip(" .,!?:;")
+    if pending_agent_switch is not None:
+        if normalized == "yes":
+            target = pending_agent_switch
+            pending_agent_switch = None
+            _switch_active_agent(target, say_greeting=True)
+            return True
+        if normalized in {"no", "cancel"}:
+            pending_agent_switch = None
+            speak("Okay, staying with the current agent.")
+            return True
+        pending_agent_switch = None
+        speak("Say yes to switch agents.")
+        return True
     if pending_confirmation is not None:
         tool_name, arguments, expires_at = pending_confirmation
         if time.monotonic() > expires_at:
@@ -1758,6 +1888,12 @@ def handle_system_command(
         notify_gui("clear_history", confirmation=None)
         agent_memories.clear()
         speak("This conversation has been cleared.")
+        return True
+
+    if normalized in {"who am i talking to", "who are you", "which agent", "which agent am i talking to"}:
+        profile = plugin_manager.agents.get(active_agent_id)
+        if profile:
+            speak(f"You are talking to {profile['name']}.")
         return True
 
     if normalized in {
@@ -1859,6 +1995,26 @@ def handle_system_command(
             speak("I couldn't find another installed voice.")
         return True
 
+    cross_agent_intent = local_tool_intent(command, agent_id=None)
+    if cross_agent_intent is not None:
+        cross_tool_name, _ = cross_agent_intent
+        cross_tool = tool_registry.get(cross_tool_name)
+        if cross_tool is not None and agent_id and cross_tool.agent_id != agent_id:
+            target = cross_tool.agent_id
+            target_profile = plugin_manager.agents.get(target)
+            if target_profile and plugin_manager.config.settings.agents_enabled.get(
+                target, target_profile["enabled"]
+            ):
+                pending_agent_switch = target
+                speak(
+                    f"That's {target_profile['name']}'s job. Switch to "
+                    f"{target_profile['name']}?",
+                    display_text=f"That's {target_profile['name']}'s job.",
+                )
+            else:
+                speak("That agent is disabled.")
+            return True
+
     local_started_at = time.perf_counter()
     local_intent = local_tool_intent(command, agent_id=agent_id)
     if local_intent is None:
@@ -1881,7 +2037,19 @@ def handle_system_command(
         print(f"Rejected unregistered tool intent: {tool_name}")
         return False
     if agent_id and tool.agent_id != agent_id:
-        speak(f"That power belongs to {tool.agent_id.title()}, not this agent.")
+        target = tool.agent_id
+        target_profile = plugin_manager.agents.get(target)
+        if target_profile and plugin_manager.config.settings.agents_enabled.get(
+            target, target_profile["enabled"]
+        ):
+            pending_agent_switch = target
+            speak(
+                f"That's {target_profile['name']}'s job. Switch to "
+                f"{target_profile['name']}?",
+                display_text=f"That's {target_profile['name']}'s job.",
+            )
+        else:
+            speak("That agent is disabled.")
         return True
     active_agent_id = tool.agent_id
     if tool.requires_confirmation:
@@ -1927,7 +2095,40 @@ def handle_system_command(
 
 def _process_user_command(command, confirmation_source):
     global current_turn_id, active_agent_id
-    agent_id, request = _parse_agent_address(command)
+    switch_agent_id, switch_request = _parse_agent_switch(command)
+    if switch_agent_id is not None:
+        if switch_agent_id != "sunday" and not plugin_manager.config.settings.agents_enabled.get(
+            switch_agent_id, plugin_manager.agents[switch_agent_id]["enabled"]
+        ):
+            active_agent_id = "sunday"
+            speak(f"{plugin_manager.agents[switch_agent_id]['name']} is disabled.")
+            return
+        active_agent_id = switch_agent_id
+        _save_active_agent(switch_agent_id)
+        if switch_request:
+            agent_id = switch_agent_id
+            request = switch_request
+            notify_gui("idle", agent_id=agent_id)
+        else:
+            agent_id = switch_agent_id
+            request = ""
+            speak(plugin_manager.agents[switch_agent_id].get(
+                "greeting", f"{plugin_manager.agents[switch_agent_id]['name']} here."
+            ))
+            return
+    else:
+        agent_id, request = _parse_agent_address(command)
+        if agent_id is None:
+            agent_id = active_agent_id
+        if agent_id != "sunday" and not plugin_manager.config.settings.agents_enabled.get(
+            agent_id, plugin_manager.agents[agent_id]["enabled"]
+        ):
+            active_agent_id = "sunday"
+            speak(f"{plugin_manager.agents[agent_id]['name']} is disabled.")
+            return
+        active_agent_id = agent_id
+        if agent_id == "sunday":
+            request = command
     if agent_id is None:
         agent_id = "sunday"
     if agent_id != "sunday" and not plugin_manager.config.settings.agents_enabled.get(

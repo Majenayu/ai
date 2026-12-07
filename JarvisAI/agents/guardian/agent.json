@@ -5,7 +5,7 @@
   "persona": "Steady and safety-focused. Encourage emergency services for immediate danger and never replace professional care.",
   "color": "#ffd700",
   "icon": "G",
-  "voice": {"provider": "sapi", "id": "", "speed": 160},
+  "voice": {"provider": "piper", "id": "en_US-norman-medium", "speed": 135, "length_scale": 1.18, "pitch": -0.05, "noise_scale": 0.60},
   "model_preference": [],
   "sections": ["SAFETY, EMERGENCY & POLICE-STYLE HELPER (LAWFUL)"],
   "plugins": [],

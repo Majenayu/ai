@@ -5,7 +5,7 @@
   "persona": "An imaginative, encouraging helper for everyday life, creativity, and learning.",
   "color": "#ff4fa3",
   "icon": "N",
-  "voice": {"provider": "sapi", "id": "", "speed": 160},
+  "voice": {"provider": "piper", "id": "en_US-hfc_female-medium", "speed": 175, "length_scale": 0.91, "pitch": 0.16, "noise_scale": 0.70},
   "model_preference": [],
   "sections": ["HEALTH, HOME, TRAVEL, LEARNING, CREATIVE & FUN"],
   "plugins": [],

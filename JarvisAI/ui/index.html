@@ -23,6 +23,8 @@
         <span id="connectionLabel">CONNECTING</span>
         <span class="topbar-divider"></span>
         <span id="modeLabel">VOICE MODE</span>
+        <span class="topbar-divider"></span>
+        <span class="active-agent-badge" id="activeAgentBadge">SUNDAY ACTIVE</span>
       </div>
       <div class="topbar-right">
         <span id="dateText">—</span>
@@ -309,6 +311,28 @@
       </div>
     </div>
     <div class="activity-list" id="activityList"></div>
+  </section>
+
+  <section class="manager-view workspace-view hidden" id="workspaceView" aria-label="Agent workspace">
+    <header class="workspace-header">
+      <div class="workspace-agent">
+        <span class="agent-avatar" id="workspaceAgentIcon">S</span>
+        <div>
+          <span class="eyebrow" id="workspaceStatus">ACTIVE</span>
+          <h2 id="workspaceAgentName">Sunday</h2>
+        </div>
+      </div>
+      <div class="workspace-actions">
+        <button class="button button-quiet" id="workspaceSundayButton">BACK TO SUNDAY</button>
+        <button class="button button-primary" id="workspaceMicButton">MIC</button>
+      </div>
+    </header>
+    <div class="workspace-reply" id="workspaceLastReply">Ready.</div>
+    <div class="workspace-grid" id="workspaceGrid"></div>
+    <form class="workspace-input" id="workspaceInputForm">
+      <input id="workspaceInput" type="text" placeholder="Ask this agent...">
+      <button class="button button-primary" type="submit">SEND</button>
+    </form>
   </section>
 
   <section class="manager-view agent-view hidden" id="agentsView" aria-label="Specialist agents">

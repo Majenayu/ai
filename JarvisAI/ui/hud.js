@@ -145,6 +145,7 @@
     );
     $("#agentsView").classList.toggle("hidden", page !== "agents");
     $("#activityView").classList.toggle("hidden", page !== "activity");
+    $("#workspaceView").classList.toggle("hidden", page !== "workspace");
     for (const button of document.querySelectorAll(".main-nav-button")) {
       button.classList.toggle(
         "active",
@@ -247,6 +248,16 @@
 
   function applyEvent(event) {
     if (!event || typeof event !== "object") return;
+    if (event.agent_id) {
+      const agent = agentProfiles.get(event.agent_id);
+      const badge = $("#activeAgentBadge");
+      badge.textContent = `${(agent?.name || event.agent_id).toUpperCase()} ACTIVE`;
+      badge.style.color = agent?.color || "#00e5ff";
+      document.documentElement.style.setProperty(
+        "--active-agent-color",
+        agent?.color || "#00e5ff",
+      );
+    }
     const eventTime = timestampSeconds(event.timestamp);
     if (typeof event.user_command === "string" && event.user_command.trim()) {
       timing.recognized = eventTime;
@@ -726,6 +737,10 @@
             icon: "◈", permissions: [], examples: ["What time is it?"],
             tools: [{ name: "get_time", description: "Tell the local time." }],
             settings: [],
+            panels: [
+              { id: "clock", title: "Local clock", type: "stat", size: "s", actions: [] },
+              { id: "date", title: "Today's date", type: "stat", size: "s", actions: [] },
+            ],
           },
           enabled: true, health: { status: "ok", message: "Ready" }, setting_values: {},
         },
@@ -738,9 +753,29 @@
             examples: ["Summarize my latest email"],
             tools: [{ name: "list_emails", description: "Read recent inbox messages." }],
             settings: [],
+            panels: [
+              { id: "inbox", title: "Inbox", type: "list", size: "l", actions: [] },
+              { id: "draft", title: "Draft reply", type: "form", size: "m", actions: [{ label: "Create draft", tool: "create_email_draft", risk: "safe" }] },
+            ],
           },
           enabled: true, health: { status: "missing_key", message: "OAuth credentials are not configured." },
           setting_values: {},
+        },
+        {
+          manifest: {
+            id: "apps", name: "Desktop Controls", version: "1.0.0",
+            category: "COMPUTER & SYSTEM CONTROL", list_ids: ["0301", "0303"],
+            agent: "pilot",
+            icon: "P", permissions: ["system"],
+            examples: ["Open Chrome"], tools: [{ name: "launch_app", description: "Open an app." }],
+            settings: [],
+            panels: [
+              { id: "apps", title: "Apps and windows", type: "list", size: "l", actions: [{ label: "Open Chrome", tool: "launch_app", risk: "safe" }] },
+              { id: "volume", title: "Volume", type: "stat", size: "s", actions: [{ label: "Mute", tool: "control_volume", risk: "safe" }] },
+              { id: "screenshots", title: "Screenshots", type: "gallery", size: "m", actions: [] },
+            ],
+          },
+          enabled: true, health: { status: "ok", message: "Ready" }, setting_values: {},
         },
         {
           manifest: {
@@ -751,6 +786,10 @@
             examples: ["Find a pharmacy nearby"],
             tools: [{ name: "find_nearby", description: "Find amenities near a place." }],
             settings: [],
+            panels: [
+              { id: "map", title: "Map", type: "map", size: "l", actions: [] },
+              { id: "nearby", title: "Nearby places", type: "list", size: "m", actions: [] },
+            ],
           },
           enabled: true, health: { status: "ok", message: "Ready" }, setting_values: {},
         },
@@ -1113,6 +1152,7 @@
       for (const voice of voiceOptions || []) {
         const option = element("option", "", voice.name);
         option.value = voice.id;
+        option.dataset.provider = voice.provider || "sapi";
         voiceSelect.append(option);
       }
       voiceSelect.value = agent.settings?.voice_id ?? agent.voice?.id ?? "";
@@ -1137,6 +1177,8 @@
       controls.append(modelLabel);
 
       const actions = element("div", "agent-card-actions");
+      const workspaceButton = element("button", "button button-primary", "WORKSPACE");
+      workspaceButton.addEventListener("click", () => openWorkspace(agent.id));
       const powersButton = element("button", "button button-quiet", "POWERS");
       powersButton.addEventListener("click", () => {
         selectedAgentFilter = agent.id;
@@ -1152,8 +1194,9 @@
       });
       const previewButton = element("button", "button button-quiet", "PREVIEW");
       previewButton.addEventListener("click", async () => {
+        const selected = voiceSelect.selectedOptions[0];
         const saved = await invoke("set_agent_settings", agent.id, {
-          voice_provider: "sapi",
+          voice_provider: selected?.dataset.provider || "piper",
           voice_id: voiceSelect.value,
         });
         if (saved) {
@@ -1164,8 +1207,9 @@
       const saveButton = element("button", "button button-primary", "SAVE");
       saveButton.addEventListener("click", async () => {
         const preference = modelSelect.value ? [modelSelect.value] : [];
+        const selected = voiceSelect.selectedOptions[0];
         const result = await invoke("set_agent_settings", agent.id, {
-          voice_provider: "sapi",
+          voice_provider: selected?.dataset.provider || "piper",
           voice_id: voiceSelect.value,
           model_preference: preference,
         });
@@ -1175,7 +1219,7 @@
           if (updated) renderAgents(updated, voiceOptions, modelOptions);
         }
       });
-      actions.append(powersButton, talkButton, previewButton, saveButton);
+      actions.append(workspaceButton, powersButton, talkButton, previewButton, saveButton);
       controls.append(actions);
       card.append(controls);
       container.append(card);
@@ -1192,6 +1236,120 @@
     select.value = selected;
     if (!container.childElementCount) {
       container.append(element("div", "empty-chat-subtitle", "No agent profiles loaded."));
+    }
+  }
+
+  async function openWorkspace(agentId) {
+    const profile = agentProfiles.get(agentId) || demoAgents().agents.find((item) => item.id === agentId);
+    if (!profile) return;
+    setPage("workspace");
+    const color = profile.color || "#00e5ff";
+    $("#workspaceView").style.setProperty("--workspace-color", color);
+    $("#workspaceAgentIcon").textContent = profile.icon || profile.name?.[0] || "A";
+    $("#workspaceAgentIcon").style.color = color;
+    $("#workspaceAgentIcon").style.borderColor = color;
+    $("#workspaceAgentName").textContent = profile.name;
+    $("#workspaceStatus").textContent = profile.enabled ? "ACTIVE" : "DISABLED";
+    $("#workspaceLastReply").textContent = profile.greeting || "Ready.";
+
+    let plugins = [];
+    if (demoMode) {
+      plugins = demoPowers().plugins.filter((item) =>
+        (item.manifest.agent || "sunday") === agentId
+      );
+      if (agentId === "forge") {
+        plugins = [{ manifest: { id: "notes", name: "Forge Notes", agent: "forge", icon: "N",
+          panels: [{ id: "notepad", title: "Notepad", type: "editor", size: "l", data_tool: "list_notes", actions: [{ label: "Save", tool: "save_note", risk: "safe" }] }] } }];
+      }
+    } else {
+      const snapshot = await invoke("get_powers");
+      plugins = (snapshot?.plugins || []).filter((item) =>
+        (item.manifest?.agent || "sunday") === agentId
+      );
+    }
+
+    const grid = $("#workspaceGrid");
+    grid.replaceChildren();
+    let panelCount = 0;
+    if (agentId === "sunday") {
+      panelCount = 1;
+      const shortcuts = element("article", "workspace-panel size-l");
+      shortcuts.append(element("h3", "", "AGENT SHORTCUTS"));
+      const body = element("div", "workspace-panel-body");
+      for (const [id, name] of [...agentProfiles].map(([id, item]) => [id, item.name])) {
+        if (id === "sunday") continue;
+        const button = element("button", "button button-quiet", name);
+        button.style.borderColor = agentProfiles.get(id)?.color || "#00e5ff";
+        button.addEventListener("click", () => openWorkspace(id));
+        body.append(button);
+      }
+      shortcuts.append(body);
+      grid.append(shortcuts);
+    }
+    for (const plugin of plugins) {
+      for (const panel of plugin.manifest.panels || []) {
+        panelCount += 1;
+        const card = element("article", `workspace-panel size-${panel.size || "m"}`);
+        card.dataset.panelType = panel.type;
+        card.append(element("h3", "", panel.title || panel.id));
+        const body = element("div", "workspace-panel-body");
+        if (panel.type === "editor") {
+          const editor = element("textarea");
+          editor.placeholder = "Write a note or code...";
+          body.append(editor);
+        } else if (panel.type === "form") {
+          for (const field of ["To", "Subject", "Body"]) {
+            const input = field === "Body" ? element("textarea") : element("input");
+            input.placeholder = field;
+            body.append(input);
+          }
+        } else if (panel.type === "map") {
+          body.append(element("div", "", "OpenStreetMap map · search and route tools"));
+        } else if (panel.type === "gallery") {
+          body.append(element("div", "", "No local screenshots yet."));
+        } else {
+          body.textContent = panel.type === "stat"
+            ? "Live value"
+            : panel.type === "list"
+              ? "No rows loaded"
+              : "Details will appear here.";
+        }
+        card.append(body);
+        if (panel.actions?.length) {
+          const actions = element("div", "workspace-panel-actions");
+          for (const action of panel.actions) {
+            const button = element("button", "button button-quiet", action.label);
+            button.addEventListener("click", async () => {
+              if (demoMode) {
+                showToast(`${profile.name}: ${action.label} (demo)`);
+                return;
+              }
+              const result = await invoke(
+                "run_panel_action",
+                plugin.manifest.id,
+                panel.id,
+                action.tool,
+                {},
+              );
+              if (result?.data?.confirmation_required) {
+                showToast("Voice confirmation is required.");
+              } else if (result) {
+                showToast(`${profile.name}: ${action.label} completed.`);
+              }
+            });
+            actions.append(button);
+          }
+          card.append(actions);
+        }
+        grid.append(card);
+      }
+    }
+    if (!panelCount) {
+      grid.append(element("div", "workspace-panel size-l"));
+      grid.lastElementChild.append(
+        element("h3", "", "COMING SOON"),
+        element("div", "workspace-panel-body", "Planned capabilities from list.txt will appear here as plugins are installed."),
+      );
     }
   }
 
@@ -1384,6 +1542,17 @@
     $("#restartButton").addEventListener("click", () => invoke("restart_assistant"));
     $("#powersButton").addEventListener("click", () => openPowers("installed"));
     $("#closePowersButton").addEventListener("click", () => setPage("home"));
+    $("#workspaceSundayButton").addEventListener("click", () => openWorkspace("sunday"));
+    $("#workspaceMicButton").addEventListener("click", () => invoke("activate_once"));
+    $("#workspaceInputForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const input = $("#workspaceInput");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      if (demoMode) showToast("Demo mode does not send commands.");
+      else invoke("send_text", text);
+    });
     $("#reloadAgentsButton").addEventListener("click", openAgents);
     for (const button of document.querySelectorAll(".main-nav-button")) {
       button.addEventListener("click", async () => {
@@ -1525,6 +1694,9 @@
       const demoPage = demoParams.get("page");
       if (demoPage === "agents") {
         await openAgents();
+      } else if (demoPage === "workspace") {
+        for (const agent of demoAgents().agents) agentProfiles.set(agent.id, agent);
+        await openWorkspace(demoParams.get("agent") || "sunday");
       } else if (demoPage === "activity") {
         await openPowers("activity");
         setPage("activity");

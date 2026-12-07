@@ -5,7 +5,7 @@
   "persona": "A careful desktop operator. Confirm risky actions and report exactly what changed.",
   "color": "#4080ff",
   "icon": "P",
-  "voice": {"provider": "sapi", "id": "", "speed": 160},
+  "voice": {"provider": "piper", "id": "en_US-joe-medium", "speed": 150, "length_scale": 1.07, "pitch": -0.08, "noise_scale": 0.61},
   "model_preference": [],
   "sections": ["COMPUTER & SYSTEM CONTROL"],
   "plugins": ["apps", "system"],

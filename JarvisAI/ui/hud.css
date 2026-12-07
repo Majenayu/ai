@@ -1506,6 +1506,116 @@ body[data-page="agents"] .command-dock {
 
 .activity-view .activity-list { margin-top: 10px; }
 
+.workspace-view {
+  --workspace-color: var(--cyan);
+  border-color: color-mix(in srgb, var(--workspace-color), transparent 72%);
+}
+
+.workspace-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 14px 16px 10px;
+}
+
+.workspace-agent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--workspace-color);
+}
+
+.workspace-agent h2 {
+  margin: 2px 0 0;
+  color: var(--workspace-color);
+  font-size: 23px;
+}
+
+.workspace-actions { display: flex; gap: 7px; }
+
+.active-agent-badge {
+  color: var(--cyan);
+  font: 700 9px/1 var(--display-font);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.workspace-reply {
+  min-height: 34px;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 16px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.workspace-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 360px;
+  overflow: auto;
+  padding: 12px;
+}
+
+.workspace-panel {
+  grid-column: span 4;
+  border: 1px solid color-mix(in srgb, var(--workspace-color), transparent 72%);
+  background: rgba(5, 17, 27, 0.84);
+  padding: 10px;
+}
+
+.workspace-panel.size-s { grid-column: span 3; }
+.workspace-panel.size-m { grid-column: span 4; }
+.workspace-panel.size-l { grid-column: span 8; }
+
+.workspace-panel h3 {
+  margin: 0 0 8px;
+  color: var(--workspace-color);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.workspace-panel-body {
+  min-height: 60px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.workspace-panel textarea,
+.workspace-panel input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #07111b;
+  color: var(--text);
+  font: 11px/1.5 monospace;
+}
+
+.workspace-panel textarea { min-height: 180px; resize: vertical; }
+
+.workspace-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.workspace-input {
+  display: flex;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 10px 12px;
+}
+
+.workspace-input input {
+  flex: 1;
+  border: 1px solid var(--line);
+  background: #07111b;
+  padding: 9px 10px;
+  color: var(--text);
+}
+
 .catalog-item {
   display: grid;
   grid-template-columns: 58px 1fr auto;

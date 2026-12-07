@@ -163,17 +163,24 @@ class HudBridge:
         return result
 
     def get_agent_voices(self):
-        """List installed Windows SAPI voices when the host supports them."""
+        """List installed Piper models and Windows SAPI voices."""
+        voices = []
+        voices_dir = self._powers().config.piper_data_dir
+        if voices_dir.is_dir():
+            voices.extend([
+                {"id": path.stem, "name": f"Piper {path.stem}", "provider": "piper"}
+                for path in sorted(voices_dir.glob("*.onnx"))
+            ])
         if os.name != "nt":
-            return {"voices": [], "error": "Windows SAPI voices are available on Windows."}
+            return {"voices": voices, "error": None if voices else "No local Piper voices are installed."}
         try:
             import pyttsx3
 
             engine = pyttsx3.init(driverName="sapi5")
-            voices = [
-                {"id": voice.id, "name": voice.name}
+            voices.extend([
+                {"id": voice.id, "name": voice.name, "provider": "sapi"}
                 for voice in engine.getProperty("voices") or []
-            ]
+            ])
             engine.stop()
             return {"voices": voices, "error": None}
         except (ImportError, RuntimeError, OSError) as error:
@@ -240,6 +247,62 @@ class HudBridge:
         self._power_activity_mtime = self._current_activity_mtime()
         self._send_backend({"type": "reload_plugins"})
         return result
+
+    def get_panel_data(self, plugin_id, panel_id, arguments=None):
+        """Read panel data through a declared safe data tool."""
+        manager = self._powers()
+        entry = manager.plugins.get(str(plugin_id))
+        if not entry:
+            raise KeyError(f"Plugin is not installed: {plugin_id}")
+        manifest = entry["manifest"]
+        panel = next((item for item in manifest.panels if item["id"] == panel_id), None)
+        if panel is None:
+            raise KeyError(f"Panel is not declared: {panel_id}")
+        tool_name = panel.get("data_tool")
+        if not tool_name:
+            return {"ok": True, "data": {}}
+        tool = manager.registry.get(tool_name)
+        if tool is None:
+            raise KeyError(f"Panel data tool is not registered: {tool_name}")
+        if tool.requires_confirmation:
+            raise PermissionError("Panel data tools cannot require confirmation.")
+        return manager.registry.run(
+            tool_name,
+            arguments if isinstance(arguments, dict) else {},
+            spoken_confirmation=False,
+        )
+
+    def run_panel_action(self, plugin_id, panel_id, tool_name, arguments=None):
+        """Route panel actions through the core plugin registry safety gate."""
+        manager = self._powers()
+        entry = manager.plugins.get(str(plugin_id))
+        if not entry:
+            raise KeyError(f"Plugin is not installed: {plugin_id}")
+        manifest = entry["manifest"]
+        panel = next((item for item in manifest.panels if item["id"] == panel_id), None)
+        if panel is None:
+            raise KeyError(f"Panel is not declared: {panel_id}")
+        action = next((item for item in panel["actions"] if item["tool"] == tool_name), None)
+        if action is None:
+            raise PermissionError("Panel action is not declared.")
+        tool = manager.registry.get(str(tool_name))
+        if tool is None:
+            raise KeyError(f"Tool is not registered: {tool_name}")
+        if tool.risk != action["risk"]:
+            raise PermissionError("Panel action risk differs from its tool declaration.")
+        if tool.requires_confirmation:
+            self._send_backend({
+                "type": "panel_action",
+                "tool": str(tool_name),
+                "arguments": arguments if isinstance(arguments, dict) else {},
+                "agent_id": tool.agent_id,
+            })
+            return {"ok": False, "speech": "Voice confirmation is required.", "data": {"confirmation_required": True}}
+        return manager.registry.run(
+            str(tool_name),
+            arguments if isinstance(arguments, dict) else {},
+            spoken_confirmation=False,
+        )
 
     def set_plugins_killed(self, disabled):
         result = self._powers().set_kill_switch(bool(disabled))

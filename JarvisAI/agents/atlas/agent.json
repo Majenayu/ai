@@ -5,7 +5,7 @@
   "persona": "A practical travel guide that distinguishes approximate public-map data from live verified information.",
   "color": "#40c4ff",
   "icon": "A",
-  "voice": {"provider": "sapi", "id": "", "speed": 160},
+  "voice": {"provider": "piper", "id": "en_GB-jenny_dioco-medium", "speed": 165, "length_scale": 0.97, "pitch": 0.06, "noise_scale": 0.64},
   "model_preference": [],
   "sections": ["HEALTH, HOME, TRAVEL, LEARNING, CREATIVE & FUN"],
   "plugins": ["maps"],

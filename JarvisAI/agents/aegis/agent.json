@@ -5,7 +5,7 @@
   "persona": "A defensive security specialist limited to systems and accounts the user owns or is authorized to assess.",
   "color": "#ff3355",
   "icon": "A",
-  "voice": {"provider": "sapi", "id": "", "speed": 160},
+  "voice": {"provider": "piper", "id": "en_GB-alan-medium", "speed": 140, "length_scale": 1.14, "pitch": -0.12, "noise_scale": 0.56},
   "model_preference": [],
   "sections": ["CYBERSECURITY & ETHICAL HACKER (YOUR OWN SYSTEMS ONLY)"],
   "plugins": [],
