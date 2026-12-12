@@ -1,0 +1,99 @@
+{
+  "id": "health_reminders",
+  "name": "Health & Wellbeing Reminders",
+  "version": "1.0.0",
+  "description": "Persistent medicine, hydration, posture/stretch, and 20-20-20 eye-care reminders.",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "agent": "chrono",
+  "list_ids": [82, 83, 84, 85],
+  "tools": [
+    {
+      "name": "medicine_reminder",
+      "description": "Schedule, log, or list daily medicine reminders.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["set", "taken", "list", "cancel"]},
+          "medicine": {"type": "string", "minLength": 1, "maxLength": 120},
+          "time_of_day": {"type": "string", "minLength": 4, "maxLength": 8},
+          "dosage": {"type": "string", "minLength": 1, "maxLength": 60}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["list my medicine reminders"]
+    },
+    {
+      "name": "water_reminder",
+      "description": "Start, stop, or log a recurring water-drinking reminder.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["start", "stop", "log", "status"]},
+          "interval_minutes": {"type": "integer", "minimum": 10, "maximum": 360},
+          "cups": {"type": "integer", "minimum": 1, "maximum": 20}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["remind me to drink water every hour"]
+    },
+    {
+      "name": "posture_reminder",
+      "description": "Start or stop a recurring stretch and posture reminder.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["start", "stop"]},
+          "interval_minutes": {"type": "integer", "minimum": 10, "maximum": 240}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["start posture reminders"]
+    },
+    {
+      "name": "eye_care_reminder",
+      "description": "Start or stop a 20-20-20 eye-care rest reminder every 20 minutes.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["start", "stop"]},
+          "interval_minutes": {"type": "integer", "minimum": 10, "maximum": 120}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["start eye care reminders"]
+    },
+    {
+      "name": "fire_health_alert",
+      "description": "Internal scheduler callback to announce and reschedule a health reminder.",
+      "parameters": {
+        "type": "object",
+        "properties": {"alert_id": {"type": "string", "minLength": 1, "maxLength": 64}},
+        "required": ["alert_id"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": []
+    }
+  ],
+  "permissions": ["notifications", "files"],
+  "requires": {"pip": [], "env": [], "os": []},
+  "settings": [],
+  "examples": ["list my medicine reminders", "start posture reminders", "start eye care reminders"],
+  "panels": [
+    {"id": "health-reminders", "title": "Health Reminders", "type": "list", "size": "m", "data_tool": "medicine_reminder", "refresh_seconds": 60, "actions": []}
+  ]
+}
