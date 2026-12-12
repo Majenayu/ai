@@ -1,0 +1,67 @@
+{
+  "id": "privacy",
+  "name": "Privacy, Profiles & Guest Helper",
+  "version": "1.0.0",
+  "description": "Safe guest Wi-Fi sharing, per-person profile isolation, and Privacy Switch that stops microphone capture completely.",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "agent": "chrono",
+  "list_ids": [98, 99, 100],
+  "tools": [
+    {
+      "name": "guest_wifi_helper",
+      "description": "Save or safely share the guest Wi-Fi network on screen without speaking the password aloud.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["set", "share"]},
+          "ssid": {"type": "string", "minLength": 1, "maxLength": 64},
+          "password": {"type": "string", "minLength": 0, "maxLength": 128}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["share guest wifi"]
+    },
+    {
+      "name": "voice_profile_manager",
+      "description": "Create, list, check, or switch isolated per-person profiles.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["create", "switch", "list", "current"]},
+          "profile_name": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["who is the current profile"]
+    },
+    {
+      "name": "privacy_switch",
+      "description": "Stop microphone capture completely on command, or check/resume listening.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["stop", "status", "resume"]}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["mic"],
+      "examples": ["stop listening", "turn on privacy switch"]
+    }
+  ],
+  "permissions": ["mic", "files"],
+  "requires": {"pip": [], "env": [], "os": []},
+  "settings": [],
+  "examples": ["share guest wifi", "who is the current profile", "turn on privacy switch"],
+  "panels": [
+    {"id": "privacy", "title": "Privacy & Profiles", "type": "detail", "size": "s", "data_tool": "voice_profile_manager", "refresh_seconds": 30, "actions": [{"label": "Privacy Stop Mic", "tool": "privacy_switch", "risk": "safe"}]}
+  ]
+}
