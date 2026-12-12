@@ -1,0 +1,103 @@
+{
+  "id": "personal_notes",
+  "name": "Personal Notes & Journal",
+  "version": "1.0.0",
+  "description": "Quick voice notes, tag/search, rambling-note cleanup, private daily journal, and on-this-day memory lane.",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "agent": "chrono",
+  "list_ids": [21, 22, 23, 24, 25],
+  "tools": [
+    {
+      "name": "take_voice_note",
+      "description": "Save a quick voice note as text with optional tags.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "content": {"type": "string", "minLength": 1, "maxLength": 10000},
+          "title": {"type": "string", "minLength": 1, "maxLength": 120},
+          "tags": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 40}, "maxItems": 20}
+        },
+        "required": ["content"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["take a quick note"]
+    },
+    {
+      "name": "search_notes",
+      "description": "Search saved personal notes by keyword or tag, or add tags to a note.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 200},
+          "tag": {"type": "string", "minLength": 1, "maxLength": 40},
+          "note_id": {"type": "string", "minLength": 1, "maxLength": 64},
+          "add_tags": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 40}, "maxItems": 10}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["search my personal notes"]
+    },
+    {
+      "name": "clean_note",
+      "description": "Turn a rambling note into a clean bulleted summary.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {"type": "string", "minLength": 1, "maxLength": 10000},
+          "note_id": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["clean up my last note"]
+    },
+    {
+      "name": "journal_entry",
+      "description": "Prompt a daily journal question or save a private journal entry.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["prompt", "write", "list"]},
+          "entry": {"type": "string", "minLength": 1, "maxLength": 10000},
+          "entry_date": {"type": "string", "minLength": 10, "maxLength": 10},
+          "mood": {"type": "string", "minLength": 1, "maxLength": 40}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["give me today's journal prompt"]
+    },
+    {
+      "name": "memory_lane",
+      "description": "Show what you wrote in your journal on this day in previous years.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reference_date": {"type": "string", "minLength": 10, "maxLength": 10}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["show my memory lane for today"]
+    }
+  ],
+  "permissions": ["files"],
+  "requires": {"pip": [], "env": [], "os": []},
+  "settings": [],
+  "examples": ["search my personal notes", "give me today's journal prompt", "show my memory lane for today"],
+  "panels": [
+    {"id": "personal-notes", "title": "Notes & Journal", "type": "list", "size": "m", "data_tool": "search_notes", "refresh_seconds": 30, "actions": []}
+  ]
+}
