@@ -1,0 +1,130 @@
+{
+  "id": "cooking",
+  "name": "Cooking & Meal Planning",
+  "version": "1.0.0",
+  "description": "Weekly meal planner, grocery list builder, step-by-step recipe reader, recipe scaler, fridge chef, and kitchen unit/temperature converter.",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "agent": "chrono",
+  "list_ids": [50, 51, 52, 53, 54, 55],
+  "tools": [
+    {
+      "name": "plan_weekly_meals",
+      "description": "Plan weekly meals from foods you like.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "favorites": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 120}, "maxItems": 20},
+          "diet": {"type": "string", "minLength": 1, "maxLength": 60}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["plan my meals for the week"]
+    },
+    {
+      "name": "build_grocery_list",
+      "description": "Build a grocery list from your current meal plan or dish list.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "dishes": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 120}, "maxItems": 20}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["build a grocery list from my meal plan"]
+    },
+    {
+      "name": "read_recipe_step",
+      "description": "Load a recipe and read steps aloud one at a time.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["load", "next", "prev", "repeat"]},
+          "title": {"type": "string", "minLength": 1, "maxLength": 120},
+          "steps": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 500}, "maxItems": 40}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["read the next recipe step"]
+    },
+    {
+      "name": "scale_recipe",
+      "description": "Scale recipe ingredient quantities for more or fewer servings.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "base_servings": {"type": "number", "minimum": 0.5, "maximum": 100},
+          "target_servings": {"type": "number", "minimum": 0.5, "maximum": 100},
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string", "minLength": 1, "maxLength": 80},
+                "amount": {"type": "number", "minimum": 0, "maximum": 100000},
+                "unit": {"type": "string", "minLength": 1, "maxLength": 30}
+              },
+              "required": ["name", "amount", "unit"],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 40
+          }
+        },
+        "required": ["base_servings", "target_servings", "ingredients"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["scale a 2-serving recipe for 6 people"]
+    },
+    {
+      "name": "fridge_chef",
+      "description": "Suggest dishes using ingredients you already have.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ingredients": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 60}, "minItems": 1, "maxItems": 30}
+        },
+        "required": ["ingredients"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["what can I cook with eggs, spinach, and cheese"]
+    },
+    {
+      "name": "convert_kitchen_units",
+      "description": "Convert cooking volumes, weights, and oven temperatures.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "value": {"type": "number", "minimum": -100, "maximum": 100000},
+          "from_unit": {"type": "string", "minLength": 1, "maxLength": 20},
+          "to_unit": {"type": "string", "minLength": 1, "maxLength": 20}
+        },
+        "required": ["value", "from_unit", "to_unit"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["convert 350 F to C"]
+    }
+  ],
+  "permissions": ["files"],
+  "requires": {"pip": [], "env": [], "os": []},
+  "settings": [],
+  "examples": ["plan my meals for the week", "build a grocery list from my meal plan", "read the next recipe step"],
+  "panels": [
+    {"id": "meals", "title": "Meal Plan & Kitchen", "type": "list", "size": "m", "data_tool": "build_grocery_list", "refresh_seconds": 60, "actions": []}
+  ]
+}
