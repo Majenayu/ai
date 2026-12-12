@@ -29,6 +29,7 @@ class Provider:
     endpoint: str
     models: tuple[str, ...]
     classifier_models: tuple[str, ...]
+    requires_key: bool = True
 
 
 class ProviderRouter:
@@ -54,6 +55,9 @@ class ProviderRouter:
                 "openrouter/free,google/gemma-4-26b-a4b-it:free",
             )
         )
+        ollama_host = env.get("OLLAMA_HOST", "http://127.0.0.1:11434").strip()
+        ollama_models = _csv(env.get("OLLAMA_MODEL", ""))
+        ollama_endpoint = f"{ollama_host.rstrip('/')}/v1/chat/completions"
         providers = (
             Provider(
                 "groq",
@@ -76,11 +80,19 @@ class ProviderRouter:
                 openrouter_models,
                 _csv(env.get("OPENROUTER_CLASSIFIER_MODELS", "")) or openrouter_models,
             ),
+            Provider(
+                "ollama",
+                "",
+                ollama_endpoint,
+                ollama_models,
+                ollama_models,
+                requires_key=False,
+            ),
         )
-        return cls(
-            providers,
-            _csv(env.get("PROVIDER_ORDER", "groq,gemini,openrouter")),
-        )
+        order = list(_csv(env.get("PROVIDER_ORDER", "groq,gemini,openrouter")))
+        if ollama_models and "ollama" not in [item.lower() for item in order]:
+            order.append("ollama")
+        return cls(providers, order)
 
     def candidates(self, task="chat", preference=None):
         """Return configured, keyed, non-cooled provider/model pairs in order."""
@@ -97,7 +109,7 @@ class ProviderRouter:
                 provider = self.providers.get(name.casefold())
                 if (
                     provider is not None
-                    and provider.api_key
+                    and (not provider.requires_key or provider.api_key)
                     and model in models_by_provider[name.casefold()]
                     and self.cooldowns.get(name.casefold(), 0) <= self.clock()
                     and (provider, model) not in selected
@@ -108,7 +120,7 @@ class ProviderRouter:
                 return
         for name in self.order:
             provider = self.providers.get(name)
-            if provider is None or not provider.api_key:
+            if provider is None or (provider.requires_key and not provider.api_key):
                 continue
             if self.cooldowns.get(name, 0) > self.clock():
                 continue
@@ -120,9 +132,10 @@ class ProviderRouter:
 
     def request(self, provider, model, payload, timeout):
         headers = {
-            "Authorization": f"Bearer {provider.api_key}",
             "Content-Type": "application/json",
         }
+        if provider.api_key:
+            headers["Authorization"] = f"Bearer {provider.api_key}"
         if provider.name == "openrouter":
             headers.update({
                 "HTTP-Referer": "https://github.com/Majenayu/ai",
@@ -169,7 +182,8 @@ class ProviderRouter:
         return tuple(
             name
             for name in self.order
-            if (provider := self.providers.get(name)) is not None and provider.api_key
+            if (provider := self.providers.get(name)) is not None
+            and (provider.api_key or (not provider.requires_key and bool(provider.models)))
         )
 
 

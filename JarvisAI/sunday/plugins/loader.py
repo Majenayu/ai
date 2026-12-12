@@ -231,6 +231,11 @@ class PluginManager:
                         raise ValueError("Plugin package must export a Plugin class.")
                     instance = plugin_class()
                     settings = self.config.settings.plugin_settings.get(plugin_id, {})
+                    ctx_options = {
+                        "active_profile": self.get_active_profile,
+                        "set_active_profile": self.set_active_profile,
+                        **self.context_options,
+                    }
                     context = PluginContext(
                         plugin_id,
                         self.storage_dir / plugin_id,
@@ -239,7 +244,7 @@ class PluginManager:
                         schedule=self._schedule,
                         cancel_job=self.scheduler.cancel,
                         logger=logging.getLogger(f"sunday.plugin.{plugin_id}"),
-                        **self.context_options,
+                        **ctx_options,
                     )
                     instance.setup(context)
                     health = (
@@ -471,6 +476,19 @@ class PluginManager:
         self.reload()
         health = self.plugins[plugin_id]["health"]
         return {"status": health.status, "message": health.message}
+
+    def get_active_profile(self) -> str:
+        return self.config.settings.active_profile_id
+
+    def set_active_profile(self, profile_id: str) -> str:
+        cleaned = re.sub(r"[^a-z0-9_-]", "_", str(profile_id).strip().lower())
+        if not cleaned:
+            raise ValueError("Profile ID must not be empty.")
+        values = self.config.settings.to_dict()
+        values["active_profile_id"] = cleaned
+        self.config.save_settings(values)
+        self.config = SundayConfig.load(self.base_dir)
+        return cleaned
 
     def set_kill_switch(self, disabled: bool) -> bool:
         settings = self.config.settings.to_dict()

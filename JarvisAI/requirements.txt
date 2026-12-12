@@ -16,3 +16,5 @@ sounddevice
 pillow
 pywebview
 psutil
+cryptography  # local AES/Fernet encryption for Document Vault (0092)
+holidays  # public holiday lookups for Holiday Checker (0078)

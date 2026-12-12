@@ -19,7 +19,7 @@ from pathlib import Path
 import builtins
 from sunday.plugins.loader import PluginManager
 from sunday.voice.manager import AgentVoiceManager
-from sunday.plugins.registry import ToolError, parse_intent
+from sunday.plugins.registry import ToolError, parse_intent, validate_arguments
 from plugins.mail.actions import set_email_summarizer
 from sunday.config import SundayConfig
 from sunday.logging_setup import configure_logging
@@ -70,11 +70,19 @@ wakeword_model = None
 wakeword_model_name = None
 piper_voice = None
 agent_voice_manager = AgentVoiceManager(PIPER_DATA_DIR)
+def _set_privacy_mute(muted):
+    global mic_muted
+    mic_muted = bool(muted)
+    notify_gui("idle", mic_muted=mic_muted)
+
+
 plugin_manager = PluginManager(
     RUNTIME_DIR,
     context_options={
         "speak": lambda text: speak(text),
         "notify": lambda event, payload: notify_gui(event, **payload),
+        "set_privacy_mute": _set_privacy_mute,
+        "is_privacy_muted": lambda: mic_muted,
     },
 )
 tool_registry = plugin_manager.registry
@@ -1677,8 +1685,20 @@ def classify_tool_intent(command, deadline=None, agent_id=None):
                     f"{response.status_code}, body {response.text[:300]}"
                 )
                 continue
-            content = response.json()["choices"][0]["message"]["content"]
-            intent = parse_intent(content, tool_registry)
+            message = response.json()["choices"][0]["message"]
+            tool_calls = message.get("tool_calls") or []
+            if tool_calls:
+                call = tool_calls[0].get("function", {})
+                selected_name = call.get("name")
+                raw_args = call.get("arguments", "{}")
+                parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+                tool_spec = tool_registry.get(selected_name) if isinstance(selected_name, str) else None
+                if tool_spec is None or not tool_spec.enabled:
+                    raise ToolError("Tool call selected an unavailable or disabled tool.")
+                intent = (tool_spec.name, validate_arguments(tool_spec.parameters, parsed_args))
+            else:
+                content = message.get("content", "")
+                intent = parse_intent(content, tool_registry)
             if (
                 intent[0] is not None
                 and agent_id is not None
@@ -2067,6 +2087,10 @@ def handle_system_command(
             prompt = f"send draft {arguments['draft_id']}"
         elif tool_name == "trash_email":
             prompt = f"move inbox email {arguments['email_number']} to Trash"
+        elif tool_name == "reschedule_meeting":
+            prompt = f"reschedule meeting {arguments.get('event_id', '')} and notify attendees"
+        elif tool_name == "send_invitation":
+            prompt = f"send invitations for {arguments.get('event_title', 'the event')}"
         else:
             prompt = {
                 "shutdown": "shut down this computer",
