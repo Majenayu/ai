@@ -1,0 +1,239 @@
+{
+  "id": "reminders",
+  "name": "Reminders, Alarms & Timers",
+  "version": "1.0.0",
+  "description": "Persistent time, location, recurring, bill, trial, deadline, and pickup reminders plus alarms, timers, and stopwatch.",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "agent": "chrono",
+  "list_ids": [6, 7, 8, 9, 10, 11, 12, 13, 45, 46, 47, 81],
+  "tools": [
+    {
+      "name": "set_time_reminder",
+      "description": "Set a reminder for an exact ISO date-time or relative minutes.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "message": {"type": "string", "minLength": 1, "maxLength": 300},
+          "at_iso": {"type": "string", "minLength": 1, "maxLength": 64},
+          "in_minutes": {"type": "number", "minimum": 0.01, "maximum": 525600}
+        },
+        "required": ["message"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["remind me at 5 pm to call mom"]
+    },
+    {
+      "name": "set_location_reminder",
+      "description": "Save a reminder triggered on arriving at or leaving a place.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "message": {"type": "string", "minLength": 1, "maxLength": 300},
+          "place": {"type": "string", "minLength": 1, "maxLength": 120},
+          "event": {"type": "string", "enum": ["arrive", "leave"]},
+          "check_only": {"type": "boolean"}
+        },
+        "required": ["place"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files", "location"],
+      "examples": ["remind me when I arrive at home to take the keys"]
+    },
+    {
+      "name": "set_recurring_reminder",
+      "description": "Create a daily, weekly, or monthly recurring reminder.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "message": {"type": "string", "minLength": 1, "maxLength": 300},
+          "interval": {"type": "string", "enum": ["daily", "weekly", "monthly"]},
+          "time_of_day": {"type": "string", "minLength": 4, "maxLength": 8}
+        },
+        "required": ["message", "interval"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["remind me daily at 09:00 to review my schedule"]
+    },
+    {
+      "name": "snooze_reminder",
+      "description": "Snooze the latest or a named reminder by N minutes.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reminder_id": {"type": "string", "minLength": 1, "maxLength": 64},
+          "minutes": {"type": "integer", "minimum": 1, "maximum": 1440}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["snooze my reminder"]
+    },
+    {
+      "name": "manage_alarm",
+      "description": "Set, list, or cancel alarms.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["set", "list", "cancel"]},
+          "time_str": {"type": "string", "minLength": 1, "maxLength": 32},
+          "label": {"type": "string", "minLength": 1, "maxLength": 120},
+          "alarm_id": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["list my alarms"]
+    },
+    {
+      "name": "gentle_wake_alarm",
+      "description": "Schedule a gentle wake alarm with gradual volume fade-in.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "time_str": {"type": "string", "minLength": 1, "maxLength": 32},
+          "label": {"type": "string", "minLength": 1, "maxLength": 120},
+          "fade_minutes": {"type": "integer", "minimum": 1, "maximum": 30}
+        },
+        "required": ["time_str"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["set a gentle wake alarm for 07:00"]
+    },
+    {
+      "name": "manage_timer",
+      "description": "Start, list, or cancel multiple named countdown timers.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["start", "list", "cancel"]},
+          "name": {"type": "string", "minLength": 1, "maxLength": 80},
+          "seconds": {"type": "number", "minimum": 1, "maximum": 86400}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["list active timers"]
+    },
+    {
+      "name": "stopwatch_action",
+      "description": "Start, lap, stop, or check a stopwatch.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["start", "lap", "stop", "status"]},
+          "label": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["start stopwatch"]
+    },
+    {
+      "name": "set_bill_reminder",
+      "description": "Track a bill due date and schedule an advance reminder.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bill_name": {"type": "string", "minLength": 1, "maxLength": 120},
+          "due_date": {"type": "string", "minLength": 8, "maxLength": 32},
+          "amount": {"type": "number", "minimum": 0, "maximum": 1000000},
+          "lead_days": {"type": "integer", "minimum": 0, "maximum": 60}
+        },
+        "required": ["bill_name", "due_date"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["remind me about my electric bill due 2026-12-20"]
+    },
+    {
+      "name": "set_trial_guard",
+      "description": "Schedule a reminder before a free trial converts to paid.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "service_name": {"type": "string", "minLength": 1, "maxLength": 120},
+          "end_date": {"type": "string", "minLength": 8, "maxLength": 32},
+          "lead_days": {"type": "integer", "minimum": 0, "maximum": 30}
+        },
+        "required": ["service_name", "end_date"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["watch my streaming free trial ending 2026-12-25"]
+    },
+    {
+      "name": "deadline_countdown",
+      "description": "Set or check countdowns to important deadlines.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["set", "check"]},
+          "title": {"type": "string", "minLength": 1, "maxLength": 120},
+          "target_date": {"type": "string", "minLength": 8, "maxLength": 32}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["check my deadlines"]
+    },
+    {
+      "name": "set_pickup_reminder",
+      "description": "Set a pickup reminder for kids, parcels, or laundry.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "item": {"type": "string", "minLength": 1, "maxLength": 200},
+          "at_iso": {"type": "string", "minLength": 1, "maxLength": 64},
+          "place": {"type": "string", "minLength": 1, "maxLength": 120}
+        },
+        "required": ["item", "at_iso"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["remind me to pick up the parcel at 4 pm"]
+    },
+    {
+      "name": "fire_reminder",
+      "description": "Internal scheduler callback that announces a due reminder, alarm, or timer.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reminder_id": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        "required": ["reminder_id"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": []
+    }
+  ],
+  "permissions": ["notifications", "files", "location"],
+  "requires": {"pip": [], "env": [], "os": []},
+  "settings": [],
+  "examples": ["list my alarms", "snooze my reminder", "check my deadlines"],
+  "panels": [
+    {"id": "timers", "title": "Alarms & Timers", "type": "timer", "size": "m", "data_tool": "manage_timer", "refresh_seconds": 5, "actions": []}
+  ]
+}
