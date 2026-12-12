@@ -1,0 +1,229 @@
+{
+  "id": "briefings",
+  "name": "Briefings, Routines & Planning",
+  "version": "1.0.0",
+  "description": "Morning/evening briefings (Open-Meteo), weekly/energy/party/anniversary planners, routines, Work Mode allowlist, Distraction Blocker, and confirmed invitations.",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "agent": "chrono",
+  "list_ids": [26, 27, 28, 32, 33, 34, 35, 48, 49, 64, 79],
+  "tools": [
+    {
+      "name": "morning_briefing",
+      "description": "Give a morning briefing with Open-Meteo weather, schedule, and priorities.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "latitude": {"type": "number", "minimum": -90, "maximum": 90},
+          "longitude": {"type": "number", "minimum": -180, "maximum": 180},
+          "location_name": {"type": "string", "minLength": 1, "maxLength": 120},
+          "schedule_items": {"type": "array", "items": {"type": "string", "maxLength": 200}, "maxItems": 20}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["network", "files"],
+      "examples": ["give me my morning briefing"]
+    },
+    {
+      "name": "evening_briefing",
+      "description": "Recap your day and preview tomorrow.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "completed": {"type": "array", "items": {"type": "string", "maxLength": 200}, "maxItems": 20},
+          "tomorrow": {"type": "array", "items": {"type": "string", "maxLength": 200}, "maxItems": 20}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["give me my evening briefing"]
+    },
+    {
+      "name": "weekly_planner",
+      "description": "Plan your week around goals and fixed events.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "goals": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "minItems": 1, "maxItems": 14},
+          "fixed_events": {"type": "array", "items": {"type": "string", "maxLength": 200}, "maxItems": 20}
+        },
+        "required": ["goals"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["plan my week"]
+    },
+    {
+      "name": "distraction_blocker",
+      "description": "Block distracting apps and sites during focus time while protecting allowed work apps.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["start", "stop", "status"]},
+          "duration_minutes": {"type": "integer", "minimum": 5, "maximum": 480},
+          "blocked_items": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 100}, "maxItems": 25}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["system", "files"],
+      "examples": ["start distraction blocker for 25 minutes"]
+    },
+    {
+      "name": "run_routine",
+      "description": "Save or run a named chain of routine steps.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["save", "run", "list"]},
+          "name": {"type": "string", "minLength": 1, "maxLength": 80},
+          "steps": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 20}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["run my good morning routine"]
+    },
+    {
+      "name": "start_work_mode",
+      "description": "Start work mode by opening allowlisted work apps (Chrome, VS Code, Terminal, Explorer, Notepad).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "apps": {
+            "type": "array",
+            "items": {"type": "string", "enum": ["chrome", "vscode", "terminal", "powershell", "explorer", "notepad"]},
+            "maxItems": 6
+          },
+          "dry_run": {"type": "boolean"}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["system", "files"],
+      "examples": ["start work mode"]
+    },
+    {
+      "name": "bedtime_routine",
+      "description": "Start a bedtime routine that dims screen brightness and silences notifications.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "dim_level": {"type": "integer", "minimum": 0, "maximum": 100},
+          "dry_run": {"type": "boolean"}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["system", "notifications", "files"],
+      "examples": ["start bedtime routine"]
+    },
+    {
+      "name": "plan_party",
+      "description": "Plan a party with guest list, tasks, and budget.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string", "minLength": 1, "maxLength": 120},
+          "event_date": {"type": "string", "minLength": 8, "maxLength": 32},
+          "budget": {"type": "number", "minimum": 0, "maximum": 1000000},
+          "guests": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 120}, "maxItems": 100},
+          "tasks": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 50}
+        },
+        "required": ["title"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["plan a birthday party"]
+    },
+    {
+      "name": "send_invitation",
+      "description": "Send invitations for an event and track replies. Requires spoken confirmation.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "event_title": {"type": "string", "minLength": 1, "maxLength": 120},
+          "guests": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 120}, "minItems": 1, "maxItems": 50},
+          "message": {"type": "string", "minLength": 1, "maxLength": 1000}
+        },
+        "required": ["event_title", "guests"],
+        "additionalProperties": false
+      },
+      "risk": "confirm",
+      "permissions": ["notifications", "files"],
+      "examples": ["send party invitations"]
+    },
+    {
+      "name": "track_invitation_rsvp",
+      "description": "Update or check RSVP replies for sent invitations.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "event_title": {"type": "string", "minLength": 1, "maxLength": 120},
+          "guest": {"type": "string", "minLength": 1, "maxLength": 120},
+          "status": {"type": "string", "enum": ["invited", "accepted", "declined", "maybe"]}
+        },
+        "required": ["event_title"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["check party RSVPs"]
+    },
+    {
+      "name": "energy_planner",
+      "description": "Schedule demanding tasks during your highest-energy hours.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "tasks": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 160}, "minItems": 1, "maxItems": 20},
+          "peak_hours": {"type": "array", "items": {"type": "string", "minLength": 4, "maxLength": 8}, "maxItems": 8}
+        },
+        "required": ["tasks"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["schedule my hard tasks for peak energy"]
+    },
+    {
+      "name": "plan_anniversary",
+      "description": "Plan surprises and ideas for an anniversary.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "person": {"type": "string", "minLength": 1, "maxLength": 120},
+          "anniversary_date": {"type": "string", "minLength": 8, "maxLength": 32},
+          "ideas": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 15},
+          "budget": {"type": "number", "minimum": 0, "maximum": 1000000}
+        },
+        "required": ["person", "anniversary_date"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["plan our anniversary"]
+    }
+  ],
+  "permissions": ["network", "system", "notifications", "files"],
+  "requires": {"pip": [], "env": [], "os": []},
+  "settings": [
+    {"key": "default_lat", "type": "number", "default": 12.9716, "label": "Default latitude for weather briefings"},
+    {"key": "default_lon", "type": "number", "default": 77.5946, "label": "Default longitude for weather briefings"}
+  ],
+  "examples": ["give me my morning briefing", "give me my evening briefing", "start work mode", "start bedtime routine"],
+  "panels": [
+    {"id": "briefing", "title": "Briefing & Focus", "type": "detail", "size": "m", "data_tool": "morning_briefing", "refresh_seconds": 300, "actions": []}
+  ]
+}
