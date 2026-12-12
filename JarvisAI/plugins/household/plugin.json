@@ -1,0 +1,207 @@
+{
+  "id": "household",
+  "name": "Household & Care",
+  "version": "1.0.0",
+  "description": "Laundry care, rotating chores, packing/moving/wardrobe planners, plant/pet/car/home care reminders, manual finder, and errand batcher.",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "agent": "chrono",
+  "list_ids": [56, 57, 58, 59, 60, 87, 88, 89, 90, 91, 93],
+  "tools": [
+    {
+      "name": "laundry_helper",
+      "description": "Explain laundry care labels and stain removal steps.",
+      "parameters": {
+        "type": "object",
+        "properties": {"topic": {"type": "string", "minLength": 1, "maxLength": 120}},
+        "required": ["topic"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["how do I remove a coffee stain"]
+    },
+    {
+      "name": "cleaning_planner",
+      "description": "Rotate household chores among family members.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["setup", "rotate", "list"]},
+          "chores": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 80}, "maxItems": 30},
+          "members": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 80}, "maxItems": 20}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["show this week's chore rotation"]
+    },
+    {
+      "name": "packing_helper",
+      "description": "Build a packing list for a trip based on weather and duration.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "destination": {"type": "string", "minLength": 1, "maxLength": 120},
+          "days": {"type": "integer", "minimum": 1, "maximum": 90},
+          "weather": {"type": "string", "enum": ["cold", "mild", "hot", "rainy"]},
+          "trip_type": {"type": "string", "enum": ["leisure", "business"]}
+        },
+        "required": ["destination"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["build a packing list for a 4 day business trip"]
+    },
+    {
+      "name": "move_planner",
+      "description": "Plan and track a house move step by step.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["init", "complete", "status"]},
+          "move_date": {"type": "string", "minLength": 8, "maxLength": 32},
+          "step": {"type": "string", "minLength": 1, "maxLength": 160}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["check my house move checklist"]
+    },
+    {
+      "name": "wardrobe_advisor",
+      "description": "Suggest outfits for the weather and occasion.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "temp_c": {"type": "number", "minimum": -50, "maximum": 60},
+          "rain": {"type": "boolean"},
+          "occasion": {"type": "string", "enum": ["casual", "work", "formal", "workout"]}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["what should I wear today"]
+    },
+    {
+      "name": "plant_carer",
+      "description": "Track plant watering schedules and check which plants need water.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["add", "water", "check"]},
+          "plant": {"type": "string", "minLength": 1, "maxLength": 100},
+          "interval_days": {"type": "integer", "minimum": 1, "maximum": 90}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files", "notifications"],
+      "examples": ["check which plants need water"]
+    },
+    {
+      "name": "pet_carer",
+      "description": "Track pet food, walks, and vet visits.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["add", "list"]},
+          "pet_name": {"type": "string", "minLength": 1, "maxLength": 80},
+          "task": {"type": "string", "minLength": 1, "maxLength": 160},
+          "due_date": {"type": "string", "minLength": 8, "maxLength": 32}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files", "notifications"],
+      "examples": ["check my pet care reminders"]
+    },
+    {
+      "name": "car_care_reminder",
+      "description": "Track car servicing and insurance renewals.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["add", "check"]},
+          "item": {"type": "string", "minLength": 1, "maxLength": 120},
+          "due_date": {"type": "string", "minLength": 8, "maxLength": 32}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files", "notifications"],
+      "examples": ["check car care reminders"]
+    },
+    {
+      "name": "home_maintenance_reminder",
+      "description": "Track home maintenance such as filters, pest control, and repairs.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["add", "check"]},
+          "task": {"type": "string", "minLength": 1, "maxLength": 120},
+          "due_date": {"type": "string", "minLength": 8, "maxLength": 32}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files", "notifications"],
+      "examples": ["check home maintenance reminders"]
+    },
+    {
+      "name": "manual_finder",
+      "description": "Save or look up user manuals for devices you own.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["find", "save"]},
+          "device": {"type": "string", "minLength": 1, "maxLength": 120},
+          "location": {"type": "string", "minLength": 1, "maxLength": 400}
+        },
+        "required": ["device"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["find the manual for my washing machine"]
+    },
+    {
+      "name": "errand_batcher",
+      "description": "Group errands into one efficient trip by stop or category.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "errands": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1, "maxLength": 160},
+            "minItems": 1,
+            "maxItems": 30
+          }
+        },
+        "required": ["errands"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["batch my errands for today"]
+    }
+  ],
+  "permissions": ["files", "notifications"],
+  "requires": {"pip": [], "env": [], "os": []},
+  "settings": [],
+  "examples": ["show this week's chore rotation", "what should I wear today", "check which plants need water"],
+  "panels": [
+    {"id": "household", "title": "Household Care", "type": "list", "size": "m", "data_tool": "cleaning_planner", "refresh_seconds": 60, "actions": []}
+  ]
+}
