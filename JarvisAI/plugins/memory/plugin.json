@@ -1,0 +1,192 @@
+{
+  "id": "memory",
+  "name": "Memory, Contacts & Vault",
+  "version": "1.0.0",
+  "description": "Birthdays, gift ideas, contacts, relationship/fact/item memory, password manager launcher, document expiry alerts, and encrypted Document Vault.",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "agent": "chrono",
+  "list_ids": [36, 37, 38, 39, 40, 41, 42, 43, 44, 92],
+  "tools": [
+    {
+      "name": "birthday_keeper",
+      "description": "Save, list, or check upcoming birthdays and anniversaries.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["add", "list", "upcoming"]},
+          "name": {"type": "string", "minLength": 1, "maxLength": 120},
+          "date_str": {"type": "string", "minLength": 5, "maxLength": 10},
+          "kind": {"type": "string", "enum": ["birthday", "anniversary"]}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["check upcoming birthdays"]
+    },
+    {
+      "name": "gift_advisor",
+      "description": "Suggest gifts based on someone's saved interests or preferences.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "person": {"type": "string", "minLength": 1, "maxLength": 120},
+          "interests": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 80}, "maxItems": 20},
+          "budget": {"type": "number", "minimum": 0, "maximum": 100000}
+        },
+        "required": ["person"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["suggest a gift for Alex"]
+    },
+    {
+      "name": "manage_contacts",
+      "description": "Save, find, or list personal contacts.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["save", "find", "list"]},
+          "name": {"type": "string", "minLength": 1, "maxLength": 120},
+          "phone": {"type": "string", "minLength": 3, "maxLength": 40},
+          "email": {"type": "string", "minLength": 3, "maxLength": 200},
+          "note": {"type": "string", "minLength": 1, "maxLength": 300}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["list my contacts"]
+    },
+    {
+      "name": "relationship_memory",
+      "description": "Save or recall how you know someone.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["save", "recall"]},
+          "person": {"type": "string", "minLength": 1, "maxLength": 120},
+          "relation": {"type": "string", "minLength": 1, "maxLength": 300}
+        },
+        "required": ["action", "person"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["how do I know Sam"]
+    },
+    {
+      "name": "fact_memory",
+      "description": "Remember or recall facts you asked Sunday to store.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["save", "recall", "list"]},
+          "key": {"type": "string", "minLength": 1, "maxLength": 120},
+          "value": {"type": "string", "minLength": 1, "maxLength": 1000}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["list my remembered facts"]
+    },
+    {
+      "name": "forget_memory",
+      "description": "Forget a stored fact or item location when told.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "key": {"type": "string", "minLength": 1, "maxLength": 120},
+          "kind": {"type": "string", "enum": ["fact", "item_location", "any"]}
+        },
+        "required": ["key"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["forget my locker code"]
+    },
+    {
+      "name": "item_location_memory",
+      "description": "Save or recall where you left an item.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["save", "recall"]},
+          "item": {"type": "string", "minLength": 1, "maxLength": 120},
+          "location": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        "required": ["action", "item"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["where did I put my keys"]
+    },
+    {
+      "name": "open_password_manager",
+      "description": "Open your password manager app without ever reading, storing, or speaking passwords.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "manager": {"type": "string", "enum": ["keepassxc", "bitwarden", "1password"]},
+          "dry_run": {"type": "boolean"}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["system"],
+      "examples": ["open my password manager"]
+    },
+    {
+      "name": "document_expiry_keeper",
+      "description": "Track ID, passport, or licence expiry dates and warn before they expire.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["add", "check"]},
+          "doc_name": {"type": "string", "minLength": 1, "maxLength": 120},
+          "expiry_date": {"type": "string", "minLength": 10, "maxLength": 10},
+          "lead_days": {"type": "integer", "minimum": 1, "maximum": 365}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files", "notifications"],
+      "examples": ["check my document expiry dates"]
+    },
+    {
+      "name": "document_vault",
+      "description": "Store and retrieve sensitive documents in an encrypted local vault using a user passphrase.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["store", "retrieve", "list", "delete"]},
+          "doc_name": {"type": "string", "minLength": 1, "maxLength": 120},
+          "content": {"type": "string", "minLength": 1, "maxLength": 50000},
+          "passphrase": {"type": "string", "minLength": 4, "maxLength": 200}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["list documents in my vault"]
+    }
+  ],
+  "permissions": ["files", "system", "notifications"],
+  "requires": {"pip": ["cryptography"], "env": [], "os": []},
+  "settings": [],
+  "examples": ["check upcoming birthdays", "list my contacts", "open my password manager", "check my document expiry dates"],
+  "panels": [
+    {"id": "memory", "title": "Personal Memory", "type": "list", "size": "m", "data_tool": "fact_memory", "refresh_seconds": 60, "actions": []}
+  ]
+}
