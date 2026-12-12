@@ -1,0 +1,89 @@
+{
+  "id": "habits",
+  "name": "Goals, Habits & Sleep",
+  "version": "1.0.0",
+  "description": "Long-term goal tracking, daily habit streaks, non-blocking Pomodoro sessions, and sleep-cycle bedtime recommendations.",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "agent": "chrono",
+  "list_ids": [29, 30, 31, 86],
+  "tools": [
+    {
+      "name": "manage_goals",
+      "description": "Create, update progress on, or list long-term goals.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["add", "progress", "list"]},
+          "title": {"type": "string", "minLength": 1, "maxLength": 160},
+          "target_date": {"type": "string", "minLength": 8, "maxLength": 32},
+          "percent": {"type": "integer", "minimum": 0, "maximum": 100}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["check my goals"]
+    },
+    {
+      "name": "track_habit",
+      "description": "Track daily habits and maintain consecutive-day streaks.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["add", "checkin", "list"]},
+          "name": {"type": "string", "minLength": 1, "maxLength": 120},
+          "checkin_date": {"type": "string", "minLength": 10, "maxLength": 10}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["check my habit streaks"]
+    },
+    {
+      "name": "pomodoro_timer",
+      "description": "Start, stop, or check a non-blocking Pomodoro focus session.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["start", "stop", "status", "phase_done"]},
+          "work_minutes": {"type": "integer", "minimum": 1, "maximum": 90},
+          "break_minutes": {"type": "integer", "minimum": 1, "maximum": 30},
+          "task": {"type": "string", "minLength": 1, "maxLength": 120},
+          "phase": {"type": "string", "enum": ["work", "break"]}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["notifications", "files"],
+      "examples": ["start a pomodoro session"]
+    },
+    {
+      "name": "sleep_coach",
+      "description": "Suggest optimal bedtimes based on your wake-up time and 90-minute sleep cycles.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "wake_time": {"type": "string", "minLength": 4, "maxLength": 8},
+          "fall_asleep_minutes": {"type": "integer", "minimum": 0, "maximum": 60}
+        },
+        "required": ["wake_time"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["when should I sleep if I wake up at 06:30"]
+    }
+  ],
+  "permissions": ["notifications", "files"],
+  "requires": {"pip": [], "env": [], "os": []},
+  "settings": [],
+  "examples": ["check my goals", "check my habit streaks", "start a pomodoro session"],
+  "panels": [
+    {"id": "habits", "title": "Habits & Streaks", "type": "list", "size": "m", "data_tool": "track_habit", "refresh_seconds": 60, "actions": []}
+  ]
+}
