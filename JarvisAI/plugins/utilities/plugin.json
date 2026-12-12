@@ -1,0 +1,272 @@
+{
+  "id": "utilities",
+  "name": "Everyday Utilities & Reference",
+  "version": "1.0.0",
+  "description": "Pros/cons weigher, random picker, daily quote/tip/word, etiquette, spelling, dictionary/thesaurus, unit & currency converters, timezone planner, calculators, and holidays.",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "agent": "chrono",
+  "list_ids": [61, 62, 63, 65, 66, 67, 68, 69, 70, 71, 73, 74, 75, 76, 77, 78, 94, 95],
+  "tools": [
+    {
+      "name": "pros_cons_weigher",
+      "description": "Weigh pros and cons for a decision.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "topic": {"type": "string", "minLength": 1, "maxLength": 160},
+          "pros": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 20},
+          "cons": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 20}
+        },
+        "required": ["topic"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["weigh pros and cons of remote work"]
+    },
+    {
+      "name": "random_picker",
+      "description": "Flip a coin, roll a die, or pick randomly from options.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {"type": "string", "enum": ["coin", "dice", "choice"]},
+          "options": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 120}, "maxItems": 50},
+          "sides": {"type": "integer", "minimum": 2, "maximum": 1000}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["flip a coin"]
+    },
+    {
+      "name": "daily_quote",
+      "description": "Share a motivating quote for today.",
+      "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["give me a daily quote"]
+    },
+    {
+      "name": "etiquette_advisor",
+      "description": "Advise on polite replies and everyday social customs.",
+      "parameters": {
+        "type": "object",
+        "properties": {"situation": {"type": "string", "minLength": 1, "maxLength": 200}},
+        "required": ["situation"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["how do I politely decline an invite"]
+    },
+    {
+      "name": "name_pronouncer",
+      "description": "Break down and speak how a name or word is pronounced.",
+      "parameters": {
+        "type": "object",
+        "properties": {"word": {"type": "string", "minLength": 1, "maxLength": 100}},
+        "required": ["word"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["how do you pronounce Siobhan"]
+    },
+    {
+      "name": "spelling_helper",
+      "description": "Spell any word letter by letter.",
+      "parameters": {
+        "type": "object",
+        "properties": {"word": {"type": "string", "minLength": 1, "maxLength": 100}},
+        "required": ["word"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["how do you spell rhythm"]
+    },
+    {
+      "name": "dictionary_lookup",
+      "description": "Define a word and give an example using the Free Dictionary API.",
+      "parameters": {
+        "type": "object",
+        "properties": {"word": {"type": "string", "minLength": 1, "maxLength": 80}},
+        "required": ["word"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["network"],
+      "examples": ["define serendipity"]
+    },
+    {
+      "name": "thesaurus_lookup",
+      "description": "Find synonyms and antonyms for a word.",
+      "parameters": {
+        "type": "object",
+        "properties": {"word": {"type": "string", "minLength": 1, "maxLength": 80}},
+        "required": ["word"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["network"],
+      "examples": ["give me synonyms for concise"]
+    },
+    {
+      "name": "unit_converter",
+      "description": "Convert lengths, weights, volumes, and temperatures.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "value": {"type": "number", "minimum": -1000000, "maximum": 1000000000},
+          "from_unit": {"type": "string", "minLength": 1, "maxLength": 20},
+          "to_unit": {"type": "string", "minLength": 1, "maxLength": 20}
+        },
+        "required": ["value", "from_unit", "to_unit"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["convert 10 km to miles"]
+    },
+    {
+      "name": "currency_converter",
+      "description": "Convert money at live rates via frankfurter.app (no API key).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "amount": {"type": "number", "minimum": 0, "maximum": 1000000000},
+          "from_currency": {"type": "string", "minLength": 3, "maxLength": 3},
+          "to_currency": {"type": "string", "minLength": 3, "maxLength": 3}
+        },
+        "required": ["amount", "from_currency", "to_currency"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["network"],
+      "examples": ["convert 100 USD to EUR"]
+    },
+    {
+      "name": "timezone_meeting_planner",
+      "description": "Find overlapping working hours across multiple IANA time zones.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "timezones": {"type": "array", "items": {"type": "string", "minLength": 2, "maxLength": 64}, "minItems": 2, "maxItems": 10},
+          "date_str": {"type": "string", "minLength": 10, "maxLength": 10}
+        },
+        "required": ["timezones"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["find a meeting time between America/New_York and Asia/Kolkata"]
+    },
+    {
+      "name": "voice_calculator",
+      "description": "Compute arithmetic and percentage expressions safely.",
+      "parameters": {
+        "type": "object",
+        "properties": {"expression": {"type": "string", "minLength": 1, "maxLength": 200}},
+        "required": ["expression"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["calculate 18 percent of 250"]
+    },
+    {
+      "name": "date_calculator",
+      "description": "Count days between two ISO dates.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "start_date": {"type": "string", "minLength": 10, "maxLength": 10},
+          "end_date": {"type": "string", "minLength": 10, "maxLength": 10}
+        },
+        "required": ["start_date", "end_date"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["how many days between 2026-12-12 and 2027-01-01"]
+    },
+    {
+      "name": "age_calculator",
+      "description": "Tell exact age in years, months, and days from a birth date.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "birth_date": {"type": "string", "minLength": 10, "maxLength": 10},
+          "as_of_date": {"type": "string", "minLength": 10, "maxLength": 10}
+        },
+        "required": ["birth_date"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["calculate age from 1995-05-12"]
+    },
+    {
+      "name": "tip_calculator",
+      "description": "Split a bill and calculate tips.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bill_amount": {"type": "number", "minimum": 0, "maximum": 1000000},
+          "tip_percent": {"type": "number", "minimum": 0, "maximum": 100},
+          "split_ways": {"type": "integer", "minimum": 1, "maximum": 100}
+        },
+        "required": ["bill_amount"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["split a 120 bill 3 ways with 15 percent tip"]
+    },
+    {
+      "name": "holiday_checker",
+      "description": "List public holidays for a country/region and year.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "country": {"type": "string", "minLength": 2, "maxLength": 4},
+          "year": {"type": "integer", "minimum": 1970, "maximum": 2100}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["check public holidays for US"]
+    },
+    {
+      "name": "daily_tip",
+      "description": "Teach one useful everyday tip.",
+      "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["give me today's tip"]
+    },
+    {
+      "name": "word_of_the_day",
+      "description": "Teach one new English word with definition and example.",
+      "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": [],
+      "examples": ["what is the word of the day"]
+    }
+  ],
+  "permissions": ["network", "files"],
+  "requires": {"pip": [], "env": [], "os": []},
+  "settings": [
+    {"key": "default_country", "type": "string", "default": "US", "label": "Default country code for public holidays"}
+  ],
+  "examples": ["flip a coin", "give me a daily quote", "give me today's tip", "what is the word of the day", "check public holidays for US"],
+  "panels": [
+    {"id": "utilities", "title": "Word & Quote", "type": "stat", "size": "s", "data_tool": "word_of_the_day", "refresh_seconds": 3600, "actions": []}
+  ]
+}
