@@ -1,0 +1,142 @@
+{
+  "id": "tasks",
+  "name": "Tasks, Lists & Chore Rewards",
+  "version": "1.0.0",
+  "description": "Voice to-do list, priority sorting, task breakdown, due-today reader, task rollover, shared shopping list, restock alerts, and kid chore points.",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "agent": "chrono",
+  "list_ids": [14, 15, 16, 17, 18, 19, 20, 97],
+  "tools": [
+    {
+      "name": "manage_todo",
+      "description": "Add, list, complete, or remove tasks on your to-do list.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["add", "list", "complete", "delete"]},
+          "title": {"type": "string", "minLength": 1, "maxLength": 200},
+          "priority": {"type": "string", "enum": ["high", "medium", "low"]},
+          "due_date": {"type": "string", "minLength": 8, "maxLength": 32},
+          "task_id": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["show my to do list"]
+    },
+    {
+      "name": "sort_tasks_by_priority",
+      "description": "Sort open tasks by priority and due date.",
+      "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["sort my tasks by priority"]
+    },
+    {
+      "name": "break_down_task",
+      "description": "Split a big task into smaller actionable steps.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string", "minLength": 1, "maxLength": 200},
+          "steps": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "minItems": 1, "maxItems": 15}
+        },
+        "required": ["title"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["break down my tax filing task"]
+    },
+    {
+      "name": "read_due_today",
+      "description": "Read out tasks that are due today or overdue.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "today_date": {"type": "string", "minLength": 8, "maxLength": 32}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["what tasks are due today"]
+    },
+    {
+      "name": "roll_unfinished_tasks",
+      "description": "Move unfinished tasks due today or earlier to tomorrow.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "today_date": {"type": "string", "minLength": 8, "maxLength": 32}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["roll unfinished tasks to tomorrow"]
+    },
+    {
+      "name": "manage_shopping_list",
+      "description": "Add, list, remove, or clear items on the shared shopping list.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["add", "list", "remove", "clear"]},
+          "item": {"type": "string", "minLength": 1, "maxLength": 120},
+          "quantity": {"type": "string", "minLength": 1, "maxLength": 40}
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["read my shopping list"]
+    },
+    {
+      "name": "note_restock",
+      "description": "Add an item to the shopping list when you say you ran out of it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "item": {"type": "string", "minLength": 1, "maxLength": 120}
+        },
+        "required": ["item"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["we ran out of milk"]
+    },
+    {
+      "name": "chore_reward_tracker",
+      "description": "Award, check, or redeem points for kids' finished chores.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "enum": ["award", "balance", "redeem"]},
+          "kid_name": {"type": "string", "minLength": 1, "maxLength": 80},
+          "chore": {"type": "string", "minLength": 1, "maxLength": 120},
+          "points": {"type": "integer", "minimum": 1, "maximum": 1000}
+        },
+        "required": ["action", "kid_name"],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": ["files"],
+      "examples": ["check Maya's chore points"]
+    }
+  ],
+  "permissions": ["files"],
+  "requires": {"pip": [], "env": [], "os": []},
+  "settings": [],
+  "examples": ["show my to do list", "what tasks are due today", "read my shopping list"],
+  "panels": [
+    {"id": "todo", "title": "To-Do List", "type": "list", "size": "m", "data_tool": "sort_tasks_by_priority", "refresh_seconds": 30, "actions": []}
+  ]
+}
