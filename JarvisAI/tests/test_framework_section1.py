@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import assistant1
 from providers import ProviderRouter
-from sunday.plugins import PluginContext, PluginResult, SkillPlugin, skill
+from sunday.plugins import PluginContext, PluginManager, PluginResult, SkillPlugin, skill
 
 
 class FrameworkSection1Tests(unittest.TestCase):
@@ -116,6 +116,19 @@ class FrameworkSection1Tests(unittest.TestCase):
         ):
             name, args = assistant1.classify_tool_intent("what time is it")
         self.assertEqual((name, args), ("get_time", {}))
+
+    def test_all_section_1_plugins_load_cleanly_and_cover_1_to_100(self):
+        manager = assistant1.plugin_manager
+        self.assertEqual(manager.load_errors, {})
+        catalog = manager.catalog(section="PERSONAL ASSISTANT & ORGANIZER")
+        self.assertEqual(len(catalog["items"]), 100)
+        self.assertTrue(all(item["status"] == "enabled" for item in catalog["items"]))
+        manager.set_enabled("utilities", False)
+        try:
+            self.assertFalse(manager.registry.get("voice_calculator").enabled)
+            self.assertTrue(manager.registry.get("manage_todo").enabled)
+        finally:
+            manager.set_enabled("utilities", True)
 
 
 if __name__ == "__main__":
