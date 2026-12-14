@@ -13,6 +13,7 @@ import sys
 import wave
 import queue
 import glob
+import socket
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -21,7 +22,7 @@ from sunday.plugins.loader import PluginManager
 from sunday.voice.manager import AgentVoiceManager
 from sunday.plugins.registry import ToolError, parse_intent, validate_arguments
 from plugins.mail.actions import set_email_summarizer
-from sunday.config import SundayConfig
+from sunday.config import SundayConfig, clamp_wake_word_threshold
 from sunday.logging_setup import configure_logging
 from sunday.voice.audio_devices import (
     calibrated_energy_threshold,
@@ -113,12 +114,15 @@ current_turn_deadline = None
 last_wake_word_at = None
 selected_microphone = None
 microphone_error = None
+startup_self_test = None
 current_turn_id = None
 assistant_sleeping = False
 speech_display_text = None
 active_agent_id = "sunday"
 agent_memories = {}
 pending_agent_switch = None
+_tts_lock = threading.Lock()
+_tts_agent_override = threading.local()
 
 if CONFIG.settings.active_agent_id in plugin_manager.agents:
     active_agent_id = CONFIG.settings.active_agent_id
@@ -221,6 +225,8 @@ def notify_gui(
                 'turn_id': current_turn_id,
                 'agent_id': agent_id or active_agent_id,
             }
+            if startup_self_test is not None:
+                status_data["self_test"] = startup_self_test
             if confirmation is not _NOT_SET:
                 status_data["confirmation"] = confirmation
             if user_command is not None:
@@ -306,17 +312,21 @@ def _process_gui_control(command):
             notify_gui("error", error="Invalid GUI settings payload.")
             return
         try:
-            WAKE_WORD_THRESHOLD = max(
-                0.05, min(0.99, float(settings.get("wake_word_threshold", WAKE_WORD_THRESHOLD)))
+            WAKE_WORD_THRESHOLD, was_clamped, warning = clamp_wake_word_threshold(
+                settings.get("wake_word_threshold", WAKE_WORD_THRESHOLD)
             )
+            if was_clamped and warning:
+                print(f"⚠️ {warning}")
             VOICE_SPEED = max(
                 80, min(300, int(settings.get("voice_speed", VOICE_SPEED)))
             )
             CHIME_ENABLED = bool(settings.get("chime_enabled", CHIME_ENABLED))
             if "mic_device" in settings:
-                MIC_DEVICE_SETTING = str(settings["mic_device"] or "").strip()
-                selected_microphone = None
-                microphone_reconfigure_event.set()
+                next_mic = str(settings["mic_device"] or "").strip()
+                if next_mic != MIC_DEVICE_SETTING:
+                    MIC_DEVICE_SETTING = next_mic
+                    selected_microphone = None
+                    microphone_reconfigure_event.set()
             if tts_engine is not None:
                 tts_engine.setProperty("rate", VOICE_SPEED)
             notify_gui("idle", mic_muted=mic_muted)
@@ -407,12 +417,7 @@ def _process_gui_control(command):
         if agent is None:
             notify_gui("error", error="That agent is not installed.")
             return
-        previous_agent = active_agent_id
-        try:
-            active_agent_id = agent_id
-            speak(agent.get("greeting", f"{agent['name']} here."))
-        finally:
-            active_agent_id = previous_agent
+        gui_command_queue.put({"type": "preview_agent_voice", "agent_id": agent_id})
         return
     gui_command_queue.put(command)
 
@@ -570,7 +575,7 @@ def interrupt_speech():
         process.terminate()
 
 
-def speak(text, display_text=None):
+def speak(text, display_text=None, agent_id=None):
     """Use cached local Piper first, then fall back to Windows SAPI."""
     global speech_display_text
     if not text or not text.strip():
@@ -582,51 +587,55 @@ def speak(text, display_text=None):
     clean_text = clean_text_for_tts(text)
     if not clean_text:
         return False
-    speech_cancel_event.clear()
-    speech_display_text = display_text or text
-    settings = plugin_manager.config.settings
-    agent = plugin_manager.agents.get(active_agent_id, {})
-    voice = dict(agent.get("voice", {}))
-    voice.update(settings.agent_settings.get(active_agent_id, {}))
-    voice_provider = voice.get("voice_provider", voice.get("provider", "piper"))
-    voice_id = voice.get("voice_id", voice.get("id", ""))
-    voice_speed = voice.get("voice_speed", voice.get("speed", VOICE_SPEED))
-    if tts_engine is not None:
-        try:
-            if voice_id and voice_provider == "sapi":
-                tts_engine.setProperty("voice", voice_id)
-            elif voice_provider == "piper":
-                voices = list(tts_engine.getProperty("voices") or [])
-                if voices:
-                    female = [item for item in voices if "zira" in item.name.casefold() or "female" in item.name.casefold()]
-                    male = [item for item in voices if "david" in item.name.casefold() or "male" in item.name.casefold()]
-                    fallback = (female if sum(ord(ch) for ch in active_agent_id) % 2 else male) or voices
-                    if fallback:
-                        tts_engine.setProperty("voice", fallback[0].id)
-            tts_engine.setProperty("rate", voice_speed)
-        except (AttributeError, RuntimeError, TypeError) as error:
-            print(f"Could not select voice for {active_agent_id}: {error}")
-    methods = (
-        (speak_pyttsx3, speak_powershell, speak_windows_sapi)
-        if voice_id and voice_provider == "sapi"
-        else (speak_piper, speak_pyttsx3, speak_powershell, speak_windows_sapi)
-    )
-    try:
-        for method in methods:
-            if method(clean_text):
-                return True
-            if speech_cancel_event.is_set():
-                return False
-    finally:
-        speech_display_text = None
+    with _tts_lock:
+        target_agent_id = agent_id or active_agent_id
+        _tts_agent_override.agent_id = target_agent_id
+        speech_cancel_event.clear()
+        speech_display_text = display_text or text
+        settings = plugin_manager.config.settings
+        agent = plugin_manager.agents.get(target_agent_id, {})
+        voice = dict(agent.get("voice", {}))
+        voice.update(settings.agent_settings.get(target_agent_id, {}))
+        voice_provider = voice.get("voice_provider", voice.get("provider", "piper"))
+        voice_id = voice.get("voice_id", voice.get("id", ""))
+        voice_speed = voice.get("voice_speed", voice.get("speed", VOICE_SPEED))
         if tts_engine is not None:
             try:
-                default_voice_id = CONFIG.settings.voice_id
-                if default_voice_id:
-                    tts_engine.setProperty("voice", default_voice_id)
-                tts_engine.setProperty("rate", VOICE_SPEED)
+                if voice_id and voice_provider == "sapi":
+                    tts_engine.setProperty("voice", voice_id)
+                elif voice_provider == "piper":
+                    voices = list(tts_engine.getProperty("voices") or [])
+                    if voices:
+                        female = [item for item in voices if "zira" in item.name.casefold() or "female" in item.name.casefold()]
+                        male = [item for item in voices if "david" in item.name.casefold() or "male" in item.name.casefold()]
+                        fallback = (female if sum(ord(ch) for ch in target_agent_id) % 2 else male) or voices
+                        if fallback:
+                            tts_engine.setProperty("voice", fallback[0].id)
+                tts_engine.setProperty("rate", voice_speed)
             except (AttributeError, RuntimeError, TypeError) as error:
-                print(f"Could not restore Sunday voice settings: {error}")
+                print(f"Could not select voice for {target_agent_id}: {error}")
+        methods = (
+            (speak_pyttsx3, speak_powershell, speak_windows_sapi)
+            if voice_id and voice_provider == "sapi"
+            else (speak_piper, speak_pyttsx3, speak_powershell, speak_windows_sapi)
+        )
+        try:
+            for method in methods:
+                if method(clean_text):
+                    return True
+                if speech_cancel_event.is_set():
+                    return False
+        finally:
+            _tts_agent_override.agent_id = None
+            speech_display_text = None
+            if tts_engine is not None:
+                try:
+                    default_voice_id = CONFIG.settings.voice_id
+                    if default_voice_id:
+                        tts_engine.setProperty("voice", default_voice_id)
+                    tts_engine.setProperty("rate", VOICE_SPEED)
+                except (AttributeError, RuntimeError, TypeError) as error:
+                    print(f"Could not restore Sunday voice settings: {error}")
     print("❌ All TTS methods failed")
     return False
 
@@ -636,12 +645,13 @@ def speak_piper(text):
     audio_path = None
     synthesis_started = time.monotonic()
     try:
-        profile = plugin_manager.agents.get(active_agent_id, {})
+        target_agent_id = getattr(_tts_agent_override, "agent_id", None) or active_agent_id
+        profile = plugin_manager.agents.get(target_agent_id, {})
         settings = plugin_manager.config.settings
         resolved = agent_voice_manager.resolve(
-            active_agent_id,
+            target_agent_id,
             profile,
-            settings.agent_settings.get(active_agent_id),
+            settings.agent_settings.get(target_agent_id),
         )
         if resolved["provider"] != "piper":
             return False
@@ -653,9 +663,12 @@ def speak_piper(text):
             audio_path = audio_file.name
 
         try:
-            from piper_tts import SynthesisConfig
+            from piper_tts.config import SynthesisConfig
         except ImportError:
-            SynthesisConfig = None
+            try:
+                from piper_tts import SynthesisConfig
+            except ImportError:
+                SynthesisConfig = None
         length_scale = resolved["length_scale"]
         with wave.open(audio_path, "wb") as audio_file:
             if SynthesisConfig is not None:
@@ -897,6 +910,12 @@ def listen_for_wake_word():
             if text:
                 pending_gui_command = {"source": "text", "text": text}
                 return True
+        if command.get("type") == "preview_agent_voice":
+            pending_gui_command = {
+                "source": "preview",
+                "agent_id": str(command.get("agent_id", "")),
+            }
+            return True
 
     if wakeword_model is None:
         print("❌ Local wake-word model is not initialized; use Activate once.")
@@ -934,6 +953,7 @@ def listen_for_wake_word():
                     command = gui_command_queue.get_nowait()
                     if command.get("type") == "activate_once":
                         pending_gui_command = {"source": "voice"}
+                        last_wake_word_at = time.monotonic()
                         detected = True
                         break
                     if command.get("type") == "send":
@@ -942,6 +962,13 @@ def listen_for_wake_word():
                             pending_gui_command = {"source": "text", "text": text}
                             detected = True
                             break
+                    if command.get("type") == "preview_agent_voice":
+                        pending_gui_command = {
+                            "source": "preview",
+                            "agent_id": str(command.get("agent_id", "")),
+                        }
+                        detected = True
+                        break
                 except queue.Empty:
                     pass
                 audio, overflowed = stream.read(input_blocksize)
@@ -965,7 +992,7 @@ def listen_for_wake_word():
                     )
                     notify_gui(
                         "listening",
-                        mic_level=max(0.0, min(1.0, rms / 4096.0)),
+                        mic_level=max(0.0, min(1.0, rms / 2048.0)),
                         record_event=False,
                     )
                     last_meter_update = now
@@ -1072,7 +1099,7 @@ def listen_for_command():
                 rms, _peak = pcm_rms_peak(data, sample_width)
                 notify_gui(
                     "listening",
-                    mic_level=max(0.0, min(1.0, rms / 4096.0)),
+                    mic_level=max(0.0, min(1.0, rms / 2048.0)),
                     record_event=False,
                 )
                 last_meter_update = now
@@ -2216,6 +2243,18 @@ def _process_user_command(command, confirmation_source):
         save_chat_history(chat_history)
 
 
+def _drain_duplicate_activate_once():
+    """Discard redundant queued activate_once events when voice capture is starting."""
+    kept = []
+    while True:
+        try:
+            item = gui_command_queue.get_nowait()
+        except queue.Empty:
+            break
+        if item.get("type") != "activate_once":
+            kept.append(item)
+    for item in kept:
+        gui_command_queue.put(item)
 def _next_gui_command():
     try:
         command = gui_command_queue.get_nowait()
@@ -2224,8 +2263,98 @@ def _next_gui_command():
     if command.get("type") == "send" and str(command.get("text", "")).strip():
         return {"source": "text", "text": str(command["text"]).strip()}
     if command.get("type") == "activate_once":
+        _drain_duplicate_activate_once()
         return {"source": "voice"}
+    if command.get("type") == "preview_agent_voice":
+        return {"source": "preview", "agent_id": str(command.get("agent_id", ""))}
     return None
+
+
+def _check_stt_endpoint(host: str = "www.google.com", port: int = 443, timeout: float = 2.0) -> tuple[bool, str]:
+    """Verify network reachability of the configured speech-to-text endpoint."""
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True, f"reachable ({host})"
+    except OSError as error:
+        return False, f"STT endpoint {host} unreachable: {error}"
+
+
+def run_startup_self_test(
+    *,
+    mic_ok: bool,
+    wake_ok: bool,
+    tts_ok: bool,
+    stt_ok: bool | None = None,
+) -> dict:
+    """Verify mic, wake model, STT, and TTS at startup and log the results."""
+    global startup_self_test
+    mic_detail = (
+        selected_microphone.name
+        if mic_ok and selected_microphone is not None
+        else (microphone_error or "Microphone initialization failed")
+    )
+    wake_detail = (
+        wakeword_model_name
+        if wake_ok and wakeword_model_name
+        else "Hey Jarvis wake-word model not loaded"
+    )
+    if stt_ok is None:
+        if not mic_ok:
+            resolved_stt_ok = False
+            stt_detail = "Microphone unavailable for speech recognition"
+        elif recognizer is None:
+            resolved_stt_ok = True
+            stt_detail = "mocked/deferred recognizer"
+        else:
+            host = "api.groq.com" if (USE_GROQ_STT and GROQ_API_KEY) else "www.google.com"
+            resolved_stt_ok, stt_detail = _check_stt_endpoint(host=host)
+            if resolved_stt_ok:
+                backend = f"Groq ({GROQ_STT_MODEL}) + Google" if (USE_GROQ_STT and GROQ_API_KEY) else "Google Speech Recognition"
+                stt_detail = f"{backend} ({stt_detail})"
+    else:
+        resolved_stt_ok = bool(stt_ok)
+        stt_detail = "OK" if resolved_stt_ok else "Speech-to-text unavailable"
+
+    has_piper = piper_voice is not None or PIPER_VOICE in agent_voice_manager._cache
+    tts_detail = (
+        f"Piper ({PIPER_VOICE})"
+        if has_piper
+        else ("Windows SAPI" if tts_engine is not None else "No Piper or SAPI voice initialized")
+    )
+    checks = {
+        "mic": {"ok": bool(mic_ok), "detail": mic_detail},
+        "wake_model": {"ok": bool(wake_ok), "detail": wake_detail},
+        "stt": {"ok": bool(resolved_stt_ok), "detail": stt_detail},
+        "tts": {"ok": bool(tts_ok), "detail": tts_detail},
+    }
+    labels = {
+        "mic": "mic",
+        "wake_model": "wake model",
+        "stt": "STT",
+        "tts": "TTS",
+    }
+    failed = []
+    for key, label in labels.items():
+        item = checks[key]
+        status = "OK" if item["ok"] else "FAILED"
+        print(f"[self-test] {label} {status}: {item['detail']}")
+        if not item["ok"]:
+            failed.append(f"{label}: {item['detail']}")
+
+    all_ok = not failed
+    summary = " | ".join(
+        f"{label} {'OK' if checks[key]['ok'] else 'FAILED'}"
+        for key, label in labels.items()
+    )
+    print(f"[self-test] {summary}")
+    startup_self_test = {
+        "ok": all_ok,
+        "checks": checks,
+        "failed": failed,
+        "summary": summary,
+        "message": " · ".join(failed) if failed else summary,
+    }
+    return startup_self_test
 
 
 # === MAIN LOOP ===
@@ -2238,11 +2367,21 @@ def main():
 
     threading.Thread(target=_gui_command_listener, daemon=True).start()
 
-    if not init_tts():
+    sapi_ok = init_tts()
+    if not sapi_ok:
         print("⚠️ Windows SAPI initialization failed; Piper will still be attempted.")
-    init_piper_tts()
+    piper_ok = init_piper_tts()
+    tts_ok = bool(piper_ok or sapi_ok)
 
-    if not init_speech_recognition():
+    mic_ok = init_speech_recognition()
+    wake_ok = init_wake_word() if mic_ok else False
+    self_test = run_startup_self_test(
+        mic_ok=mic_ok,
+        wake_ok=wake_ok,
+        tts_ok=tts_ok,
+    )
+
+    if not mic_ok:
         print("❌ Speech recognition initialization failed")
         notify_gui(
             "error",
@@ -2254,7 +2393,7 @@ def main():
         )
         return
 
-    if not init_wake_word():
+    if not wake_ok:
         notify_gui(
             "error",
             error="The local Hey Jarvis wake-word engine could not initialize.",
@@ -2279,6 +2418,12 @@ def main():
         plugin_manager.close()
         return
 
+    if not self_test["ok"]:
+        notify_gui(
+            "error",
+            error=f"Startup self-test failed: {self_test['message']}",
+        )
+
     initial_message = f"Sunday assistant is now online in {current_mode} mode."
     speak(initial_message)
     notify_gui("idle", ai_response=initial_message, mode=current_mode, mic_muted=mic_muted)
@@ -2290,6 +2435,13 @@ def main():
                     current_command = _next_gui_command()
                     if current_command and current_command["source"] == "text":
                         _process_user_command(current_command["text"], "text")
+                    elif current_command and current_command["source"] == "preview":
+                        preview_agent = plugin_manager.agents.get(current_command["agent_id"])
+                        if preview_agent:
+                            speak(
+                                preview_agent.get("greeting", f"{preview_agent['name']} here."),
+                                agent_id=current_command["agent_id"],
+                            )
                     else:
                         time.sleep(0.05)
                     continue
@@ -2313,9 +2465,20 @@ def main():
                     continue
                 current_command = pending_gui_command
                 pending_gui_command = None
+                if current_command and current_command["source"] == "preview":
+                    preview_agent = plugin_manager.agents.get(current_command["agent_id"])
+                    if preview_agent:
+                        speak(
+                            preview_agent.get("greeting", f"{preview_agent['name']} here."),
+                            agent_id=current_command["agent_id"],
+                        )
+                    continue
                 assistant_sleeping = False
                 if current_command is None or current_command["source"] == "voice":
+                    _drain_duplicate_activate_once()
+                    play_ack_chime()
                     speak("Yes, how can I help you?")
+                    _drain_duplicate_activate_once()
                     current_command = None
 
                 conversation_timeout = 0
@@ -2323,9 +2486,22 @@ def main():
                 while conversation_active and conversation_timeout < 2:
                     if current_command is None:
                         current_command = _next_gui_command()
-                    if current_command is None:
+                    if current_command is None or current_command["source"] == "voice":
+                        if current_command is not None:
+                            _drain_duplicate_activate_once()
+                            play_ack_chime()
+                            current_command = None
                         command = listen_for_command()
                         source = "voice"
+                    elif current_command["source"] == "preview":
+                        preview_agent = plugin_manager.agents.get(current_command["agent_id"])
+                        current_command = None
+                        if preview_agent:
+                            speak(
+                                preview_agent.get("greeting", f"{preview_agent['name']} here."),
+                                agent_id=preview_agent["id"],
+                            )
+                        continue
                     else:
                         source = current_command["source"]
                         command = current_command.get("text")

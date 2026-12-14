@@ -19,13 +19,13 @@ if not exist ".env" copy ".env.example" ".env" >nul
 
 if not exist "voices\en_US-lessac-medium.onnx" (
     echo Downloading Piper voice...
-    ".venv\Scripts\python.exe" -m piper.download_voices --data-dir voices en_US-lessac-medium
+    ".venv\Scripts\python.exe" -m piper_tts.download_voices --download-dir voices en_US-lessac-medium
 )
 
-findstr /r /c:"^OPENROUTER_API_KEY=[^ ]" ".env" >nul
+".venv\Scripts\python.exe" -c "import sys; from dotenv import dotenv_values; vals = dotenv_values('.env'); q = chr(34) + chr(39) + ' '; has_key = any(str(vals.get(k) or '').strip(q) for k in ('GROQ_API_KEY', 'GEMINI_API_KEY', 'OPENROUTER_API_KEY')); sys.exit(0 if has_key else 1)"
 if errorlevel 1 (
     echo.
-    echo WARNING: OPENROUTER_API_KEY is empty in .env. Sunday will start but cannot answer chat questions.
+    echo WARNING: No AI provider key ^(GROQ_API_KEY, GEMINI_API_KEY, or OPENROUTER_API_KEY^) is set in .env. Sunday will start but cannot answer chat questions.
     echo Opening .env so you can paste your key. Save it, then close Notepad.
     notepad ".env"
 )

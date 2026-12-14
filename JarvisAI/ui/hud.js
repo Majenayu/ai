@@ -396,8 +396,14 @@
       $("#confirmationCard").classList.add("hidden");
     }
 
-    const errorText = status.error || (nextAction === "offline" ? "Sunday is offline." : "");
-    if (errorText && (nextAction === "error" || nextAction === "offline")) {
+    const selfTestFailures = Array.isArray(status.self_test?.failed)
+      ? status.self_test.failed
+      : [];
+    const selfTestError = selfTestFailures.length
+      ? `Audio self-test failed: ${status.self_test.message || selfTestFailures.join(", ")}`
+      : "";
+    const errorText = status.error || selfTestError || (nextAction === "offline" ? "Sunday is offline." : "");
+    if (errorText && (nextAction === "error" || nextAction === "offline" || selfTestError)) {
       $("#errorCard").classList.remove("hidden");
       $("#errorText").textContent = errorText;
     } else {
@@ -661,9 +667,53 @@
     }
   }
 
+  function clampWakeThreshold(value) {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) {
+      return { value: 0.5, clamped: true, warning: "Invalid wake-word threshold; reset to 0.50." };
+    }
+    const clamped = Math.round(Math.max(0.1, Math.min(0.8, numeric)) * 100) / 100;
+    if (numeric < 0.1) {
+      return {
+        value: clamped,
+        clamped: true,
+        warning: `Threshold ${numeric.toFixed(2)} is too low and causes false triggers; clamped to ${clamped.toFixed(2)}.`,
+      };
+    }
+    if (numeric > 0.8) {
+      return {
+        value: clamped,
+        clamped: true,
+        warning: `Threshold ${numeric.toFixed(2)} is too high for Hey Jarvis to trigger; clamped to ${clamped.toFixed(2)}.`,
+      };
+    }
+    return { value: clamped, clamped: false, warning: "" };
+  }
+
+  function showThresholdWarning(warningText) {
+    const node = $("#thresholdWarning");
+    if (!node) return;
+    if (warningText) {
+      node.textContent = warningText;
+      node.classList.remove("hidden");
+    } else {
+      node.textContent = "";
+      node.classList.add("hidden");
+    }
+  }
+
   function updateSettingsForm() {
-    $("#thresholdSetting").value = settings.wake_word_threshold;
-    $("#thresholdValue").textContent = Number(settings.wake_word_threshold).toFixed(2);
+    const check = clampWakeThreshold(settings.wake_word_threshold);
+    settings.wake_word_threshold = check.value;
+    $("#thresholdSetting").value = check.value;
+    $("#thresholdValue").textContent = Number(check.value).toFixed(2);
+    showThresholdWarning(
+      check.clamped
+        ? check.warning
+        : check.value >= 0.75
+          ? "High threshold (> 0.75) may miss softer 'Hey Jarvis' wake phrases."
+          : "",
+    );
     $("#speedSetting").value = settings.voice_speed;
     $("#speedValue").textContent = settings.voice_speed;
     $("#micDeviceSetting").value = settings.mic_device || "";
@@ -1195,9 +1245,13 @@
       const previewButton = element("button", "button button-quiet", "PREVIEW");
       previewButton.addEventListener("click", async () => {
         const selected = voiceSelect.selectedOptions[0];
+        const voiceProvider = voiceSelect.value
+          ? (selected?.dataset.provider || "piper")
+          : (agent.voice?.provider || "piper");
+        const voiceId = voiceSelect.value || agent.voice?.id || "";
         const saved = await invoke("set_agent_settings", agent.id, {
-          voice_provider: selected?.dataset.provider || "piper",
-          voice_id: voiceSelect.value,
+          voice_provider: voiceProvider,
+          voice_id: voiceId,
         });
         if (saved) {
           const started = await invoke("preview_agent_voice", agent.id);
@@ -1208,9 +1262,13 @@
       saveButton.addEventListener("click", async () => {
         const preference = modelSelect.value ? [modelSelect.value] : [];
         const selected = voiceSelect.selectedOptions[0];
+        const voiceProvider = voiceSelect.value
+          ? (selected?.dataset.provider || "piper")
+          : (agent.voice?.provider || "piper");
+        const voiceId = voiceSelect.value || agent.voice?.id || "";
         const result = await invoke("set_agent_settings", agent.id, {
-          voice_provider: selected?.dataset.provider || "piper",
-          voice_id: voiceSelect.value,
+          voice_provider: voiceProvider,
+          voice_id: voiceId,
           model_preference: preference,
         });
         if (result) {
@@ -1514,7 +1572,13 @@
         sendText();
       }
     });
-    $("#activateButton").addEventListener("click", () => invoke("activate_once"));
+    $("#activateButton").addEventListener("click", () => {
+      const button = $("#activateButton");
+      if (button.disabled) return;
+      button.disabled = true;
+      window.setTimeout(() => { button.disabled = false; }, 700);
+      invoke("activate_once");
+    });
     $("#muteButton").addEventListener("click", () => invoke("set_mic_muted", status.mic_muted !== true));
     $("#stopButton").addEventListener("click", () => invoke("stop_speech"));
     $("#clearButton").addEventListener("click", async () => {
@@ -1639,7 +1703,15 @@
       $("#settingsDialog").showModal();
     });
     $("#thresholdSetting").addEventListener("input", (event) => {
-      $("#thresholdValue").textContent = Number(event.target.value).toFixed(2);
+      const check = clampWakeThreshold(event.target.value);
+      $("#thresholdValue").textContent = Number(check.value).toFixed(2);
+      showThresholdWarning(
+        check.clamped
+          ? check.warning
+          : check.value >= 0.75
+            ? "High threshold (> 0.75) may miss softer 'Hey Jarvis' wake phrases."
+            : "",
+      );
     });
     $("#speedSetting").addEventListener("input", (event) => {
       $("#speedValue").textContent = event.target.value;
@@ -1647,9 +1719,11 @@
     $("#settingsForm").addEventListener("submit", async (event) => {
       if (event.submitter && event.submitter.value === "save") {
         event.preventDefault();
+        const rawThreshold = Number($("#thresholdSetting").value);
+        const check = clampWakeThreshold(rawThreshold);
         settings = {
           ...settings,
-          wake_word_threshold: Number($("#thresholdSetting").value),
+          wake_word_threshold: check.value,
           voice_speed: Number($("#speedSetting").value),
           mic_device: $("#micDeviceSetting").value.trim() || null,
           chime_enabled: $("#chimeSetting").checked,
@@ -1659,7 +1733,13 @@
         };
         updateSettingsForm();
         const saved = await invoke("set_settings", settings);
-        if (saved || demoMode) showToast("Settings saved locally.");
+        if (check.clamped || (saved && Math.abs(saved.wake_word_threshold - rawThreshold) > 1e-6)) {
+          const msg = check.warning || `Wake-word threshold clamped to ${Number(saved.wake_word_threshold).toFixed(2)}.`;
+          showThresholdWarning(msg);
+          showToast(msg);
+        } else if (saved || demoMode) {
+          showToast("Settings saved locally.");
+        }
         $("#settingsDialog").close();
         startAnimation();
       }

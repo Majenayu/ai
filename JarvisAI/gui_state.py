@@ -53,7 +53,7 @@ def reduce_status(state, event):
     action = event.get("action", "unknown")
     state["action"] = action
     state["label"] = STATUS_LABELS.get(action, action.capitalize())
-    for key in ("provider", "model", "response_ms", "mic_muted", "mic_level"):
+    for key in ("provider", "model", "response_ms", "mic_muted", "mic_level", "self_test"):
         if key in event and event[key] is not None:
             state[key] = event[key]
     if "mic_level" in event and event["mic_level"] is None:

@@ -45,7 +45,10 @@ class AgentVoiceManager:
             return None
         with self._lock:
             try:
-                from piper.voice import PiperVoice
+                try:
+                    from piper_tts.voice import PiperVoice
+                except ImportError:
+                    from piper.voice import PiperVoice
 
                 voice = PiperVoice.load(str(path))
             except (ImportError, OSError, RuntimeError, ValueError) as error:

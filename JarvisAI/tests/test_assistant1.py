@@ -456,6 +456,98 @@ class GuiEventTests(unittest.TestCase):
             [call.args[0] for call in speak.call_args_list],
         )
 
+    def test_clamp_wake_word_threshold_clamps_and_warns(self):
+        from sunday.config import clamp_wake_word_threshold
+
+        value, clamped, warning = clamp_wake_word_threshold(0.99)
+        self.assertEqual(value, 0.8)
+        self.assertTrue(clamped)
+        self.assertIn("0.80", warning)
+
+        value_low, clamped_low, warning_low = clamp_wake_word_threshold(0.01)
+        self.assertEqual(value_low, 0.1)
+        self.assertTrue(clamped_low)
+        self.assertIn("0.10", warning_low)
+
+        value_ok, clamped_ok, warning_ok = clamp_wake_word_threshold(0.6)
+        self.assertEqual(value_ok, 0.6)
+        self.assertFalse(clamped_ok)
+        self.assertIsNone(warning_ok)
+
+    def test_startup_self_test_reports_failures(self):
+        with (
+            patch.object(assistant1, "selected_microphone", None),
+            patch.object(assistant1, "microphone_error", "No mic found"),
+            patch.object(assistant1, "wakeword_model_name", None),
+            patch.object(assistant1, "piper_voice", None),
+            patch.object(assistant1, "tts_engine", None),
+        ):
+            report = assistant1.run_startup_self_test(
+                mic_ok=False, wake_ok=False, tts_ok=False, stt_ok=False,
+            )
+
+        self.assertFalse(report["ok"])
+        self.assertEqual(len(report["failed"]), 4)
+        self.assertIn("mic: No mic found", report["message"])
+        self.assertIn("wake model", report["message"])
+
+    def test_unchanged_mic_setting_does_not_reconfigure_mic(self):
+        sentinel = object()
+        with (
+            patch.object(assistant1, "MIC_DEVICE_SETTING", "Realtek"),
+            patch.object(assistant1, "selected_microphone", sentinel),
+            patch.object(assistant1, "microphone_reconfigure_event") as reconfigure,
+            patch.object(assistant1, "notify_gui"),
+        ):
+            assistant1._process_gui_control({
+                "type": "settings",
+                "settings": {"mic_device": "Realtek", "wake_word_threshold": 0.6},
+            })
+
+            self.assertIs(assistant1.selected_microphone, sentinel)
+            reconfigure.set.assert_not_called()
+
+    def test_activate_once_during_conversation_listens_for_voice(self):
+        router = Mock()
+        router.active_provider_names.return_value = ["groq"]
+        shutdown = assistant1.threading.Event()
+        thread = Mock()
+        commands = assistant1.queue.Queue()
+        commands.put({"type": "activate_once"})
+        captured = []
+
+        def fake_listen():
+            captured.append("listened")
+            if len(captured) == 1:
+                return "hello"
+            shutdown.set()
+            return "exit"
+
+        with (
+            patch.object(assistant1.threading, "Thread", return_value=thread),
+            patch.object(assistant1, "current_mode", "speak"),
+            patch.object(assistant1, "gui_command_queue", commands),
+            patch.object(assistant1, "pending_gui_command", {"source": "voice"}),
+            patch.object(assistant1, "pending_confirmation", None),
+            patch.object(assistant1, "shutdown_event", shutdown),
+            patch.object(assistant1, "mic_muted", False),
+            patch.object(assistant1, "provider_router", router),
+            patch.object(assistant1, "init_tts", return_value=True),
+            patch.object(assistant1, "init_piper_tts", return_value=True),
+            patch.object(assistant1, "init_speech_recognition", return_value=True),
+            patch.object(assistant1, "init_wake_word", return_value=True),
+            patch.object(assistant1, "listen_for_wake_word", return_value=True),
+            patch.object(assistant1, "listen_for_command", side_effect=fake_listen),
+            patch.object(assistant1, "_process_user_command"),
+            patch.object(assistant1, "play_ack_chime"),
+            patch.object(assistant1, "notify_gui"),
+            patch.object(assistant1, "interrupt_speech"),
+            patch.object(assistant1, "speak"),
+        ):
+            assistant1.main()
+
+        self.assertEqual(len(captured), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

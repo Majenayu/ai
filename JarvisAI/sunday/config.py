@@ -9,6 +9,29 @@ from typing import Any, Mapping
 from dotenv import load_dotenv
 
 
+WAKE_WORD_THRESHOLD_MIN = 0.10
+WAKE_WORD_THRESHOLD_MAX = 0.80
+
+
+def clamp_wake_word_threshold(value: Any) -> tuple[float, bool, str | None]:
+    """Clamp wake-word threshold to a usable range and report any adjustment."""
+    numeric = float(value)
+    clamped = round(max(WAKE_WORD_THRESHOLD_MIN, min(WAKE_WORD_THRESHOLD_MAX, numeric)), 2)
+    if numeric < WAKE_WORD_THRESHOLD_MIN:
+        return (
+            clamped,
+            True,
+            f"Wake-word threshold {numeric:.2f} is too low and would false-trigger; clamped to {clamped:.2f}.",
+        )
+    if numeric > WAKE_WORD_THRESHOLD_MAX:
+        return (
+            clamped,
+            True,
+            f"Wake-word threshold {numeric:.2f} is too high for reliable detection; clamped to {clamped:.2f}.",
+        )
+    return clamped, False, None
+
+
 @dataclass(frozen=True)
 class SundaySettings:
     wake_word_threshold: float = 0.5
@@ -31,7 +54,9 @@ class SundaySettings:
     def from_mapping(cls, value: Mapping[str, Any] | None) -> "SundaySettings":
         source = value if isinstance(value, Mapping) else {}
         try:
-            threshold = max(0.05, min(0.99, float(source.get("wake_word_threshold", 0.5))))
+            threshold, _clamped, _warning = clamp_wake_word_threshold(
+                source.get("wake_word_threshold", 0.5)
+            )
             speed = max(80, min(300, int(source.get("voice_speed", 160))))
         except (TypeError, ValueError) as error:
             raise ValueError(f"Invalid numeric Sunday setting: {error}") from error

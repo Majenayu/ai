@@ -9,7 +9,7 @@ import threading
 import time
 import uuid
 
-from sunday.config import SundayConfig, SundaySettings
+from sunday.config import SundayConfig, SundaySettings, clamp_wake_word_threshold
 from sunday.plugins.loader import PluginManager
 
 
@@ -562,6 +562,15 @@ class HudBridge:
     def set_settings(self, settings):
         if not isinstance(settings, dict):
             raise TypeError("Settings must be an object.")
+        if "wake_word_threshold" in settings:
+            try:
+                _clamped, was_clamped, warning = clamp_wake_word_threshold(
+                    settings["wake_word_threshold"]
+                )
+                if was_clamped and warning:
+                    print(f"[settings] {warning}")
+            except (TypeError, ValueError):
+                pass
         values = SundaySettings.from_mapping(
             {**self._read_settings(), **settings}
         ).to_dict()

@@ -13,7 +13,7 @@ import uuid
 
 from gui_state import event_message, reduce_status
 from hud_bridge import start_process, stop_process
-from sunday.config import SundayConfig, SundaySettings
+from sunday.config import SundayConfig, SundaySettings, clamp_wake_word_threshold
 from sunday.plugins.loader import PluginManager
 
 
@@ -1209,9 +1209,9 @@ class SundayDashboard:
         motion_value = tk.BooleanVar(value=self.settings["reduced_motion"])
         mic_device_value = tk.StringVar(value=self.settings.get("mic_device") or "")
 
-        ttk.Label(frame, text="Wake-word sensitivity", style="Sunday.TLabel").pack(anchor="w")
+        ttk.Label(frame, text="Wake-word sensitivity (0.10 - 0.80)", style="Sunday.TLabel").pack(anchor="w")
         ttk.Scale(
-            frame, from_=0.05, to=0.99, variable=wake_value, orient=tk.HORIZONTAL,
+            frame, from_=0.10, to=0.80, variable=wake_value, orient=tk.HORIZONTAL,
             length=300,
         ).pack(fill=tk.X, pady=(2, 12))
         ttk.Label(frame, text="Voice speed", style="Sunday.TLabel").pack(anchor="w")
@@ -1236,14 +1236,22 @@ class SundayDashboard:
             ttk.Checkbutton(frame, text=label, variable=variable).pack(anchor="w", pady=3)
 
         def save():
+            clamped_threshold, was_clamped, warning = clamp_wake_word_threshold(
+                wake_value.get()
+            )
+            if was_clamped and warning:
+                from tkinter import messagebox
+
+                messagebox.showwarning("Wake-word threshold adjusted", warning, parent=window)
             self.settings = {
-                "wake_word_threshold": round(wake_value.get(), 2),
-                "voice_speed": int(speed_value.get()),
+                **self.settings,
+                "wake_word_threshold": clamped_threshold,
+                "voice_speed": max(80, min(300, int(speed_value.get()))),
                 "chime_enabled": chime_value.get(),
                 "always_on_top": top_value.get(),
                 "start_minimized": mini_value.get(),
                 "reduced_motion": motion_value.get(),
-                "mic_device": mic_device_value.get().strip(),
+                "mic_device": mic_device_value.get().strip() or None,
             }
             self._apply_always_on_top()
             self.send_backend_command({

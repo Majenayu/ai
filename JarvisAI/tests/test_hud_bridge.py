@@ -93,7 +93,7 @@ class HudBridgeTests(unittest.TestCase):
                 "chime_enabled": False,
             })
 
-            self.assertEqual(settings["wake_word_threshold"], 0.99)
+            self.assertEqual(settings["wake_word_threshold"], 0.8)
             self.assertEqual(settings["voice_speed"], 300)
             self.assertFalse(bridge.get_settings()["chime_enabled"])
             self.assertFalse(bridge.get_settings()["reduced_motion"])
