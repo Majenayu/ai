@@ -548,6 +548,79 @@ class GuiEventTests(unittest.TestCase):
 
         self.assertEqual(len(captured), 2)
 
+    def test_no_fake_action_answers_without_tool(self):
+        fake_claims = [
+            "Done! I've added buy milk to your to-do list.",
+            "I set a reminder for 5 minutes from now.",
+            "Your event has been created on your calendar.",
+        ]
+        for claim in fake_claims:
+            class FakeResponse:
+                status_code = 200
+                headers = {}
+
+                def json(self):
+                    return {"choices": [{"message": {"content": claim}}]}
+
+            with (
+                patch.object(assistant1, "provider_router", build_router(groq=["fast"])),
+                patch.object(assistant1.requests, "post", return_value=FakeResponse()),
+            ):
+                answer = assistant1.chat_with_ai("Add buy milk to my to-do list")
+
+            self.assertNotIn("done", answer.lower())
+            self.assertNotIn("i've added", answer.lower())
+            self.assertNotIn("i set", answer.lower())
+            self.assertNotIn("has been created", answer.lower())
+            self.assertIn("couldn't complete", answer.lower())
+
+    def test_sunday_runs_any_enabled_power_directly_without_handoff(self):
+        with (
+            patch.object(assistant1, "active_agent_id", "sunday"),
+            patch.object(assistant1, "speak") as speak,
+            patch.object(assistant1.tool_registry, "run", return_value="It's 10:00 AM.") as run,
+        ):
+            handled = assistant1.handle_system_command("What time is it?", agent_id="sunday")
+
+        self.assertTrue(handled)
+        run.assert_called_once_with("get_time", {})
+        speak.assert_called_once_with("It's 10:00 AM.", agent_id="chrono")
+
+    def test_local_parser_handles_parameterized_phrases(self):
+        cases = [
+            ("Remind me in 5 minutes to call mom", "set_time_reminder"),
+            ("Add buy milk to my shopping list", "manage_shopping_list"),
+            ("Calculate 18 percent of 250", "voice_calculator"),
+            ("Convert 100 USD to EUR", "currency_converter"),
+            ("Flip a coin", "random_picker"),
+            ("Remind me daily at 09:00 to review schedule", "set_recurring_reminder"),
+        ]
+        for phrase, expected_tool in cases:
+            intent = assistant1.local_tool_intent(phrase)
+            self.assertIsNotNone(intent, msg=f"Failed to parse locally: {phrase}")
+            self.assertEqual(intent[0], expected_tool)
+
+    def test_classifier_makes_at_most_one_call_per_turn_and_sees_all_tools(self):
+        class FakeResponse:
+            status_code = 200
+            headers = {}
+
+            def json(self):
+                return {"choices": [{"message": {"content": '{"tool":null,"arguments":{}}'}}]}
+
+        router = build_router(groq=["m1", "m2"], openrouter=["or1"])
+        with (
+            patch.object(assistant1, "provider_router", router),
+            patch.object(assistant1.requests, "post", return_value=FakeResponse()) as post,
+        ):
+            intent = assistant1.classify_tool_intent("something ambiguous", agent_id="sunday")
+
+        self.assertEqual(intent, (None, {}))
+        self.assertEqual(post.call_count, 1)
+        system_msg = post.call_args.kwargs["json"]["messages"][0]["content"]
+        self.assertIn("get_time", system_msg)
+        self.assertIn("manage_todo", system_msg)
+
 
 if __name__ == "__main__":
     unittest.main()

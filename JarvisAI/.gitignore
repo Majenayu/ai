@@ -32,3 +32,4 @@ credentials.json
 credentials.json.*
 token.json
 token.json.*
+provider_cooldowns.json

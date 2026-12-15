@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+import json
 import os
 from pathlib import Path
 import time
@@ -33,20 +34,60 @@ class Provider:
 
 
 class ProviderRouter:
-    def __init__(self, providers, order, clock=time.monotonic):
+    def __init__(self, providers, order, clock=time.monotonic, cooldown_cache_path=None):
         self.providers = {provider.name: provider for provider in providers}
         self.order = tuple(name.strip().lower() for name in order if name.strip())
         self.clock = clock
+        self.cooldown_cache_path = Path(cooldown_cache_path) if cooldown_cache_path else None
         self.cooldowns = {}
+        self._load_cooldowns()
+
+    def _load_cooldowns(self):
+        if self.cooldown_cache_path is None or not self.cooldown_cache_path.is_file():
+            return
+        try:
+            data = json.loads(self.cooldown_cache_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return
+        if not isinstance(data, dict):
+            return
+        wall_now = time.time()
+        mono_now = self.clock()
+        for name, until_wall in data.items():
+            if isinstance(name, str) and isinstance(until_wall, (int, float)):
+                remaining = float(until_wall) - wall_now
+                if remaining > 0:
+                    self.cooldowns[name] = mono_now + remaining
+
+    def _save_cooldowns(self):
+        if self.cooldown_cache_path is None:
+            return
+        wall_now = time.time()
+        mono_now = self.clock()
+        active = {
+            name: wall_now + (until_mono - mono_now)
+            for name, until_mono in self.cooldowns.items()
+            if until_mono > mono_now
+        }
+        try:
+            self.cooldown_cache_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.cooldown_cache_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(active, indent=2), encoding="utf-8")
+            os.replace(tmp, self.cooldown_cache_path)
+        except OSError:
+            pass
 
     @classmethod
     def from_env(cls, environ=None):
+        base_dir = Path(__file__).resolve().parents[2]
         if environ is None:
             from sunday.config import SundayConfig
 
-            env = SundayConfig.load(Path(__file__).resolve().parents[2]).environ
+            env = SundayConfig.load(base_dir).environ
+            cache_path = base_dir / "provider_cooldowns.json"
         else:
             env = environ
+            cache_path = None
         groq_models = _csv(env.get("GROQ_MODELS", ""))
         gemini_models = _csv(env.get("GEMINI_MODELS", "gemini-3.5-flash-lite"))
         openrouter_models = _csv(
@@ -92,7 +133,7 @@ class ProviderRouter:
         order = list(_csv(env.get("PROVIDER_ORDER", "groq,gemini,openrouter")))
         if ollama_models and "ollama" not in [item.lower() for item in order]:
             order.append("ollama")
-        return cls(providers, order)
+        return cls(providers, order, cooldown_cache_path=cache_path)
 
     def candidates(self, task="chat", preference=None):
         """Return configured, keyed, non-cooled provider/model pairs in order."""
@@ -151,6 +192,7 @@ class ProviderRouter:
             self.cooldowns[provider.name] = self.clock() + self._retry_after(
                 response.headers
             )
+            self._save_cooldowns()
         return response
 
     @staticmethod
@@ -171,6 +213,14 @@ class ProviderRouter:
                 )
             except (TypeError, ValueError, OverflowError):
                 return 60.0
+
+    def cooling_down_names(self):
+        now = self.clock()
+        return tuple(
+            name
+            for name in self.configured_provider_names()
+            if self.cooldowns.get(name, 0) > now
+        )
 
     def active_provider_names(self):
         return tuple(
