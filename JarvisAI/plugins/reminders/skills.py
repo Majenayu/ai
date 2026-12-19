@@ -7,6 +7,7 @@ import time
 from typing import Any
 import uuid
 
+from sunday.core.windows_notify import show_windows_toast
 from sunday.plugins import PluginContext, PluginResult, skill
 
 
@@ -87,7 +88,7 @@ def _next_occurrence(run_at: float, interval: str) -> float:
 @skill(
     ability_id="0006",
     name="set_time_reminder",
-    description="Reminds you at an exact time.",
+    description="Reminds you at an exact time or after a number of seconds or minutes.",
     triggers=["remind me at 5 pm to call mom"],
     parameters={
         "type": "object",
@@ -95,6 +96,7 @@ def _next_occurrence(run_at: float, interval: str) -> float:
             "message": {"type": "string", "minLength": 1, "maxLength": 300},
             "at_iso": {"type": "string", "minLength": 1, "maxLength": 64},
             "in_minutes": {"type": "number", "minimum": 0.01, "maximum": 525600},
+            "in_seconds": {"type": "number", "minimum": 1, "maximum": 86400},
         },
         "required": ["message"],
         "additionalProperties": False,
@@ -103,12 +105,19 @@ def _next_occurrence(run_at: float, interval: str) -> float:
 )
 def set_time_reminder(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
     message = params["message"].strip()
-    if "in_minutes" in params:
+    in_seconds = params.get("in_seconds")
+    if in_seconds is not None:
+        secs = float(in_seconds)
+        target_dt = datetime.now() + timedelta(seconds=secs)
+        when_label = f"{int(secs) if secs.is_integer() else round(secs, 1)} second(s) ({target_dt.strftime('%H:%M:%S')})"
+    elif "in_minutes" in params:
         target_dt = datetime.now() + timedelta(minutes=float(params["in_minutes"]))
+        when_label = target_dt.strftime("%Y-%m-%d %H:%M")
     elif "at_iso" in params:
         target_dt = _parse_datetime(params["at_iso"])
+        when_label = target_dt.strftime("%Y-%m-%d %H:%M")
     else:
-        return PluginResult(False, "Please provide a time or number of minutes.", "Missing reminder time.")
+        return PluginResult(False, "Please provide a time or duration.", "Missing reminder time.")
     reminder_id = uuid.uuid4().hex[:12]
     run_at = target_dt.timestamp()
     with _db_connect(ctx) as conn:
@@ -117,7 +126,6 @@ def set_time_reminder(params: dict[str, Any], ctx: PluginContext) -> PluginResul
             (reminder_id, message, run_at, time.time()),
         )
     _schedule_job(ctx, reminder_id, run_at)
-    when_label = target_dt.strftime("%Y-%m-%d %H:%M")
     speech = f"Reminder set for {when_label}: {message}."
     return PluginResult(True, speech, speech, {"reminder_id": reminder_id, "run_at": run_at})
 
@@ -269,7 +277,7 @@ def snooze_reminder(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
     permissions=["notifications", "files"],
 )
 def manage_alarm(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
-    action = params["action"]
+    action = params.get("action", "list")
     if action == "set":
         if "time_str" not in params:
             return PluginResult(False, "Please specify the alarm time.", "Missing alarm time.")
@@ -376,13 +384,13 @@ def gentle_wake_alarm(params: dict[str, Any], ctx: PluginContext) -> PluginResul
             "name": {"type": "string", "minLength": 1, "maxLength": 80},
             "seconds": {"type": "number", "minimum": 1, "maximum": 86400},
         },
-        "required": ["action"],
+        "required": [],
         "additionalProperties": False,
     },
     permissions=["notifications", "files"],
 )
 def manage_timer(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
-    action = params["action"]
+    action = params.get("action", "list")
     name = params.get("name", "timer").strip()
     if action == "start":
         seconds = float(params.get("seconds", 0))
@@ -441,7 +449,7 @@ def manage_timer(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
     permissions=["files"],
 )
 def stopwatch_action(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
-    action = params["action"]
+    action = params.get("action", "status")
     label = params.get("label", "default").strip()
     now = time.time()
     with _db_connect(ctx) as conn:
@@ -653,7 +661,24 @@ def fire_reminder(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
             _schedule_job(ctx, reminder_id, next_at)
         else:
             conn.execute("UPDATE reminders SET status='fired' WHERE id=?", (reminder_id,))
+    kind_title = {
+        "timer": "Timer Finished",
+        "alarm": "Alarm",
+        "gentle_alarm": "Gentle Wake Alarm",
+        "bill": "Bill Reminder",
+        "trial": "Free Trial Alert",
+        "pickup": "Pickup Reminder",
+    }.get(row["kind"], "Reminder")
     label = f"{row['kind'].replace('_', ' ').title()}: {row['message']}"
+    show_windows_toast(
+        kind_title,
+        row["message"],
+        play_sound=True,
+        rising=(row["kind"] == "gentle_alarm"),
+    )
     ctx.speak(label)
-    ctx.notify_ui("notification", {"title": "Reminder", "message": label, "id": reminder_id})
+    ctx.notify_ui(
+        "notification",
+        {"title": kind_title, "message": label, "id": reminder_id, "kind": row["kind"]},
+    )
     return PluginResult(True, label, label, {"reminder_id": reminder_id})

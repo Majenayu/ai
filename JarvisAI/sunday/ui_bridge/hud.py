@@ -266,11 +266,17 @@ class HudBridge:
             raise KeyError(f"Panel data tool is not registered: {tool_name}")
         if tool.requires_confirmation:
             raise PermissionError("Panel data tools cannot require confirmation.")
-        return manager.registry.run(
+        res = manager.registry.execute(
             tool_name,
             arguments if isinstance(arguments, dict) else {},
             spoken_confirmation=False,
         )
+        return {
+            "ok": res.ok,
+            "speech": res.speech,
+            "display": res.display,
+            "data": res.data,
+        }
 
     def run_panel_action(self, plugin_id, panel_id, tool_name, arguments=None):
         """Route panel actions through the core plugin registry safety gate."""
@@ -290,19 +296,28 @@ class HudBridge:
             raise KeyError(f"Tool is not registered: {tool_name}")
         if tool.risk != action["risk"]:
             raise PermissionError("Panel action risk differs from its tool declaration.")
+        merged_args = dict(action.get("arguments") or {})
+        if isinstance(arguments, dict):
+            merged_args.update(arguments)
         if tool.requires_confirmation:
             self._send_backend({
                 "type": "panel_action",
                 "tool": str(tool_name),
-                "arguments": arguments if isinstance(arguments, dict) else {},
+                "arguments": merged_args,
                 "agent_id": tool.agent_id,
             })
             return {"ok": False, "speech": "Voice confirmation is required.", "data": {"confirmation_required": True}}
-        return manager.registry.run(
+        res = manager.registry.execute(
             str(tool_name),
-            arguments if isinstance(arguments, dict) else {},
+            merged_args,
             spoken_confirmation=False,
         )
+        return {
+            "ok": res.ok,
+            "speech": res.speech,
+            "display": res.display,
+            "data": res.data,
+        }
 
     def set_plugins_killed(self, disabled):
         result = self._powers().set_kill_switch(bool(disabled))

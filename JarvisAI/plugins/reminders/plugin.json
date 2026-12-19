@@ -10,13 +10,14 @@
   "tools": [
     {
       "name": "set_time_reminder",
-      "description": "Set a reminder for an exact ISO date-time or relative minutes.",
+      "description": "Set a reminder for an exact ISO date-time, relative minutes, or seconds.",
       "parameters": {
         "type": "object",
         "properties": {
           "message": {"type": "string", "minLength": 1, "maxLength": 300},
           "at_iso": {"type": "string", "minLength": 1, "maxLength": 64},
-          "in_minutes": {"type": "number", "minimum": 0.01, "maximum": 525600}
+          "in_minutes": {"type": "number", "minimum": 0.01, "maximum": 525600},
+          "in_seconds": {"type": "number", "minimum": 1, "maximum": 86400}
         },
         "required": ["message"],
         "additionalProperties": false
@@ -121,7 +122,7 @@
           "name": {"type": "string", "minLength": 1, "maxLength": 80},
           "seconds": {"type": "number", "minimum": 1, "maximum": 86400}
         },
-        "required": ["action"],
+        "required": [],
         "additionalProperties": false
       },
       "risk": "safe",
@@ -234,6 +235,7 @@
   "settings": [],
   "examples": ["list my alarms", "snooze my reminder", "check my deadlines"],
   "panels": [
-    {"id": "timers", "title": "Alarms & Timers", "type": "timer", "size": "m", "data_tool": "manage_timer", "refresh_seconds": 5, "actions": []}
+    {"id": "timers", "title": "Alarms & Timers", "type": "timer", "size": "m", "data_tool": "manage_timer", "refresh_seconds": 5, "actions": [{"label": "Start 5m timer", "tool": "manage_timer", "risk": "safe", "arguments": {"action": "start", "name": "quick", "seconds": 300}}, {"label": "Check stopwatch", "tool": "stopwatch_action", "risk": "safe", "arguments": {"action": "status"}}]},
+    {"id": "deadlines", "title": "Deadlines", "type": "list", "size": "m", "data_tool": "deadline_countdown", "refresh_seconds": 60, "actions": [{"label": "Snooze latest 10m", "tool": "snooze_reminder", "risk": "safe", "arguments": {"minutes": 10}}]}
   ]
 }

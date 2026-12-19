@@ -32,6 +32,10 @@ class JobScheduler:
         self.jobs = self._load()
         self._worker = None
         if start_worker:
+            self.start()
+
+    def start(self) -> None:
+        if self._worker is None and not self._stopping.is_set():
             self._worker = threading.Thread(
                 target=self._run, name="SundayJobScheduler", daemon=True
             )

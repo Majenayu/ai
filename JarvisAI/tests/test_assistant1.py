@@ -621,6 +621,96 @@ class GuiEventTests(unittest.TestCase):
         self.assertIn("get_time", system_msg)
         self.assertIn("manage_todo", system_msg)
 
+    def test_unicode_curly_apostrophe_fake_action_claims_are_blocked(self):
+        fake_claims = [
+            "Sure, I\u2019ll set a quick reminder for you to stretch in 10\u202fseconds.\n\nI\u2019ve scheduled the reminder now.",
+            "Sure thing! I\u2019ve started a 10\u2011second timer named stretch.",
+        ]
+        for claim in fake_claims:
+            cleaned = assistant1._enforce_no_fake_action_reply("remind me", claim, tool_succeeded=False)
+            self.assertIn("couldn't complete", cleaned.lower())
+
+    def test_natural_reminder_and_stopwatch_phrasings_route_locally(self):
+        cases = [
+            ("in 10 second to stretch", "set_time_reminder", {"message": "stretch", "in_seconds": 10}),
+            ("remind me next 10 seconds to stretch", "set_time_reminder", {"message": "stretch", "in_seconds": 10}),
+            ("remidn me in 5 min to drink tea", "set_time_reminder", {"message": "drink tea", "in_minutes": 5}),
+            ("Start stopwatch", "stopwatch_action", {"action": "start"}),
+            ("stopwatch lap", "stopwatch_action", {"action": "lap"}),
+            ("stop stopwatch", "stopwatch_action", {"action": "stop"}),
+            ("check stopwatch", "stopwatch_action", {"action": "status"}),
+        ]
+        for phrase, expected_tool, expected_args in cases:
+            intent = assistant1.local_tool_intent(phrase)
+            self.assertIsNotNone(intent, msg=f"Failed to parse: {phrase}")
+            self.assertEqual(intent[0], expected_tool)
+            for k, v in expected_args.items():
+                self.assertEqual(intent[1].get(k), v, msg=f"Phrase {phrase!r} mismatch on {k}")
+
+    def test_background_alert_queues_while_listening_and_notify_handles_title(self):
+        while not assistant1.pending_spoken_alerts.empty():
+            assistant1.pending_spoken_alerts.get_nowait()
+        assistant1.pending_alert_event.clear()
+
+        with (
+            patch.object(assistant1, "is_listening", True),
+            patch.object(assistant1, "speak") as speak_mock,
+            patch.object(assistant1, "notify_gui") as notify_mock,
+        ):
+            assistant1.speak_alert("Timer finished: stretch")
+            assistant1._handle_plugin_ui_notify(
+                "notification",
+                {"title": "Reminder", "message": "Time: stretch", "id": "abc"},
+            )
+            speak_mock.assert_not_called()
+            self.assertTrue(assistant1.pending_alert_event.is_set())
+            notify_mock.assert_called_once()
+            self.assertEqual(notify_mock.call_args.args[0], "notification")
+
+        with (
+            patch.object(assistant1, "is_listening", False),
+            patch.object(assistant1, "speak") as speak_mock,
+        ):
+            flushed = assistant1._flush_pending_alerts()
+            self.assertTrue(flushed)
+            speak_mock.assert_called_once_with("Timer finished: stretch", agent_id=None)
+            self.assertFalse(assistant1.pending_alert_event.is_set())
+
+    def test_missed_reminder_fires_once_after_plugin_manager_restart(self):
+        from datetime import datetime
+        import shutil
+        import time
+        from sunday.plugins.loader import PluginManager
+
+        spoken = []
+        notified = []
+        root = Path(assistant1.RUNTIME_DIR)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            shutil.copytree(root / "agents", tmp / "agents")
+            shutil.copy2(root / "list.txt", tmp / "list.txt")
+            pdir = root / "plugins"
+            with patch.dict(os.environ, {"SUNDAY_DISABLE_TOASTS": "1"}):
+                m1 = PluginManager(
+                    tmp,
+                    plugin_dir=pdir,
+                    context_options={"speak": spoken.append, "notify": lambda e, p: notified.append((e, p))},
+                )
+                past_iso = datetime.fromtimestamp(time.time() - 5).strftime("%Y-%m-%dT%H:%M:%S")
+                m1.registry.run("set_time_reminder", {"message": "missed catchup", "at_iso": past_iso})
+                m1.close()
+
+                m2 = PluginManager(
+                    tmp,
+                    plugin_dir=pdir,
+                    context_options={"speak": spoken.append, "notify": lambda e, p: notified.append((e, p))},
+                )
+                time.sleep(0.3)
+                m2.close()
+
+        self.assertEqual(spoken.count("Time: missed catchup"), 1)
+        self.assertEqual(len(notified), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

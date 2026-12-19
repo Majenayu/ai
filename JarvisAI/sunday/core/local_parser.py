@@ -321,11 +321,11 @@ def _match_rule(raw: str) -> tuple[str, dict[str, Any]] | None:
         t_str = parse_time_phrase(lower) or "07:00"
         return "gentle_wake_alarm", {"time_str": t_str}
 
-    if re.search(r"\balarms?\b", lower):
+    if re.search(r"\balarms?\b|\bwake\s+me\b", lower):
         if any(w in lower for w in ("list", "show", "check", "what", "my alarms")):
             return "manage_alarm", {"action": "list"}
-        if any(w in lower for w in ("cancel", "delete", "remove", "stop", "turn off")):
-            lbl_m = re.search(r"(?:cancel|delete|remove|stop)\s+(?:the\s+|my\s+)?(.+?)\s*alarm", text, re.I)
+        if re.search(r"\b(?:cancel|delete|remove|stop|turn off)\b", lower):
+            lbl_m = re.search(r"(?:cancel|delete|remove|stop|turn off)\s+(?:the\s+|my\s+)?(.+?)\s*alarm", text, re.I)
             args = {"action": "cancel"}
             if lbl_m and lbl_m.group(1).strip():
                 args["label"] = lbl_m.group(1).strip()
@@ -335,9 +335,9 @@ def _match_rule(raw: str) -> tuple[str, dict[str, Any]] | None:
             return "manage_alarm", {"action": "set", "time_str": t_str}
 
     if re.search(r"\bpomodoro\b", lower):
-        if any(w in lower for w in ("stop", "cancel", "end")):
+        if re.search(r"\b(?:stop|cancel|end)\b", lower):
             return "pomodoro_timer", {"action": "stop"}
-        if any(w in lower for w in ("status", "check", "how much", "left")):
+        if re.search(r"\b(?:status|check|how much|left)\b", lower):
             return "pomodoro_timer", {"action": "status"}
         mins = parse_duration_minutes(lower)
         args = {"action": "start"}
@@ -348,37 +348,42 @@ def _match_rule(raw: str) -> tuple[str, dict[str, Any]] | None:
     if re.search(r"\btimers?\b", lower):
         if any(w in lower for w in ("list", "show", "active", "check", "what")):
             return "manage_timer", {"action": "list"}
-        if any(w in lower for w in ("cancel", "stop", "delete")):
-            nm = re.search(r"(?:cancel|stop|delete)\s+(?:the\s+|my\s+)?(?P<n>.+?)\s+timer", text, re.I)
+        if re.search(r"\b(?:cancel|stop|delete|end)\b", lower):
+            nm = re.search(r"(?:cancel|stop|delete|end)\s+(?:the\s+|my\s+)?(?P<n>.+?)\s+timer", text, re.I)
             args = {"action": "cancel"}
             if nm and nm.group("n").strip():
                 args["name"] = nm.group("n").strip()
             return "manage_timer", args
         secs = parse_duration_seconds(lower)
         if secs:
-            nm = re.search(r"(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)\s+(?P<name>[a-z0-9 _-]+?)\s+timer", lower)
+            nm = re.search(
+                r"(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)\s+(?:for\s+)?(?P<name>[a-z0-9 _-]+?)\s+timer|"
+                r"timer\s+(?:for\s+)?(?P<name2>[a-z0-9 _-]+)$",
+                lower,
+            )
             args = {"action": "start", "seconds": secs}
-            if nm and nm.group("name").strip():
-                args["name"] = nm.group("name").strip()
+            chosen = (nm.group("name") or nm.group("name2")) if nm else ""
+            if chosen and not re.search(r"\b(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\b", chosen):
+                args["name"] = chosen.strip()
             return "manage_timer", args
 
     if re.search(r"\bstopwatch\b", lower):
-        if "lap" in lower:
+        if re.search(r"\blaps?\b", lower):
             return "stopwatch_action", {"action": "lap"}
-        if "stop" in lower or "pause" in lower:
+        if re.search(r"\b(?:stop|pause|end|halt)\b", lower):
             return "stopwatch_action", {"action": "stop"}
-        if "status" in lower or "check" in lower or "time" in lower:
+        if re.search(r"\b(?:status|check|elapsed)\b", lower):
             return "stopwatch_action", {"action": "status"}
         return "stopwatch_action", {"action": "start"}
 
-    if re.search(r"\bbill\b", lower) and any(k in lower for k in ("remind", "due", "pay")):
+    if re.search(r"\bbill\b", lower) and any(k in lower for k in ("remind", "remidn", "due", "pay")):
         d = parse_date_phrase(lower)
         bm = re.search(r"(?:about|for|my)\s+(?P<bill>.+?)\s+bill", text, re.I)
         bill = bm.group("bill").strip() if bm else "utility"
         if d:
             return "set_bill_reminder", {"bill_name": bill, "due_date": d}
 
-    if "free trial" in lower or "trial" in lower and any(k in lower for k in ("watch", "remind", "ending", "cancel")):
+    if "free trial" in lower or ("trial" in lower and any(k in lower for k in ("watch", "remind", "remidn", "ending", "cancel"))):
         d = parse_date_phrase(lower)
         sm = re.search(r"(?:watch|track|remind.*about)\s+(?:my\s+)?(?P<svc>.+?)\s+(?:free\s+)?trial", text, re.I)
         svc = sm.group("svc").strip() if sm else "subscription"
@@ -393,7 +398,7 @@ def _match_rule(raw: str) -> tuple[str, dict[str, Any]] | None:
         if d and tm:
             return "deadline_countdown", {"action": "set", "title": tm.group("t").strip(), "target_date": d}
 
-    if re.search(r"\bpick\s*up\b|\bpickup\b", lower) and "remind" in lower:
+    if re.search(r"\bpick\s*up\b|\bpickup\b", lower) and re.search(r"\b(?:remind|remidn|remnd|at|on|by)\b", lower):
         t_str = parse_time_phrase(lower) or "17:00"
         dt_iso = parse_datetime_iso(text, default_time=t_str) or f"{date.today().isoformat()}T{t_str}:00"
         im = re.search(r"pick\s*up\s+(?:the\s+)?(?P<item>.+?)(?:\s+from\s+(?P<place>.+?))?(?:\s+(?:at|on|by)\s+.+)?$", text, re.I)
@@ -405,7 +410,7 @@ def _match_rule(raw: str) -> tuple[str, dict[str, Any]] | None:
         return "set_pickup_reminder", args
 
     # Health reminders before generic time reminder ("drink water every hour", "medicine")
-    if re.search(r"\bmedicine|medication|pill|tablet|vitamin\b", lower) and any(k in lower for k in ("remind", "list", "took", "taken", "cancel")):
+    if re.search(r"\bmedicine|medication|pill|tablet|vitamin\b", lower) and any(k in lower for k in ("remind", "remidn", "list", "took", "taken", "cancel")):
         if any(k in lower for k in ("list", "show", "check")):
             return "medicine_reminder", {"action": "list"}
         if "took" in lower or "taken" in lower:
@@ -415,8 +420,8 @@ def _match_rule(raw: str) -> tuple[str, dict[str, Any]] | None:
         mm = re.search(r"(?:take|for)\s+(?:my\s+)?(?P<m>.+?)(?:\s+at\s+|$)", text, re.I)
         return "medicine_reminder", {"action": "set", "medicine": (mm.group("m").strip() if mm else "medicine"), "time_of_day": t_str}
 
-    if re.search(r"\bwater\b", lower) and any(k in lower for k in ("remind", "drink", "log", "cup", "stop", "status")):
-        if "stop" in lower:
+    if re.search(r"\bwater\b", lower) and any(k in lower for k in ("remind", "remidn", "drink", "log", "cup", "stop", "status")):
+        if re.search(r"\bstop\b", lower):
             return "water_reminder", {"action": "stop"}
         if "log" in lower or "drank" in lower:
             return "water_reminder", {"action": "log"}
@@ -425,8 +430,10 @@ def _match_rule(raw: str) -> tuple[str, dict[str, Any]] | None:
         mins = parse_duration_minutes(lower) or 60
         return "water_reminder", {"action": "start", "interval_minutes": max(10, min(360, mins))}
 
-    if re.search(r"\bposture|stretch\b", lower):
-        if "stop" in lower:
+    if re.search(r"\b(?:posture|ergonomic|sit\s+straight|stretch\s+reminders?)\b", lower) or (
+        "stretch" in lower and re.search(r"\bevery\b|\bstart\b|\bstop\b", lower)
+    ):
+        if re.search(r"\bstop\b", lower):
             return "posture_reminder", {"action": "stop"}
         mins = parse_duration_minutes(lower)
         args = {"action": "start"}
@@ -435,7 +442,7 @@ def _match_rule(raw: str) -> tuple[str, dict[str, Any]] | None:
         return "posture_reminder", args
 
     if re.search(r"\beye\s*care|rest.*eyes|eye\s*break\b", lower):
-        if "stop" in lower:
+        if re.search(r"\bstop\b", lower):
             return "eye_care_reminder", {"action": "stop"}
         mins = parse_duration_minutes(lower)
         args = {"action": "start"}
@@ -443,22 +450,27 @@ def _match_rule(raw: str) -> tuple[str, dict[str, Any]] | None:
             args["interval_minutes"] = max(10, min(120, mins))
         return "eye_care_reminder", args
 
-    # Recurring & generic time reminders
-    if re.search(r"\bremind\b", lower):
+    # Recurring & generic time reminders (handles "remind me...", typos like "remidn", and "in 10 second to stretch")
+    if re.search(r"\b(?:remind|remidn|remnd|reminde|rmind|reminder)\b", lower) or re.match(
+        r"^(?:in|after|next)\s+\d+(?:\.\d+)?\s*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)\s+to\s+.+$",
+        lower,
+    ):
         rec_m = re.search(r"\b(daily|every\s+day|weekly|every\s+week|monthly|every\s+month|every\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b", lower)
         if rec_m:
             token = rec_m.group(1)
             interval = "monthly" if "month" in token else ("weekly" if ("week" in token or token.startswith("every ") and any(w in token for w in _WEEKDAYS)) else "daily")
             t_str = parse_time_phrase(lower) or "09:00"
             msg_m = re.search(r"\bto\s+(?P<msg>.+)$", text, re.I)
-            msg = msg_m.group("msg").strip() if msg_m else re.sub(r"^remind me\s*", "", text, flags=re.I).strip()
+            msg = msg_m.group("msg").strip() if msg_m else re.sub(r"^remind\w*\s+me\s*", "", text, flags=re.I).strip()
             return "set_recurring_reminder", {"message": msg or "Reminder", "interval": interval, "time_of_day": t_str}
 
-        mins = parse_duration_minutes(lower)
-        if mins and re.search(r"\bin\s+\d+", lower):
+        secs = parse_duration_seconds(lower)
+        if secs and re.search(r"\b(?:in|next|after|for)\s+\d+", lower):
             msg_m = re.search(r"\bto\s+(?P<msg>.+)$", text, re.I)
             msg = msg_m.group("msg").strip() if msg_m else "Reminder"
-            return "set_time_reminder", {"message": msg, "in_minutes": mins}
+            if secs < 60 or re.search(r"\bseconds?|secs?\b", lower):
+                return "set_time_reminder", {"message": msg, "in_seconds": max(1, int(round(secs)))}
+            return "set_time_reminder", {"message": msg, "in_minutes": max(1, int(round(secs / 60.0)))}
 
         dt_iso = parse_datetime_iso(text)
         if dt_iso:

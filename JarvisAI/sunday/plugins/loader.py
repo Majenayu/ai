@@ -58,10 +58,12 @@ class PluginManager:
         self.scheduler = JobScheduler(
             self.base_dir / "scheduled_jobs.json",
             self._execute_scheduled,
-            start_worker=start_scheduler,
+            start_worker=False,
             logger=self.logger,
         )
         self.reload()
+        if start_scheduler:
+            self.scheduler.start()
 
     def _categories(self) -> set[str] | None:
         if not self.catalog_path.is_file():
@@ -88,7 +90,7 @@ class PluginManager:
             os.replace(temporary, self.activity_path)
 
     def _module_for(self, plugin_id: str, package_dir: Path):
-        digest = hashlib.sha256(plugin_id.encode("utf-8")).hexdigest()[:16]
+        digest = hashlib.sha256(f"{plugin_id}:{id(self)}".encode("utf-8")).hexdigest()[:16]
         module_name = f"_sunday_plugin_{digest}"
         for name in tuple(sys.modules):
             if name == module_name or name.startswith(module_name + "."):
@@ -343,9 +345,10 @@ class PluginManager:
         return self.scheduler.schedule(plugin_id, job_id, run_at, tool_name, arguments)
 
     def _execute_scheduled(self, plugin_id, tool_name, arguments):
-        tool = self.registry.get(tool_name)
-        if tool is None or tool.plugin_id != plugin_id or tool.risk != "safe":
-            raise ToolError("Scheduled tool is no longer enabled or safe.")
+        with self._lock:
+            tool = self.registry.get(tool_name)
+            if tool is None or tool.plugin_id != plugin_id or tool.risk != "safe":
+                raise ToolError("Scheduled tool is no longer enabled or safe.")
         return self.registry.run(tool_name, arguments)
 
     def set_enabled(self, plugin_id: str, enabled: bool) -> dict[str, Any]:

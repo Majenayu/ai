@@ -78,11 +78,53 @@ def _set_privacy_mute(muted):
     notify_gui("idle", mic_muted=mic_muted)
 
 
+pending_spoken_alerts = queue.Queue()
+pending_alert_event = threading.Event()
+
+
+def speak_alert(text, agent_id=None):
+    """Speak background alerts immediately when idle, or queue while the mic is active."""
+    message = str(text or "").strip()
+    if not message:
+        return False
+    if not is_listening:
+        return speak(message, agent_id=agent_id)
+    pending_spoken_alerts.put((message, agent_id))
+    pending_alert_event.set()
+    return True
+
+
+def _flush_pending_alerts():
+    pending_alert_event.clear()
+    flushed = False
+    while not pending_spoken_alerts.empty():
+        try:
+            message, agent_id = pending_spoken_alerts.get_nowait()
+        except queue.Empty:
+            break
+        speak(message, agent_id=agent_id)
+        flushed = True
+    return flushed
+
+
+def _handle_plugin_ui_notify(event, payload):
+    data = dict(payload) if isinstance(payload, dict) else {}
+    action = str(event or "notification")
+    if action == "notification":
+        title = str(data.get("title") or "Sunday Notification").strip()
+        message = str(data.get("message") or title).strip()
+        text = f"{title}: {message}" if title and title.casefold() not in message.casefold() else message
+        notify_gui("notification", ai_response=text, notification=data)
+        return
+    summary = str(data.get("message") or "").strip() or None
+    notify_gui("idle", ai_response=summary, notification={"event": action, **data})
+
+
 plugin_manager = PluginManager(
     RUNTIME_DIR,
     context_options={
-        "speak": lambda text: speak(text),
-        "notify": lambda event, payload: notify_gui(event, **payload),
+        "speak": speak_alert,
+        "notify": _handle_plugin_ui_notify,
         "set_privacy_mute": _set_privacy_mute,
         "is_privacy_muted": lambda: mic_muted,
     },
@@ -189,6 +231,7 @@ def notify_gui(
     confirmation=_NOT_SET,
     error=None,
     agent_id=None,
+    notification=None,
     record_event=True,
 ):
     """Send status updates to GUI with thread-safe file handling"""
@@ -228,6 +271,8 @@ def notify_gui(
             }
             if startup_self_test is not None:
                 status_data["self_test"] = startup_self_test
+            if notification is not None:
+                status_data["notification"] = notification
             if confirmation is not _NOT_SET:
                 status_data["confirmation"] = confirmation
             if user_command is not None:
@@ -948,7 +993,7 @@ def listen_for_wake_word():
             while True:
                 if shutdown_event.is_set() or mic_muted:
                     break
-                if microphone_reconfigure_event.is_set():
+                if microphone_reconfigure_event.is_set() or pending_alert_event.is_set():
                     break
                 try:
                     command = gui_command_queue.get_nowait()
@@ -1410,6 +1455,18 @@ _ACTION_CLAIM_RE = re.compile(
 )
 
 
+def _normalize_claim_text(text: str) -> str:
+    return (
+        text.replace("\u2019", "'")
+        .replace("\u2018", "'")
+        .replace("\u201c", '"')
+        .replace("\u201d", '"')
+        .replace("\u202f", " ")
+        .replace("\u00a0", " ")
+        .replace("\u2011", "-")
+    )
+
+
 def _enforce_no_fake_action_reply(
     prompt: str,
     reply: str,
@@ -1420,7 +1477,7 @@ def _enforce_no_fake_action_reply(
     """Prevent the chat model from claiming an action succeeded when no tool ran."""
     if tool_succeeded or not reply:
         return reply
-    stripped = reply.strip()
+    stripped = _normalize_claim_text(reply.strip())
     if re.match(r"^(?:i couldn't|i could not|sorry,|unable to|no tool)\b", stripped, re.IGNORECASE):
         return reply
     if _ACTION_CLAIM_RE.search(stripped):
@@ -2476,10 +2533,16 @@ def main():
                                 agent_id=current_command["agent_id"],
                             )
                     else:
+                        _flush_pending_alerts()
                         time.sleep(0.05)
                     continue
+                _flush_pending_alerts()
                 print("\n🌙 Waiting for wake phrase 'Hey Jarvis'...")
                 activated = listen_for_wake_word()
+                if pending_alert_event.is_set():
+                    _flush_pending_alerts()
+                    if not activated:
+                        continue
                 if microphone_reconfigure_event.is_set():
                     microphone_reconfigure_event.clear()
                     if not init_speech_recognition():
@@ -2563,6 +2626,7 @@ def main():
                         continue
 
                     _process_user_command(command, source)
+                    _flush_pending_alerts()
                     if assistant_sleeping:
                         conversation_active = False
                     if source == "text":

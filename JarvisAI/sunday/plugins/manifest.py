@@ -258,7 +258,13 @@ def _parse_panel(value: Any) -> dict[str, Any]:
         risk = action.get("risk", "safe")
         if risk not in RISK_LEVELS:
             raise ValueError(f"Panel {panel_id} action risk must be safe, confirm, or dangerous.")
-        parsed_actions.append({"label": label, "tool": tool, "risk": risk})
+        action_entry: dict[str, Any] = {"label": label, "tool": tool, "risk": risk}
+        raw_args = action.get("arguments")
+        if raw_args is not None:
+            if not isinstance(raw_args, dict):
+                raise ValueError(f"Panel {panel_id} action arguments must be an object.")
+            action_entry["arguments"] = dict(raw_args)
+        parsed_actions.append(action_entry)
     return {
         "id": panel_id,
         "title": title,

@@ -79,6 +79,7 @@
   let catalogOffset = 0;
   let catalogSections = [];
   let catalogQueryTimer = 0;
+  let workspaceTimers = [];
   const canvas = $("#coreCanvas");
   const context = canvas.getContext("2d", { alpha: true, desynchronized: true });
 
@@ -137,7 +138,17 @@
     toastTimer = window.setTimeout(() => toast.classList.add("hidden"), 3200);
   }
 
+  function clearWorkspaceTimers() {
+    for (const id of workspaceTimers) {
+      clearInterval(id);
+    }
+    workspaceTimers = [];
+  }
+
   function setPage(page) {
+    if (page !== "workspace") {
+      clearWorkspaceTimers();
+    }
     activePage = page;
     document.body.dataset.page = page;
     $("#powersDialog").classList.toggle(
@@ -283,6 +294,9 @@
         event.turn_id,
         event.agent_id || "sunday",
       );
+    } else if (event.action === "notification" && typeof event.ai_response === "string") {
+      addMessage("warning", event.ai_response, event.timestamp, false, null, event.agent_id || "sunday");
+      showToast(event.ai_response);
     } else if (event.action === "error" && typeof event.ai_response === "string") {
       addMessage("warning", event.ai_response, event.timestamp, false, null, event.agent_id || "sunday");
     }
@@ -1297,7 +1311,44 @@
     }
   }
 
+  function renderPanelPayload(body, panel, payload) {
+    if (!payload) return;
+    if (typeof payload === "string") {
+      body.textContent = payload;
+      return;
+    }
+    const text = payload.display || payload.speech || "";
+    const data = payload.data && typeof payload.data === "object" ? payload.data : {};
+    const listEntry = Object.values(data).find((value) => Array.isArray(value));
+    if (panel.type === "editor") {
+      const editor = body.querySelector("textarea");
+      if (editor && text && !editor.value) editor.value = text;
+      return;
+    }
+    if (Array.isArray(listEntry)) {
+      body.replaceChildren();
+      if (!listEntry.length) {
+        body.textContent = text || "Nothing saved yet.";
+        return;
+      }
+      const list = element("ul", "workspace-list");
+      for (const item of listEntry.slice(0, 20)) {
+        const line = typeof item === "string"
+          ? item
+          : Object.entries(item)
+            .filter(([k]) => k !== "id")
+            .map(([k, v]) => `${k}: ${v}`)
+            .join(" · ");
+        list.append(element("li", "", line));
+      }
+      body.append(list);
+      return;
+    }
+    body.textContent = text || JSON.stringify(data) || "Ready.";
+  }
+
   async function openWorkspace(agentId) {
+    clearWorkspaceTimers();
     const profile = agentProfiles.get(agentId) || demoAgents().agents.find((item) => item.id === agentId);
     if (!profile) return;
     setPage("workspace");
@@ -1366,13 +1417,21 @@
         } else if (panel.type === "gallery") {
           body.append(element("div", "", "No local screenshots yet."));
         } else {
-          body.textContent = panel.type === "stat"
-            ? "Live value"
-            : panel.type === "list"
-              ? "No rows loaded"
-              : "Details will appear here.";
+          body.textContent = panel.data_tool ? "Loading..." : "Ready.";
         }
         card.append(body);
+        const refreshPanel = async () => {
+          if (demoMode || !panel.data_tool || activePage !== "workspace") return;
+          const payload = await invoke("get_panel_data", plugin.manifest.id, panel.id, {});
+          if (payload) renderPanelPayload(body, panel, payload);
+        };
+        if (panel.data_tool && !demoMode) {
+          refreshPanel();
+          if (panel.refresh_seconds && panel.refresh_seconds > 0) {
+            const intervalMs = Math.max(2000, panel.refresh_seconds * 1000);
+            workspaceTimers.push(window.setInterval(refreshPanel, intervalMs));
+          }
+        }
         if (panel.actions?.length) {
           const actions = element("div", "workspace-panel-actions");
           for (const action of panel.actions) {
@@ -1387,12 +1446,15 @@
                 plugin.manifest.id,
                 panel.id,
                 action.tool,
-                {},
+                action.arguments || {},
               );
               if (result?.data?.confirmation_required) {
                 showToast("Voice confirmation is required.");
               } else if (result) {
-                showToast(`${profile.name}: ${action.label} completed.`);
+                const msg = result.speech || result.display || `${action.label} completed.`;
+                $("#workspaceLastReply").textContent = msg;
+                showToast(`${profile.name}: ${msg}`);
+                refreshPanel();
               }
             });
             actions.append(button);
