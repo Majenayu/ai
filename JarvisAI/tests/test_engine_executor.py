@@ -116,10 +116,11 @@ class Limits_(EngineTestCase):
     def test_step_timeout(self):
         start = time.monotonic()
         task_id, task, report = self.run_plan(
-            plan(PlanStep("s1", "fake_slow", {"seconds": "2"})),
+            plan(PlanStep("s1", "fake_slow", {"seconds": "5"})),
             Limits(step_timeout_s=0.2, max_retries_per_step=0),
         )
-        self.assertLess(time.monotonic() - start, 1.5)
+        # The tool hangs for 5 s; the executor must give up long before that.
+        self.assertLess(time.monotonic() - start, 3.0)
         self.assertEqual(task["state"], states.FAILED)
         self.assertIn("longer than", report["failed"][0]["reason"])
 

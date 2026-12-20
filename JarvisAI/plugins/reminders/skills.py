@@ -108,6 +108,8 @@ def _next_occurrence(run_at: float, interval: str) -> float:
             "at_iso": {"type": "string", "minLength": 1, "maxLength": 64},
             "in_minutes": {"type": "number", "minimum": 0.01, "maximum": 525600},
             "in_seconds": {"type": "number", "minimum": 1, "maximum": 86400},
+            # Remind this many minutes before at_iso, e.g. 10 minutes before a meeting.
+            "minutes_before": {"type": "number", "minimum": 0, "maximum": 10080},
         },
         "required": ["message"],
         "additionalProperties": False,
@@ -127,9 +129,13 @@ def set_time_reminder(params: dict[str, Any], ctx: PluginContext) -> PluginResul
         when_label = target_dt.strftime("%Y-%m-%d %H:%M")
     elif "at_iso" in params:
         target_dt = _parse_datetime(params["at_iso"])
+        if params.get("minutes_before"):
+            target_dt -= timedelta(minutes=float(params["minutes_before"]))
         when_label = target_dt.strftime("%Y-%m-%d %H:%M")
     else:
         return PluginResult(False, "Please provide a time or duration.", "Missing reminder time.")
+    if params.get("minutes_before") and "at_iso" not in params:
+        return PluginResult(False, "minutes_before needs an exact time (at_iso).", "minutes_before needs at_iso.")
     reminder_id = uuid.uuid4().hex[:12]
     run_at = target_dt.timestamp()
     with _db_connect(ctx) as conn:

@@ -81,12 +81,29 @@ class PlannerTests(unittest.TestCase):
             steps(("s1", "fake_lookup", {"python": "import os"}, [])),   # unexpected argument
             steps(*[(f"s{i}", "fake_lookup", {}, []) for i in range(1, 12)]),  # too many steps
             steps(("s1", "fake_lookup", {}, ["s2"]), ("s2", "fake_lookup", {}, ["s1"])),  # cycle
-            steps(("s1", "fake_send_mail", {"to": "x"}, [])),            # tool not shortlisted
         ]
         for bad in cases:
             with self.subTest(bad=bad["steps"][0]["tool"]):
                 outcome = Planner(self.registry, FakeModel(bad, bad)).plan(GOAL, Limits())
                 self.assertFalse(outcome.ok)
+
+    def test_disabled_tool_rejected(self):
+        from dataclasses import replace
+        self.registry._tools["fake_send_mail"] = replace(self.registry._tools["fake_send_mail"], enabled=False)
+        bad = steps(("s1", "fake_send_mail", {"to": "x"}, []))
+        self.assertFalse(Planner(self.registry, FakeModel(bad, bad)).plan(GOAL, Limits()).ok)
+
+    def test_names_only_list_and_repair_shows_details(self):
+        # fake_send_mail is not in the shortlist for this goal, so only its name
+        # is offered; a first reply with bad arguments gets its full card.
+        model = FakeModel(steps(("s1", "fake_send_mail", {"recipient": "x"}, [])),
+                          steps(("s1", "fake_send_mail", {"to": "bob"}, [])))
+        outcome = Planner(self.registry, model, shortlist_size=2).plan("save a note", Limits())
+        self.assertTrue(outcome.ok)
+        first, repair = model.prompts[0][1]["content"], model.prompts[1][1]["content"]
+        self.assertIn("names only", first)
+        self.assertNotIn('"tool":"fake_send_mail"', first)
+        self.assertIn('"tool":"fake_send_mail"', repair)
 
     def test_questions_when_information_missing(self):
         model = FakeModel({"goal": "g", "steps": [], "questions": ["Which day?"]})

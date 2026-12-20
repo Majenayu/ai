@@ -208,7 +208,8 @@ def _example_for(schema: dict[str, Any]) -> Any:
     if kind == "boolean":
         return True
     if kind == "array":
-        return []
+        item = _example_for(schema.get("items", {}) or {})
+        return [item] * max(0, int(schema.get("minItems", 0)))
     if kind == "object":
         return {}
     return "x"
