@@ -1,7 +1,7 @@
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import assistant1
@@ -60,7 +60,7 @@ class ConfirmationTests(unittest.TestCase):
             assistant1.handle_system_command("yes", "text")
             run.assert_not_called()
             assistant1.handle_system_command("yes", "voice")
-            run.assert_called_once_with("shutdown", {}, spoken_confirmation=True)
+            run.assert_called_once_with("shutdown", {}, approval_token=ANY)
 
     def test_expired_confirmation_cannot_execute(self):
         with (
@@ -100,7 +100,7 @@ class ConfirmationTests(unittest.TestCase):
             )
             assistant1.handle_system_command("yes", "voice")
             run.assert_called_once_with(
-                "close_window", {"app": "chrome"}, spoken_confirmation=True
+                "close_window", {"app": "chrome"}, approval_token=ANY
             )
 
 

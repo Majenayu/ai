@@ -128,6 +128,7 @@ def _find_clashes(events: list[dict[str, Any]]) -> list[tuple[dict[str, Any], di
         "additionalProperties": False,
     },
     permissions=["calendar", "files", "network"],
+    verify=lambda params, ctx, result: _event_row_exists(ctx, result.data.get("event_id"), params["title"].strip()),
 )
 def create_calendar_event(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
     title = params["title"].strip()
@@ -173,6 +174,24 @@ def create_calendar_event(params: dict[str, Any], ctx: PluginContext) -> PluginR
     return PluginResult(True, speech, speech, {"event_id": event_id, "synced": bool(synced), "clashes": len(clashes)})
 
 
+def _event_row_exists(ctx: PluginContext, event_id: Any, title: str) -> bool:
+    """Verify hook: the event the tool reported is really stored with that title."""
+    if not event_id:
+        return False
+    with _db_connect(ctx) as conn:
+        row = conn.execute("SELECT title FROM events WHERE id = ?", (str(event_id),)).fetchone()
+    return row is not None and row["title"] == title
+
+
+def _find_events_by_title(conn: sqlite3.Connection, title: str) -> list[dict[str, Any]]:
+    """Resolve an event title to candidate events (case-insensitive, upcoming first)."""
+    rows = conn.execute(
+        "SELECT * FROM events WHERE lower(title) = lower(?) ORDER BY start_iso ASC",
+        (title,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
 @skill(
     ability_id="0003",
     name="reschedule_meeting",
@@ -192,6 +211,8 @@ def create_calendar_event(params: dict[str, Any], ctx: PluginContext) -> PluginR
     permissions=["calendar", "files", "network"],
     risk="confirm",
 )
+
+
 def reschedule_meeting(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
     event_id = params["event_id"].strip()
     new_start = _parse_dt(params["new_start_iso"])
@@ -199,7 +220,25 @@ def reschedule_meeting(params: dict[str, Any], ctx: PluginContext) -> PluginResu
     with _db_connect(ctx) as conn:
         row = conn.execute("SELECT * FROM events WHERE id=? OR remote_id=?", (event_id, event_id)).fetchone()
         if row is None:
-            return PluginResult(False, f"No calendar event found with ID {event_id}.", "Event not found.")
+            # Accept a title in place of an ID: resolve it (case-insensitive,
+            # upcoming first). Exactly one match wins; several means ask which.
+            candidates = _find_events_by_title(conn, event_id)
+            if not candidates:
+                return PluginResult(
+                    False,
+                    f"No calendar event found with ID or title '{event_id}'.",
+                    "Event not found.",
+                )
+            if len(candidates) > 1:
+                listed = "; ".join(
+                    f"'{c['title']}' on {c['start_iso']}" for c in candidates[:5]
+                )
+                return PluginResult(
+                    False,
+                    f"Multiple events match '{event_id}': {listed}. Please specify which one.",
+                    "Ambiguous event.",
+                )
+            row = candidates[0]
         old_duration = _parse_dt(row["end_iso"]) - _parse_dt(row["start_iso"])
         new_end = _parse_dt(params["new_end_iso"]) if params.get("new_end_iso") else (new_start + old_duration)
         service = _google_calendar_service()
@@ -315,11 +354,103 @@ def find_free_slot(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
     return PluginResult(False, f"No free {int(duration.total_seconds() // 60)}-minute slot found on {date_str}.", "No free slot.")
 
 
-def _parse_ics_dt(raw: str) -> datetime:
-    digits = re.sub(r"[^0-9T]", "", raw.strip())
-    if "T" in digits:
-        return datetime.strptime(digits[:15], "%Y%m%dT%H%M%S")
-    return datetime.strptime(digits[:8], "%Y%m%d").replace(hour=9, minute=0)
+def _unfold_ics_lines(text: str) -> str:
+    """Unfold RFC 5545 continuation lines: a line starting with space/tab
+    continues the previous line (the CRLF + leading linear white space are removed)."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = text.split("\n")
+    unfolded: list[str] = []
+    for line in lines:
+        if line and line[0] in (" ", "\t") and unfolded:
+            # Remove leading whitespace and add single space between lines
+            unfolded[-1] += " " + line.lstrip()
+        else:
+            unfolded.append(line)
+    return "\n".join(unfolded)
+
+
+_ICS_KNOWN_PROPS = (
+    "SUMMARY|DTSTART|DTEND|DURATION|DESCRIPTION|LOCATION|UID|DTSTAMP|STATUS|"
+    "RRULE|ORGANIZER|ATTENDEE|CATEGORIES|CLASS|SEQUENCE|TRANSP|URL|CREATED|LAST-MODIFIED"
+)
+# A property starts at the beginning of a line (any name) or, for single-line
+# pastes, after whitespace (known names only). Optional ;PARAM=value segments
+# such as ;TZID=America/New_York or ;VALUE=DATE sit between the name and ':'.
+_ICS_PROP_START = re.compile(
+    r"(?:^(?P<any>[A-Za-z][A-Za-z0-9-]*)|(?<=\s)(?P<known>" + _ICS_KNOWN_PROPS + r"))"
+    r"(?P<params>(?:;[^:\s]*)*):",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _parse_ics_properties(block: str) -> dict[str, str]:
+    """Parse an unfolded VEVENT block into an UPPERCASE property -> value map.
+
+    Works for multi-line invites and single-line pastes such as
+    "BEGIN:VEVENT SUMMARY:Dentist DTSTART:... END:VEVENT". Property
+    parameters (TZID, VALUE) are dropped; only the value is kept.
+    """
+    matches = list(_ICS_PROP_START.finditer(block))
+    props: dict[str, str] = {}
+    for i, m in enumerate(matches):
+        name = (m.group("any") or m.group("known")).upper()
+        stop = matches[i + 1].start() if i + 1 < len(matches) else len(block)
+        value = block[m.end():stop].strip()
+        if name in {"VEVENT", "BEGIN", "END"}:
+            continue
+        if len(value) >= 2 and value.startswith('"') and value.endswith('"'):
+            value = value[1:-1]
+        props.setdefault(name, value)
+    return props
+
+
+def _parse_ics_dt(raw: str) -> datetime | None:
+    """Parse an iCalendar date-time value into a naive datetime.
+
+    Handles trailing 'Z' (UTC) and ';TZID=...' suffixes, and ';VALUE=DATE'
+    which is handled upstream so raw has just the date-time value.
+
+    Expected formats after upstream processing:
+    - Bare YYYYMMDDTHHMMSS  -> parsed directly
+    - YYYYMMDDTHHMMSSZ      -> parsed as UTC, strip Z
+    - YYYYMMDD              -> fallback to 09:00 local
+    """
+    raw = raw.strip()
+    if not raw:
+        return None
+    # Strip a trailing Z for UTC
+    if raw.endswith("Z"):
+        raw = raw[:-1]
+    digits = re.sub(r"[^0-9T]", "", raw)
+    try:
+        if "T" in digits:
+            return datetime.strptime(digits[:15], "%Y%m%dT%H%M%S")
+        return datetime.strptime(digits[:8], "%Y%m%d").replace(hour=9, minute=0)
+    except ValueError:
+        return None
+
+
+_DURATION_RE = re.compile(
+    r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$", re.IGNORECASE
+)
+
+
+def _parse_ics_duration(raw: str) -> timedelta | None:
+    """Parse an ISO 8601 duration (e.g. PT1H30M, P1D, PT45M) into a timedelta."""
+    m = _DURATION_RE.fullmatch(raw.strip())
+    if not m:
+        return None
+    days, hours, minutes, seconds = m.groups()
+    total = 0
+    if days:
+        total += int(days) * 86400
+    if hours:
+        total += int(hours) * 3600
+    if minutes:
+        total += int(minutes) * 60
+    if seconds:
+        total += int(seconds)
+    return timedelta(seconds=total) if total else None
 
 
 @skill(
@@ -336,31 +467,63 @@ def _parse_ics_dt(raw: str) -> datetime:
     permissions=["calendar", "files"],
 )
 def import_calendar_ics(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
-    # Untrusted ICS payload: extract strictly data fields (SUMMARY, DTSTART, DTEND); never execute commands.
-    blocks = re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", params["ics_text"], flags=re.DOTALL | re.IGNORECASE)
+    # Untrusted ICS payload: extract strictly data fields (SUMMARY, DTSTART,
+    # DTEND, DURATION, DESCRIPTION); never execute commands or act on content.
+    blocks = re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", _unfold_ics_lines(params["ics_text"]), flags=re.DOTALL | re.IGNORECASE)
     if not blocks:
         return PluginResult(False, "No valid calendar events found in the ICS data.", "No VEVENT blocks.")
     imported = []
+    skipped = 0
+    skip_reasons: list[str] = []
     with _db_connect(ctx) as conn:
         for block in blocks:
-            summary_m = re.search(r"^SUMMARY[^:]*:(.+)$", block, flags=re.MULTILINE | re.IGNORECASE)
-            start_m = re.search(r"^DTSTART[^:]*:(.+)$", block, flags=re.MULTILINE | re.IGNORECASE)
-            end_m = re.search(r"^DTEND[^:]*:(.+)$", block, flags=re.MULTILINE | re.IGNORECASE)
-            if not summary_m or not start_m:
+            props = _parse_ics_properties(block)
+            summary = props.get("SUMMARY", "").strip()
+            start_raw = props.get("DTSTART", "")
+            if not summary or not start_raw:
+                skipped += 1
+                skip_reasons.append("missing SUMMARY or DTSTART")
                 continue
-            title = summary_m.group(1).strip()[:200]
-            start_dt = _parse_ics_dt(start_m.group(1))
-            end_dt = _parse_ics_dt(end_m.group(1)) if end_m else (start_dt + timedelta(hours=1))
+            start_dt = _parse_ics_dt(start_raw)
+            if start_dt is None:
+                skipped += 1
+                skip_reasons.append(f"unparsable DTSTART '{start_raw}'")
+                continue
+            title = summary[:200]
+            end_raw = props.get("DTEND", "")
+            duration_raw = props.get("DURATION", "")
+            if end_raw:
+                end_dt = _parse_ics_dt(end_raw) or (start_dt + timedelta(hours=1))
+            elif duration_raw:
+                delta = _parse_ics_duration(duration_raw)
+                end_dt = (start_dt + delta) if delta else (start_dt + timedelta(hours=1))
+            else:
+                end_dt = start_dt + timedelta(hours=1)
             eid = uuid.uuid4().hex[:12]
             conn.execute(
                 "INSERT INTO events (id, title, start_iso, end_iso, updated_at) VALUES (?, ?, ?, ?, ?)",
                 (eid, title, start_dt.isoformat(), end_dt.isoformat(), time.time()),
             )
-            imported.append({"id": eid, "title": title, "start_iso": start_dt.isoformat()})
+            imported.append(
+                {
+                    "id": eid,
+                    "title": title,
+                    "start_iso": start_dt.isoformat(),
+                    "end_iso": end_dt.isoformat(),
+                    "description": props.get("DESCRIPTION", ""),
+                }
+            )
     if not imported:
         return PluginResult(False, "Could not parse any events from the ICS text.", "Nothing imported.")
     speech = f"Imported {len(imported)} event(s) into your calendar."
-    return PluginResult(True, speech, speech, {"imported": imported})
+    if skipped:
+        speech += f" Skipped {skipped} event(s) ({'; '.join(skip_reasons[:3])})."
+    return PluginResult(
+        True,
+        speech,
+        speech,
+        {"imported": imported, "skipped": skipped},
+    )
 
 
 @skill(

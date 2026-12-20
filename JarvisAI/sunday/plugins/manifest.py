@@ -70,6 +70,7 @@ class ToolManifest:
     permissions: tuple[str, ...] = ()
     examples: tuple[str, ...] = ()
     agent: str | None = None
+    confirm_text: str | None = None
 
 
 @dataclass(frozen=True)
@@ -210,9 +211,13 @@ def _parse_tool(value: Any) -> ToolManifest:
         raise ValueError(f"Tool {name} risk must be one of {sorted(RISK_LEVELS)}.")
     permissions = _string_list(value.get("permissions", []), f"tool {name} permissions")
     examples = _string_list(value.get("examples", []), f"tool {name} examples")
+    confirm_text = value.get("confirm_text")
+    if confirm_text is not None and not isinstance(confirm_text, str):
+        raise ValueError(f"Tool {name} confirm_text must be a string.")
     return ToolManifest(
         name, description, dict(parameters), risk, tuple(permissions),
         tuple(examples), _optional_agent(value.get("agent"), f"tool {name} agent"),
+        confirm_text,
     )
 
 

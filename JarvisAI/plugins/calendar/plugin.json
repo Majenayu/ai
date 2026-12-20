@@ -44,6 +44,7 @@
       },
       "risk": "confirm",
       "permissions": ["calendar", "files", "network"],
+      "confirm_text": "Reschedule {event_id} to {new_start_iso} and notify attendees?",
       "examples": ["reschedule my meeting"]
     },
     {

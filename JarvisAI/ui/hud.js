@@ -404,7 +404,11 @@
     const confirmation = status.confirmation;
     if (confirmation && Number.isFinite(confirmation.expires_at) && confirmation.expires_at > Date.now() / 1000) {
       $("#confirmationCard").classList.remove("hidden");
-      $("#confirmationText").textContent = `Say “yes” aloud to ${confirmation.action || "confirm this action"}.`;
+      $("#confirmationText").textContent = `Say “yes” aloud, or press Approve, to ${confirmation.action || "confirm this action"}.`;
+      // The buttons act only on this exact approval id.
+      $("#confirmationCard").dataset.approvalId = confirmation.approval_id || "";
+      $("#approveButton").disabled = !confirmation.approval_id;
+      $("#denyButton").disabled = !confirmation.approval_id;
       $("#confirmationCountdown").textContent = `${Math.ceil(confirmation.expires_at - Date.now() / 1000)}s`;
     } else {
       $("#confirmationCard").classList.add("hidden");
@@ -1643,6 +1647,15 @@
     });
     $("#muteButton").addEventListener("click", () => invoke("set_mic_muted", status.mic_muted !== true));
     $("#stopButton").addEventListener("click", () => invoke("stop_speech"));
+  const decide = (decision) => {
+    const approvalId = $("#confirmationCard").dataset.approvalId || "";
+    if (!approvalId) return;
+    $("#approveButton").disabled = true;
+    $("#denyButton").disabled = true;
+    invoke("decide_approval", approvalId, decision);
+  };
+  $("#approveButton").addEventListener("click", () => decide("approve"));
+  $("#denyButton").addEventListener("click", () => decide("deny"));
     $("#clearButton").addEventListener("click", async () => {
       messages.length = 0;
       seenMessages.clear();

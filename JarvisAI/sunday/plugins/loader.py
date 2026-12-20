@@ -19,6 +19,8 @@ from .catalog import parse_catalog, project_status
 from .manifest import PluginManifest, validate_manifest
 from .registry import PluginRegistry, ToolError, ToolSpec
 from .scheduler import JobScheduler
+from sunday.security.approvals import ApprovalManager
+from sunday.security.audit import AuditLog
 
 
 _PACKAGE_NAME_RE = re.compile(
@@ -49,10 +51,11 @@ class PluginManager:
         self.plugins: dict[str, dict[str, Any]] = {}
         self.broken_plugins: dict[str, dict[str, Any]] = {}
         self.load_errors: dict[str, str] = {}
-        self.registry = PluginRegistry(
-            kill_switch=self.config.settings.plugins_killed,
-            activity_callback=self._save_activity,
-        )
+        # Shared across reloads so pending approvals and the audit trail
+        # survive a plugin reload.
+        self.approval_manager = ApprovalManager()
+        self.audit_log = AuditLog(self.base_dir / "sunday_audit.jsonl")
+        self.registry = self._new_registry()
         self.activity_path = self.base_dir / "plugin_activity.json"
         self.registry.activity = self._load_activity()
         self.scheduler = JobScheduler(
@@ -64,6 +67,14 @@ class PluginManager:
         self.reload()
         if start_scheduler:
             self.scheduler.start()
+
+    def _new_registry(self) -> PluginRegistry:
+        return PluginRegistry(
+            kill_switch=self.config.settings.plugins_killed,
+            activity_callback=self._save_activity,
+            approval_manager=self.approval_manager,
+            audit_log=self.audit_log,
+        )
 
     def _categories(self) -> set[str] | None:
         if not self.catalog_path.is_file():
@@ -190,10 +201,7 @@ class PluginManager:
             self.load_errors = {}
             self.config = SundayConfig.load(self.base_dir)
             self.agents, self.agent_errors = load_agents(self.base_dir / "agents")
-            self.registry = PluginRegistry(
-                kill_switch=self.config.settings.plugins_killed,
-                activity_callback=self._save_activity,
-            )
+            self.registry = self._new_registry()
             self.registry.activity = self._load_activity()
             self.plugin_dir.mkdir(parents=True, exist_ok=True)
             categories = self._categories()
@@ -334,7 +342,32 @@ class PluginManager:
                 enabled=enabled and agent_enabled,
                 examples=declaration.examples or manifest.examples,
                 agent_id=agent_id,
+                confirm_text=declaration.confirm_text,
+                verify_hook=self._verify_hook_for(entry, declaration.name),
+                granted_permissions=tuple(manifest.permissions),
+                idempotent=declaration.name in getattr(
+                    entry["instance"], "IDEMPOTENT_TOOLS", ()
+                ),
             ))
+
+    @staticmethod
+    def _verify_hook_for(entry: dict[str, Any], tool_name: str):
+        """Return a verify hook when the plugin defines verify(tool, args, result).
+
+        The plugin's verify returns True (verified), False (not verified) or
+        None (no check for this tool, so the registry records verified=None).
+        """
+        verify = getattr(entry["instance"], "verify", None)
+        if not callable(verify):
+            return None
+        checked = getattr(entry["instance"], "VERIFIED_TOOLS", None)
+        if checked is not None and tool_name not in checked:
+            return None
+
+        def hook(arguments, result, _verify=verify, _tool=tool_name):
+            return bool(_verify(_tool, arguments, result))
+
+        return hook
 
     def _schedule(self, plugin_id, job_id, run_at, tool_name, arguments):
         tool = self.registry.get(tool_name)

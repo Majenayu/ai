@@ -9,12 +9,25 @@ from typing import Any, Callable
 
 @dataclass(frozen=True)
 class PluginResult:
-    """Structured result returned by every plugin tool handler."""
+    """Structured result returned by every plugin tool handler.
+
+    The first four fields are what plugins return. The registry fills in the
+    rest when it executes a tool: ``changed`` lists what the tool reports it
+    changed, ``error_code`` classifies a failure, ``duration_ms`` is the run
+    time, ``verified`` is the verify hook's verdict (None when the tool has
+    no hook) and ``approval_id`` is the approval consumed by the call.
+    """
 
     ok: bool
     speech: str
     display: str
     data: dict[str, Any] = field(default_factory=dict)
+    changed: tuple[str, ...] = ()
+    error_code: str | None = None
+    duration_ms: float = 0.0
+    verified: bool | None = None
+    approval_id: str | None = None
+    retryable: bool = False
 
 
 @dataclass(frozen=True)

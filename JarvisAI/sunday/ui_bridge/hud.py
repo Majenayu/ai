@@ -4,6 +4,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import subprocess
 import threading
 import time
@@ -567,6 +568,22 @@ class HudBridge:
 
     def stop_speech(self):
         return bool(self._send_backend({"type": "stop_speech"}))
+
+    def decide_approval(self, approval_id, decision):
+        """Approve/Deny button. Sends only the exact displayed approval id;
+        the backend acts only if it matches the action currently pending."""
+        approval_id = str(approval_id or "").strip()
+        decision = str(decision or "").strip().lower()
+        if not re.fullmatch(r"[0-9a-f]{16}", approval_id) or decision not in {"approve", "deny"}:
+            return False
+        return bool(self._send_backend({
+            "type": "approval_decision",
+            "approval_id": approval_id,
+            "decision": decision,
+        }))
+
+    def cancel_task(self, task_id=""):
+        return bool(self._send_backend({"type": "cancel_task", "task_id": str(task_id or "")}))
 
     def clear_history(self):
         return bool(self._send_backend({"type": "clear_history"}))

@@ -19,6 +19,9 @@ class SkillSpec:
     permissions: tuple[str, ...]
     risk: str
     run: Callable[[dict[str, Any], PluginContext], PluginResult]
+    # Optional verify(params, ctx, result) -> bool, run after the skill.
+    verify: Callable[[dict[str, Any], PluginContext, PluginResult], bool] | None = None
+    idempotent: bool = False
 
 
 def skill(
@@ -30,6 +33,8 @@ def skill(
     parameters: dict[str, Any] | None = None,
     permissions: list[str] | tuple[str, ...] = (),
     risk: str = "safe",
+    verify: Callable[[dict[str, Any], PluginContext, PluginResult], bool] | None = None,
+    idempotent: bool = False,
 ):
     """Tag a function in a plugin's skills.py with its Sunday skill metadata."""
     if not isinstance(ability_id, str) or not ability_id.strip():
@@ -51,6 +56,8 @@ def skill(
             permissions=tuple(permissions),
             risk=risk,
             run=func,
+            verify=verify,
+            idempotent=idempotent,
         )
         func.__skill_spec__ = spec
         return func
@@ -94,3 +101,19 @@ class SkillPlugin(Plugin):
         for permission in spec.permissions:
             self.context.require_permission(permission)
         return spec.run(dict(arguments or {}), self.context)
+
+    @property
+    def VERIFIED_TOOLS(self) -> tuple[str, ...]:  # noqa: N802 - loader contract
+        return tuple(name for name, spec in getattr(self, "skills", {}).items() if spec.verify)
+
+    @property
+    def IDEMPOTENT_TOOLS(self) -> tuple[str, ...]:  # noqa: N802 - loader contract
+        return tuple(name for name, spec in getattr(self, "skills", {}).items() if spec.idempotent)
+
+    def verify(self, tool_name: str, arguments: dict[str, Any], result: PluginResult):
+        spec = self.skills.get(tool_name)
+        if spec is None or spec.verify is None:
+            return None
+        if not result.ok:
+            return False
+        return bool(spec.verify(dict(arguments or {}), self.context, result))

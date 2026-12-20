@@ -33,3 +33,7 @@ credentials.json.*
 token.json
 token.json.*
 provider_cooldowns.json
+sunday_audit.jsonl
+sunday_audit.jsonl.*
+sunday_tasks.db
+sunday_tasks.db-*

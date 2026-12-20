@@ -102,6 +102,27 @@ class ChatHistoryTests(unittest.TestCase):
             request.call_args_list[1].args[0],
         )
 
+    def test_capital_of_india_goes_to_the_provider_not_a_canned_reply(self):
+        """Removing the hard-coded fallback means a real provider is consulted."""
+        class FakeResponse:
+            status_code = 200
+            headers = {}
+
+            def json(self):
+                return {"choices": [{"message": {"content": "New Delhi."}}]}
+
+        with (
+            patch.object(assistant1, "provider_router", build_router(groq=["fast"])),
+            patch.object(
+                assistant1.requests, "post", return_value=FakeResponse()
+            ) as request,
+        ):
+            answer = assistant1.chat_with_ai("what is the capital of India")
+
+        self.assertEqual(answer, "New Delhi.")
+        request.assert_called_once()
+        self.assertIn("api.groq.com", request.call_args.args[0])
+
     def test_long_list_requests_get_full_reply_and_capability_aware_prompt(self):
         long_answer = "\n".join(f"{number}. Example item {number}." for number in range(1, 21))
 
@@ -710,6 +731,107 @@ class GuiEventTests(unittest.TestCase):
 
         self.assertEqual(spoken.count("Time: missed catchup"), 1)
         self.assertEqual(len(notified), 1)
+
+
+class RoutingOrderTests(unittest.TestCase):
+    """Table-driven regression tests for QA 0022.
+
+    Specific plugin rules (notes, calendar, tasks, ...) must win over the
+    generic web-search fallback, and a phrase that names a local data source
+    (my notes / tasks / calendar / contacts / emails) must never be sent to
+    web search.
+    """
+
+    def test_notes_phrases_route_to_search_notes_not_web_search(self):
+        cases = [
+            ("Search my personal notes for Project Alpha", "Project Alpha"),
+            ("search notes about Project Alpha", "Project Alpha"),
+            ("search my notes for meeting notes", "meeting notes"),
+            ("search notes about vacation", "vacation"),
+        ]
+        for phrase, expected_query in cases:
+            with self.subTest(phrase=phrase):
+                intent = assistant1.local_tool_intent(phrase)
+                self.assertEqual(
+                    intent[0], "search_notes", msg=f"{phrase!r} -> {intent}"
+                )
+                self.assertEqual(
+                    intent[1].get("query"),
+                    expected_query,
+                    msg=f"{phrase!r} query -> {intent}",
+                )
+
+    def test_search_my_notes_without_query_returns_search_notes(self):
+        for phrase in ("search my notes", "search my personal notes"):
+            with self.subTest(phrase=phrase):
+                intent = assistant1.local_tool_intent(phrase)
+                self.assertEqual(
+                    intent[0], "search_notes", msg=f"{phrase!r} -> {intent}"
+                )
+
+    def test_other_local_data_phrases_never_become_web_search(self):
+        cases = [
+            "search my tasks for groceries",
+            "search my calendar for tomorrow",
+            "search my contacts for John",
+            "search my emails for invoice",
+            "find my note about Project Alpha",
+        ]
+        for phrase in cases:
+            with self.subTest(phrase=phrase):
+                intent = assistant1.local_tool_intent(phrase)
+                tool = intent[0] if intent else None
+                self.assertNotEqual(
+                    tool,
+                    "search_web",
+                    msg=f"local data must not become web search: {phrase!r} -> {intent}",
+                )
+
+    def test_genuine_web_search_still_routes_to_search_web(self):
+        cases = [
+            ("search the web for weather", "weather"),
+            ("google weather", "weather"),
+            ("search for the capital of France", "the capital of france"),
+            ("google best laptop 2026", "best laptop 2026"),
+        ]
+        for phrase, expected_query in cases:
+            with self.subTest(phrase=phrase):
+                intent = assistant1.local_tool_intent(phrase)
+                self.assertEqual(
+                    intent[0],
+                    "search_web",
+                    msg=f"web search should route: {phrase!r} -> {intent}",
+                )
+                self.assertEqual(
+                    intent[1].get("query"),
+                    expected_query,
+                    msg=f"{phrase!r} query mismatch: {intent}",
+                )
+
+    def test_everyday_commands_still_route_locally(self):
+        cases = [
+            ("what time is it", "get_time", {}),
+            ("date today", "get_date", {}),
+            ("open chrome", "launch_app", {"app": "chrome"}),
+            ("close chrome window", "close_window", {"app": "chrome"}),
+            ("set volume to 50", "control_volume", {"action": "set", "level": 50}),
+            ("mute volume", "control_volume", {"action": "mute"}),
+            ("take a screenshot", "take_screenshot", {}),
+            ("shut down the computer", "shutdown", {}),
+            ("remind me in 10 seconds to stretch", "set_time_reminder",
+             {"message": "stretch", "in_seconds": 10}),
+        ]
+        for phrase, expected_tool, expected_args in cases:
+            with self.subTest(phrase=phrase):
+                intent = assistant1.local_tool_intent(phrase)
+                self.assertEqual(
+                    intent[0], expected_tool, msg=f"{phrase!r} -> {intent}"
+                )
+                for k, v in expected_args.items():
+                    self.assertEqual(
+                        intent[1].get(k), v,
+                        msg=f"{phrase!r} mismatch on {k}: {intent}",
+                    )
 
 
 if __name__ == "__main__":

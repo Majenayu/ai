@@ -1,16 +1,27 @@
 """Validated tool schemas and the core-enforced plugin execution registry."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import math
 import time
 from typing import Any, Callable
 
 from .base import PluginResult
+from ..security.approvals import ApprovalCompatibilityShim, ApprovalManager
 
 
 class ToolError(ValueError):
-    """A user-safe tool validation or execution error."""
+    """A user-safe tool validation or execution error.
+
+    ``code`` is a stable machine-readable reason used by the task engine:
+    kill_switch, unknown_tool, disabled, invalid_arguments, approval_required,
+    approval_invalid, permission_denied, scope_denied, tool_error.
+    """
+
+    def __init__(self, message: str = "", *, code: str = "tool_error", retryable: bool = False):
+        super().__init__(message)
+        self.code = code
+        self.retryable = retryable
 
 
 @dataclass(frozen=True)
@@ -27,6 +38,35 @@ class ToolSpec:
     enabled: bool = True
     examples: tuple[str, ...] = ()
     agent_id: str = "sunday"
+    # Optional manifest text used to build the approval summary, e.g.
+    # "send draft {draft_id}". Formatted with the validated arguments.
+    confirm_text: str | None = None
+    # Optional check run after the tool: hook(arguments, result) -> bool.
+    # The task engine reports success only when the hook returns True.
+    verify_hook: Callable[[dict[str, Any], PluginResult], bool] | None = None
+    # Permissions granted to the owning plugin. None means "not tracked"
+    # (legacy tools); otherwise the tool's permissions must be a subset.
+    granted_permissions: tuple[str, ...] | None = None
+    # True when running the tool twice has the same effect as once, so the
+    # engine may retry it after an ambiguous failure.
+    idempotent: bool = False
+
+
+def needs_approval_for(tool: ToolSpec) -> bool:
+    return bool(tool.requires_confirmation or tool.risk in {"confirm", "dangerous"})
+
+
+def approval_summary(tool: ToolSpec, arguments: dict[str, Any]) -> str:
+    """Plain-language description of one exact call, for approval prompts."""
+    if tool.confirm_text:
+        try:
+            return tool.confirm_text.format(**arguments)
+        except (KeyError, IndexError, ValueError):
+            return tool.confirm_text
+    if not arguments:
+        return tool.name.replace("_", " ")
+    shown = ", ".join(f"{key}={str(value)[:60]}" for key, value in sorted(arguments.items()))
+    return f"{tool.name.replace('_', ' ')} ({shown})"
 
 
 class PluginRegistry:
@@ -38,12 +78,17 @@ class PluginRegistry:
         enforce_confirmations: bool = True,
         kill_switch: bool = False,
         activity_callback: Callable[[dict[str, Any]], None] | None = None,
+        approval_manager: ApprovalManager | None = None,
+        audit_log: Any = None,
     ):
         self._tools: dict[str, ToolSpec] = {}
         self.enforce_confirmations = enforce_confirmations
         self.kill_switch = kill_switch
         self.activity: list[dict[str, Any]] = []
         self.activity_callback = activity_callback
+        self.approval_manager = approval_manager or ApprovalManager()
+        self.approval_shim = ApprovalCompatibilityShim(self.approval_manager)
+        self.audit_log = audit_log
 
     def register(self, tool: ToolSpec) -> None:
         if tool.name in self._tools:
@@ -85,14 +130,46 @@ class PluginRegistry:
             for tool in self._tools.values()
         ]
 
+    # ---- approvals -------------------------------------------------------
+
+    def request_approval(
+        self,
+        name: str,
+        arguments: Any,
+        *,
+        channel: str = "both",
+        expiry_seconds: float = 60.0,
+    ):
+        """Create a pending approval for one exact, validated call.
+
+        Returns the ApprovalRecord. Its ``summary`` attribute holds the text
+        to show or read aloud. The caller later approves it through the
+        approval manager and passes ``approval_id`` to execute().
+        """
+        tool = self._require_tool(name)
+        validated = validate_arguments(tool.parameters, arguments)
+        record = self.approval_manager.create(
+            tool.name, validated, tool.risk, channel, expiry_seconds=expiry_seconds
+        )
+        record.summary = approval_summary(tool, validated)
+        return record
+
+    # ---- execution -------------------------------------------------------
+
     def run(
         self,
         name: str,
         arguments: Any,
         *,
         spoken_confirmation: bool = False,
+        approval_token: str | None = None,
     ) -> str:
-        result = self.execute(name, arguments, spoken_confirmation=spoken_confirmation)
+        result = self.execute(
+            name,
+            arguments,
+            spoken_confirmation=spoken_confirmation,
+            approval_token=approval_token,
+        )
         return result.speech
 
     def execute(
@@ -101,44 +178,163 @@ class PluginRegistry:
         arguments: Any,
         *,
         spoken_confirmation: bool = False,
+        approval_token: str | None = None,
+        agent_scope: set[str] | frozenset[str] | tuple[str, ...] | None = None,
+        task_id: str | None = None,
+        step_id: str | None = None,
     ) -> PluginResult:
-        tool = self.get(name)
+        """Run one tool through every safety gate and return a structured result.
+
+        Gates, in order: kill switch, tool exists and is enabled, argument
+        schema, plugin-granted permissions, agent scope, approval. A
+        confirm/dangerous tool runs only with an approval token that matches
+        this exact tool and these exact arguments, or (legacy voice flow)
+        with spoken_confirmation=True, which the compatibility shim turns
+        into an approval that is created, approved and consumed at once.
+        """
         started = time.monotonic()
-        if self.kill_switch:
-            raise ToolError("All Sunday powers are disabled by the global kill switch.")
-        if tool is None:
-            raise ToolError(f"Unknown tool: {name}")
-        if not tool.enabled:
-            raise ToolError(f"Power {tool.plugin_id} is disabled.")
-        if self.enforce_confirmations and (
-            tool.requires_confirmation or tool.risk in {"confirm", "dangerous"}
-        ):
-            if not spoken_confirmation:
-                raise ToolError("This action requires a spoken confirmation.")
-        validated = validate_arguments(tool.parameters, arguments)
+        tool = self.get(name)
+        audit = {"task_id": task_id, "step_id": step_id, "tool": name}
         try:
-            raw_result = tool.run(**validated)
-            result = _normalize_result(raw_result)
+            if self.kill_switch:
+                raise ToolError(
+                    "All Sunday powers are disabled by the global kill switch.",
+                    code="kill_switch",
+                )
+            tool = self._require_tool(name)
+            validated = validate_arguments(tool.parameters, arguments)
+            audit.update(agent_id=tool.agent_id, risk=tool.risk, arguments=validated)
+            self._check_permissions(tool, agent_scope)
+            approval_id = self._authorize(tool, validated, spoken_confirmation, approval_token)
+            audit["approval_id"] = approval_id
+        except ToolError as error:
+            self._audit(audit, outcome="refused", error_code=error.code, started=started)
+            raise
+
+        try:
+            result = _normalize_result(tool.run(**validated))
         except Exception as error:
+            elapsed = time.monotonic() - started
             self._record_activity(
                 tool,
                 ok=False,
-                elapsed=time.monotonic() - started,
-                confirmation_used=spoken_confirmation,
+                elapsed=elapsed,
+                confirmation_used=approval_id is not None,
                 error=str(error),
             )
+            code = getattr(error, "code", "tool_error")
+            self._audit(audit, outcome="error", error_code=code, started=started)
             raise
+
+        verified = None
+        if tool.verify_hook is not None:
+            try:
+                verified = bool(tool.verify_hook(validated, result))
+            except Exception:
+                verified = False
+        elapsed = time.monotonic() - started
+        result = replace(
+            result,
+            duration_ms=round(elapsed * 1000, 1),
+            verified=verified,
+            approval_id=approval_id,
+            error_code=result.error_code or (None if result.ok else "tool_failed"),
+        )
         self._record_activity(
             tool,
             ok=result.ok,
-            elapsed=time.monotonic() - started,
-            confirmation_used=spoken_confirmation,
+            elapsed=elapsed,
+            confirmation_used=approval_id is not None,
             error=None if result.ok else result.display,
+        )
+        self._audit(
+            audit,
+            outcome="ok" if result.ok else "failed",
+            error_code=result.error_code,
+            started=started,
+            verified=verified,
+            changed=list(result.changed),
         )
         return result
 
     def set_kill_switch(self, disabled: bool) -> None:
         self.kill_switch = bool(disabled)
+        if self.kill_switch:
+            self.approval_manager.cancel_all()
+
+    # ---- internals -------------------------------------------------------
+
+    def _require_tool(self, name: str) -> ToolSpec:
+        tool = self.get(name)
+        if tool is None:
+            raise ToolError(f"Unknown tool: {name}", code="unknown_tool")
+        if not tool.enabled:
+            raise ToolError(f"Power {tool.plugin_id} is disabled.", code="disabled")
+        return tool
+
+    @staticmethod
+    def _check_permissions(tool: ToolSpec, agent_scope) -> None:
+        needed = set(tool.permissions)
+        if tool.granted_permissions is not None:
+            missing = needed - set(tool.granted_permissions)
+            if missing:
+                raise ToolError(
+                    f"Power {tool.plugin_id} was not granted: {', '.join(sorted(missing))}.",
+                    code="permission_denied",
+                )
+        if agent_scope is not None:
+            outside = needed - set(agent_scope)
+            if outside:
+                raise ToolError(
+                    f"This agent may not use {', '.join(sorted(outside))}.",
+                    code="scope_denied",
+                )
+
+    def _authorize(
+        self,
+        tool: ToolSpec,
+        validated: dict[str, Any],
+        spoken_confirmation: bool,
+        approval_token: str | None,
+    ) -> str | None:
+        if not (self.enforce_confirmations and needs_approval_for(tool)):
+            return None
+        if approval_token:
+            ok, message = self.approval_manager.consume(approval_token, tool.name, validated)
+            if not ok:
+                raise ToolError(
+                    f"The approval is not valid for this action ({message}).",
+                    code="approval_invalid",
+                )
+            return approval_token
+        if spoken_confirmation:
+            # Compatibility shim for the existing spoken-yes flow: the yes has
+            # already been heard, so record it as a one-shot approval.
+            record = self.approval_manager.create(
+                tool.name, validated, tool.risk, "voice", expiry_seconds=5
+            )
+            self.approval_manager.approve(record.approval_id, "voice")
+            ok, message = self.approval_manager.consume(record.approval_id, tool.name, validated)
+            if not ok:
+                raise ToolError(f"Approval failed ({message}).", code="approval_invalid")
+            return record.approval_id
+        raise ToolError("This action requires a spoken confirmation.", code="approval_required")
+
+    def _audit(self, base: dict[str, Any], *, outcome: str, error_code: str | None,
+               started: float, **extra: Any) -> None:
+        if self.audit_log is None:
+            return
+        try:
+            self.audit_log.record(
+                **base,
+                outcome=outcome,
+                error_code=error_code,
+                duration_ms=round((time.monotonic() - started) * 1000, 1),
+                **extra,
+            )
+        except Exception:
+            # Auditing must never break a tool call; the activity log remains.
+            pass
 
     def _record_activity(
         self,
@@ -180,7 +376,10 @@ def _normalize_result(value: Any) -> PluginResult:
         data = value.get("data", {})
         if not isinstance(speech, str) or not isinstance(display, str) or not isinstance(data, dict):
             raise ToolError("Plugin result speech, display, or data has an invalid type.")
-        return PluginResult(value["ok"], speech, display, data)
+        changed = value.get("changed", ())
+        if isinstance(changed, str):
+            changed = (changed,)
+        return PluginResult(value["ok"], speech, display, data, tuple(str(c) for c in changed))
     raise ToolError("Plugin handler returned an unsupported result type.")
 
 

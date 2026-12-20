@@ -47,6 +47,17 @@ def _db_connect(ctx: PluginContext) -> sqlite3.Connection:
     return conn
 
 
+def _reminder_row_active(ctx: PluginContext, reminder_id: Any) -> bool:
+    """Verify hook: the reminder the tool reported is stored and active."""
+    if not reminder_id:
+        return False
+    with _db_connect(ctx) as conn:
+        row = conn.execute(
+            "SELECT status FROM reminders WHERE id = ?", (str(reminder_id),)
+        ).fetchone()
+    return row is not None and row["status"] == "active"
+
+
 def _parse_datetime(raw: str) -> datetime:
     text = raw.strip()
     if len(text) == 5 and ":" in text:
@@ -102,6 +113,7 @@ def _next_occurrence(run_at: float, interval: str) -> float:
         "additionalProperties": False,
     },
     permissions=["notifications", "files"],
+    verify=lambda params, ctx, result: _reminder_row_active(ctx, result.data.get("reminder_id")),
 )
 def set_time_reminder(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
     message = params["message"].strip()

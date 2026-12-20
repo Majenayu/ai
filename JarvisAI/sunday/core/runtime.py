@@ -337,6 +337,86 @@ def remaining_turn_seconds(deadline):
     return max(0.0, deadline - time.monotonic())
 
 
+task_engine = None  # set by _start_task_engine() once plugins are loaded
+
+
+def _cancel_all_tasks(reason):
+    if task_engine is not None:
+        task_engine.cancel_all(reason)
+
+
+def _unpack_pending(pending):
+    """Return (tool, arguments, expires_at, approval_id) for old 3-tuples too."""
+    if len(pending) == 3:
+        tool_name, arguments, expires_at = pending
+        return tool_name, arguments, expires_at, None
+    return tuple(pending[:4])
+
+
+def _create_approval(tool_name, arguments):
+    """Stage an approval for one exact call; voice or HUD may settle it."""
+    return tool_registry.request_approval(
+        tool_name,
+        arguments,
+        channel="both",
+        expiry_seconds=CONFIRMATION_TTL_SECONDS,
+    )
+
+
+def _settle_approval(approval_id, *, approve, channel="voice"):
+    """Approve or deny an approval id. Returns (ok, message)."""
+    if not approval_id:
+        return False, "no approval"
+    manager = tool_registry.approval_manager
+    if approve:
+        return manager.approve(approval_id, channel)
+    return manager.deny(approval_id, channel)
+
+
+def _run_approved(tool_name, arguments, approval_id, *, channel):
+    """Approve the staged id through the manager, then execute with its token."""
+    if approval_id is not None:
+        ok, message = _settle_approval(approval_id, approve=True, channel=channel)
+        if not ok:
+            speak(f"That confirmation is no longer valid ({message}). Please ask again.")
+            return False
+    try:
+        speak(tool_registry.run(tool_name, arguments, approval_token=approval_id))
+        return True
+    except Exception as e:
+        print(f"Confirmed tool {tool_name} failed: {e}")
+        speak("I couldn't complete that confirmed action.")
+        return False
+
+
+def _process_approval_decision(command):
+    """HUD Approve/Deny. Acts only on the exact approval id currently shown."""
+    global pending_confirmation
+    approval_id = str(command.get("approval_id", ""))
+    decision = str(command.get("decision", "")).lower()
+    if pending_confirmation is None:
+        notify_gui("error", error="There is no action waiting for approval.")
+        return
+    tool_name, arguments, expires_at, pending_id = _unpack_pending(pending_confirmation)
+    if not approval_id or approval_id != pending_id:
+        notify_gui("error", error="That approval does not match the pending action.")
+        return
+    if decision not in {"approve", "deny"}:
+        notify_gui("error", error="Unknown approval decision.")
+        return
+    pending_confirmation = None
+    notify_gui("idle", confirmation=None)
+    if time.monotonic() > expires_at:
+        _settle_approval(pending_id, approve=False, channel="hud")
+        speak("That confirmation expired. Please request the action again.")
+        return
+    if decision == "deny":
+        _settle_approval(pending_id, approve=False, channel="hud")
+        speak("Cancelled.")
+        return
+    _run_approved(tool_name, arguments, pending_id, channel="hud")
+
+
 def _process_gui_control(command):
     global mic_muted, WAKE_WORD_THRESHOLD, CHIME_ENABLED, VOICE_SPEED
     global MIC_DEVICE_SETTING, selected_microphone, tool_registry, active_agent_id
@@ -422,6 +502,12 @@ def _process_gui_control(command):
         try:
             plugin_manager.set_kill_switch(bool(command.get("disabled")))
             tool_registry = plugin_manager.registry
+            if command.get("disabled"):
+                # Kill switch: drop every staged approval and running task.
+                pending_confirmation = None
+                plugin_manager.approval_manager.cancel_all()
+                _cancel_all_tasks("kill switch")
+                notify_gui("idle", confirmation=None)
             notify_gui("idle")
         except (OSError, ValueError) as error:
             notify_gui("error", error=f"Could not update the global power switch: {error}")
@@ -443,19 +529,33 @@ def _process_gui_control(command):
         if not tool.requires_confirmation:
             notify_gui("error", error="That panel action does not require confirmation.")
             return
+        arguments = arguments if isinstance(arguments, dict) else {}
+        try:
+            approval = _create_approval(tool_name, arguments)
+        except ToolError as error:
+            notify_gui("error", error=f"That panel action is not valid: {error}")
+            return
+        if pending_confirmation is not None:
+            _settle_approval(_unpack_pending(pending_confirmation)[3], approve=False)
         pending_confirmation = (
             tool_name,
-            arguments if isinstance(arguments, dict) else {},
+            arguments,
             time.monotonic() + CONFIRMATION_TTL_SECONDS,
+            approval.approval_id,
         )
         notify_gui(
             "confirmation",
             confirmation={
-                "action": tool_name,
+                "action": approval.summary or tool_name,
                 "expires_at": time.time() + CONFIRMATION_TTL_SECONDS,
+                "approval_id": approval.approval_id,
+                "tool": tool_name,
             },
         )
         speak("Please say yes to complete this action, or no to cancel.")
+        return
+    if command_type == "approval_decision":
+        _process_approval_decision(command)
         return
     if command_type == "preview_agent_voice":
         agent_id = str(command.get("agent_id", ""))
@@ -1497,18 +1597,6 @@ def chat_with_ai(prompt, deadline=None, agent_id="sunday", tool_succeeded=False)
     if deadline is None:
         deadline = time.monotonic() + TURN_TIME_BUDGET_SECONDS
 
-    fallback_responses = {
-        "capital of india": "The capital of India is New Delhi.",
-        "where are you now": "I'm right here in your computer, ready to assist.",
-        "how can i help you": "Just keep asking, and I'll do my best to help.",
-        "test mode": "Text mode is available in the assistant settings.",
-    }
-
-    prompt_lower = prompt.lower().strip()
-    for key, answer in fallback_responses.items():
-        if key in prompt_lower:
-            return _publish_ai_reply(answer, "local", chat_started_at)
-
     candidates = list(provider_router.candidates(
         "chat", preference=_agent_model_preference(agent_id)
     ))
@@ -1695,6 +1783,17 @@ set_email_summarizer(summarize_untrusted_email)
 
 
 # === SYSTEM COMMANDS ===
+def _names_local_data_source(text: str) -> bool:
+    """True when the utterance asks about a local data source, so the generic
+    web-search fallback must not claim it (QA 0022)."""
+    return bool(
+        re.search(
+            r"\b(my\s+(?:personal\s+)?notes?|my\s+tasks?|my\s+calendar|my\s+contacts?|my\s+emails?)\b",
+            text,
+        )
+    )
+
+
 def local_tool_intent(command, agent_id=None):
     """Match everyday commands locally (with or without parameters) across all enabled tools."""
     text = re.sub(r"\s+", " ", command.strip().lower()).rstrip(" .,!?:;")
@@ -1702,6 +1801,13 @@ def local_tool_intent(command, agent_id=None):
     def _enabled(tool_name):
         spec = tool_registry.get(tool_name)
         return spec is not None and spec.enabled and not tool_registry.kill_switch
+
+    # 1. Plugin-specific rules FIRST: notes, calendar, reminders, tasks, etc.
+    #    This keeps phrases like "search my personal notes for Project Alpha"
+    #    from being hijacked by the generic web-search fallback (QA 0022).
+    parsed = parse_local_tool_intent(command, tool_registry)
+    if parsed is not None:
+        return parsed
 
     if re.fullmatch(
         r"(?:what(?:'s| is) (?:the )?time(?: now)?|what time is it(?: now)?|"
@@ -1722,7 +1828,11 @@ def local_tool_intent(command, agent_id=None):
     if re.fullmatch(r"(?:close|quit) (?:google )?chrome(?: window)?", text) and _enabled("close_window"):
         return "close_window", {"app": "chrome"}
     search_match = re.fullmatch(r"(?:search(?: the web)?(?: for)?|google)\s+(.+)", text)
-    if search_match and _enabled("search_web"):
+    if (
+        search_match
+        and _enabled("search_web")
+        and not _names_local_data_source(text)
+    ):
         return "search_web", {"query": search_match.group(1).strip()}
     if re.fullmatch(r"(?:shut ?down|shutdown)(?: the computer)?|turn off the computer", text) and _enabled("shutdown"):
         return "shutdown", {}
@@ -1743,10 +1853,6 @@ def local_tool_intent(command, agent_id=None):
         return "control_volume", {"action": "set", "level": int(volume_match.group(1))}
     if re.fullmatch(r"(?:check|list|read)(?: my)? emails?", text) and _enabled("list_emails"):
         return "list_emails", {}
-
-    parsed = parse_local_tool_intent(command, tool_registry)
-    if parsed is not None:
-        return parsed
 
     for tool in tool_registry.details():
         if not tool["enabled"] or tool["parameters"].get("required"):
@@ -2004,9 +2110,10 @@ def handle_system_command(
         speak("Say yes to switch agents.")
         return True
     if pending_confirmation is not None:
-        tool_name, arguments, expires_at = pending_confirmation
+        tool_name, arguments, expires_at, approval_id = _unpack_pending(pending_confirmation)
         if time.monotonic() > expires_at:
             pending_confirmation = None
+            _settle_approval(approval_id, approve=False)
             notify_gui("idle", confirmation=None)
             speak("That confirmation expired. Please request the action again.")
             return True
@@ -2016,18 +2123,11 @@ def handle_system_command(
         if normalized == "yes":
             pending_confirmation = None
             notify_gui("idle", confirmation=None)
-            try:
-                speak(tool_registry.run(
-                    tool_name,
-                    arguments,
-                    spoken_confirmation=True,
-                ))
-            except Exception as e:
-                print(f"Confirmed tool {tool_name} failed: {e}")
-                speak("I couldn't complete that confirmed action.")
+            _run_approved(tool_name, arguments, approval_id, channel="voice")
             return True
         if normalized in {"no", "cancel"}:
             pending_confirmation = None
+            _settle_approval(approval_id, approve=False)
             notify_gui("idle", confirmation=None)
             speak("Cancelled.")
             return True
@@ -2189,19 +2289,30 @@ def handle_system_command(
         if confirmation_source != "voice":
             speak("For safety, request this action aloud in voice mode.")
             return True
+        try:
+            approval = _create_approval(tool_name, arguments)
+        except ToolError as e:
+            speak(f"I couldn't prepare that action because {e}")
+            return True
         pending_confirmation = (
             tool_name,
             arguments,
             time.monotonic() + CONFIRMATION_TTL_SECONDS,
+            approval.approval_id,
         )
-        if tool_name == "close_window":
+        if tool.confirm_text:
+            # Derive the confirmation summary from the tool's own manifest
+            # confirm_text rather than a hard-coded branch (QA 0003 / doc 06).
+            try:
+                prompt = tool.confirm_text.format(**arguments)
+            except (KeyError, IndexError):
+                prompt = tool.confirm_text
+        elif tool_name == "close_window":
             prompt = f"close the {arguments['app']} window"
         elif tool_name == "send_email_draft":
             prompt = f"send draft {arguments['draft_id']}"
         elif tool_name == "trash_email":
             prompt = f"move inbox email {arguments['email_number']} to Trash"
-        elif tool_name == "reschedule_meeting":
-            prompt = f"reschedule meeting {arguments.get('event_id', '')} and notify attendees"
         elif tool_name == "send_invitation":
             prompt = f"send invitations for {arguments.get('event_title', 'the event')}"
         else:
@@ -2209,11 +2320,14 @@ def handle_system_command(
                 "shutdown": "shut down this computer",
                 "restart": "restart this computer",
             }.get(tool_name, tool_name)
+        approval.summary = prompt
         notify_gui(
             "confirmation",
             confirmation={
                 "action": prompt,
                 "expires_at": time.time() + CONFIRMATION_TTL_SECONDS,
+                "approval_id": approval.approval_id,
+                "tool": tool_name,
             },
         )
         speak(f"Please say yes to {prompt}, or no to cancel.")
