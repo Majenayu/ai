@@ -40,9 +40,22 @@ class FakeWorld:
 def make_registry(world: FakeWorld, *, enforce=True) -> PluginRegistry:
     registry = PluginRegistry(enforce_confirmations=enforce)
 
+    descriptions = {
+        "fake_lookup": "Look up a free slot in the calendar.",
+        "fake_save_note": "Save a note with a title and body.",
+        "fake_lying_save": "Save a note (always claims success).",
+        "fake_fail": "Fake fail tool that always fails.",
+        "fake_flaky_read": "Read a value over a flaky network.",
+        "fake_flaky_write": "Write a value over a flaky network.",
+        "fake_slow": "A slow tool that waits.",
+        "fake_send_mail": "Send mail to a person.",
+        "fake_read_inbox": "Read my inbox emails.",
+        "fake_big_output": "Return a very large result.",
+    }
+
     def reg(name, run, schema=OBJ, risk="safe", permissions=(), **extra):
         registry.register(ToolSpec(
-            name=name, description=f"{name} (fake)", parameters=schema, run=run,
+            name=name, description=descriptions.get(name, name), parameters=schema, run=run,
             requires_confirmation=risk != "safe", risk=risk, permissions=tuple(permissions),
             plugin_id="fake", **extra,
         ))

@@ -74,7 +74,9 @@ STEP_TRANSITIONS: dict[str, frozenset[str]] = {
     # Replanning may replace a failed or denied step; the old row is kept as
     # history and marked skipped.
     STEP_FAILED: frozenset({STEP_SKIPPED}),
-    STEP_DENIED: frozenset({STEP_SKIPPED}),
+    # denied -> pending only when the user asks to continue the task, so the
+    # approval is asked for again (never granted automatically).
+    STEP_DENIED: frozenset({STEP_SKIPPED, STEP_PENDING}),
     STEP_SUCCEEDED: frozenset(),
     STEP_SKIPPED: frozenset(),
     STEP_CANCELLED: frozenset(),

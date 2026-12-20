@@ -37,3 +37,5 @@ sunday_audit.jsonl
 sunday_audit.jsonl.*
 sunday_tasks.db
 sunday_tasks.db-*
+sunday_task.json
+sunday_task.json.tmp

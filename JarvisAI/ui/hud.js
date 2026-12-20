@@ -780,10 +780,46 @@
       if (Array.isArray(snapshot.powers_activity) && ["powers", "activity"].includes(activePage)) {
         renderPowerActivity(snapshot.powers_activity);
       }
+      renderTask(snapshot.task);
       if (snapshot.demo) $("#demoRibbon").classList.remove("hidden");
     } catch (error) {
       showToast(`Status update failed: ${error.message || error}`);
     }
+  }
+
+  // Plan/progress panel: step states exactly as the engine stored them.
+  const TASK_ACTIVE = ["planned", "running", "awaiting_approval", "awaiting_input", "replanning"];
+  const STEP_ICON = {
+    pending: "○", running: "◐", awaiting_approval: "?", succeeded: "✓",
+    failed: "✗", skipped: "–", denied: "✗", cancelled: "■", unknown: "!",
+  };
+  let lastTaskKey = "";
+  function renderTask(task) {
+    const card = $("#taskCard");
+    if (!card) return;
+    if (!task || !task.task_id) {
+      card.classList.add("hidden");
+      return;
+    }
+    const key = JSON.stringify([task.task_id, task.state, task.steps]);
+    if (key === lastTaskKey) return;
+    lastTaskKey = key;
+    card.classList.remove("hidden");
+    card.dataset.taskId = task.task_id;
+    $("#taskGoal").textContent = task.goal || "Task";
+    $("#taskState").textContent = String(task.state || "").replace(/_/g, " ").toUpperCase();
+    const list = $("#taskSteps");
+    list.replaceChildren();
+    (task.steps || []).forEach((step) => {
+      const row = element("li", `task-step state-${step.state}`);
+      row.append(
+        element("span", "task-step-icon", STEP_ICON[step.state] || "•"),
+        element("span", "task-step-name", String(step.tool || "").replace(/_/g, " ")),
+        element("span", "task-step-state", String(step.state || "").replace(/_/g, " ")),
+      );
+      list.append(row);
+    });
+    $("#taskCancel").classList.toggle("hidden", !TASK_ACTIVE.includes(task.state));
   }
 
   function element(tag, className, text) {
@@ -1655,6 +1691,10 @@
     invoke("decide_approval", approvalId, decision);
   };
   $("#approveButton").addEventListener("click", () => decide("approve"));
+  $("#taskCancel").addEventListener("click", () => {
+    invoke("cancel_task", $("#taskCard").dataset.taskId || "");
+  });
+  $("#taskClose").addEventListener("click", () => $("#taskCard").classList.add("hidden"));
   $("#denyButton").addEventListener("click", () => decide("deny"));
     $("#clearButton").addEventListener("click", async () => {
       messages.length = 0;

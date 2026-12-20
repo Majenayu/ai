@@ -2164,3 +2164,32 @@ body.reduced-motion *::after {
   transition: none !important;
   scroll-behavior: auto !important;
 }
+
+/* Task engine plan/progress panel */
+.task-card {
+  position: absolute;
+  right: 18px;
+  bottom: 120px;
+  width: min(340px, 42vw);
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 12px 14px;
+  border: 1px solid rgba(120, 200, 255, 0.35);
+  border-radius: 10px;
+  background: rgba(12, 22, 36, 0.96);
+  z-index: 30;
+}
+.task-card.hidden { display: none; }
+.task-head { display: flex; justify-content: space-between; align-items: center; }
+.task-close {
+  background: none; border: 0; color: inherit; font-size: 16px; cursor: pointer; opacity: 0.7;
+}
+.task-goal { margin: 6px 0 8px; font-size: 13px; line-height: 1.35; }
+.task-steps { list-style: none; margin: 0 0 8px; padding: 0; font-size: 12px; }
+.task-step { display: grid; grid-template-columns: 18px 1fr auto; gap: 6px; padding: 3px 0; }
+.task-step-state { opacity: 0.7; text-transform: uppercase; font-size: 10px; letter-spacing: 0.04em; }
+.task-step.state-succeeded .task-step-icon { color: #5fe39a; }
+.task-step.state-failed .task-step-icon,
+.task-step.state-denied .task-step-icon { color: #ff6b73; }
+.task-step.state-running .task-step-icon,
+.task-step.state-awaiting_approval .task-step-icon { color: var(--gold, #ffd700); }

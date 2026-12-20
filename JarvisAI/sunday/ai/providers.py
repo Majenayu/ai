@@ -31,6 +31,15 @@ class Provider:
     models: tuple[str, ...]
     classifier_models: tuple[str, ...]
     requires_key: bool = True
+    # Models used by the task planner; empty means "use the chat models".
+    planner_models: tuple[str, ...] = ()
+
+    def models_for(self, task: str) -> tuple[str, ...]:
+        if task == "classifier":
+            return self.classifier_models
+        if task == "planner":
+            return self.planner_models or self.models
+        return self.models
 
 
 class ProviderRouter:
@@ -106,6 +115,7 @@ class ProviderRouter:
                 GROQ_URL,
                 groq_models,
                 _csv(env.get("GROQ_CLASSIFIER_MODELS", "")) or groq_models,
+                planner_models=_csv(env.get("GROQ_PLANNER_MODELS", "")),
             ),
             Provider(
                 "gemini",
@@ -113,6 +123,7 @@ class ProviderRouter:
                 GEMINI_URL,
                 gemini_models,
                 _csv(env.get("GEMINI_CLASSIFIER_MODELS", "")) or gemini_models,
+                planner_models=_csv(env.get("GEMINI_PLANNER_MODELS", "")),
             ),
             Provider(
                 "openrouter",
@@ -120,6 +131,7 @@ class ProviderRouter:
                 OPENROUTER_URL,
                 openrouter_models,
                 _csv(env.get("OPENROUTER_CLASSIFIER_MODELS", "")) or openrouter_models,
+                planner_models=_csv(env.get("OPENROUTER_PLANNER_MODELS", "")),
             ),
             Provider(
                 "ollama",
@@ -128,6 +140,7 @@ class ProviderRouter:
                 ollama_models,
                 ollama_models,
                 requires_key=False,
+                planner_models=_csv(env.get("OLLAMA_PLANNER_MODEL", "")),
             ),
         )
         order = list(_csv(env.get("PROVIDER_ORDER", "groq,gemini,openrouter")))
@@ -140,7 +153,7 @@ class ProviderRouter:
         if preference:
             selected = []
             models_by_provider = {
-                name: set(provider.classifier_models if task == "classifier" else provider.models)
+                name: set(provider.models_for(task))
                 for name, provider in self.providers.items()
             }
             for selection in preference:
@@ -165,10 +178,7 @@ class ProviderRouter:
                 continue
             if self.cooldowns.get(name, 0) > self.clock():
                 continue
-            models = (
-                provider.classifier_models if task == "classifier" else provider.models
-            )
-            for model in models:
+            for model in provider.models_for(task):
                 yield provider, model
 
     def request(self, provider, model, payload, timeout):

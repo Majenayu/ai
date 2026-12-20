@@ -107,6 +107,15 @@
           </div>
           <span class="confirm-countdown" id="confirmationCountdown">—</span>
         </div>
+        <div class="task-card hidden" id="taskCard">
+          <div class="task-head">
+            <span class="eyebrow">TASK · <span id="taskState">—</span></span>
+            <button type="button" class="task-close" id="taskClose" aria-label="Hide task panel">×</button>
+          </div>
+          <div id="taskGoal" class="task-goal">—</div>
+          <ol id="taskSteps" class="task-steps"></ol>
+          <button type="button" class="confirm-btn deny hidden" id="taskCancel">Cancel task</button>
+        </div>
         <div class="error-card hidden" id="errorCard">
           <span class="error-symbol">×</span>
           <div class="error-copy">

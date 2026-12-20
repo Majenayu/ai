@@ -434,7 +434,19 @@ class HudBridge:
             activity = self._refresh_power_activity()
             if activity is not None:
                 result["powers_activity"] = activity
+            task = self._read_task()
+            if task is not None:
+                result["task"] = task
             return result
+
+    def _read_task(self):
+        """Latest task-engine snapshot written by the backend, if any."""
+        path = self.base_dir / "sunday_task.json"
+        try:
+            value = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return None
+        return value if isinstance(value, dict) else None
 
     def _poll_demo(self):
         states = (

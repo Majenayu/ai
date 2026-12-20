@@ -337,12 +337,117 @@ def remaining_turn_seconds(deadline):
     return max(0.0, deadline - time.monotonic())
 
 
-task_engine = None  # set by _start_task_engine() once plugins are loaded
+task_engine = None  # set by _start_task_engine() from main()
+engine_approval = None  # (approval_id, expires_at monotonic) last read aloud
+TASK_SNAPSHOT_FILE = os.path.join(RUNTIME_DIR, "sunday_task.json")
 
 
 def _cancel_all_tasks(reason):
+    global engine_approval
+    engine_approval = None
     if task_engine is not None:
         task_engine.cancel_all(reason)
+
+
+def _publish_task_snapshot(snapshot):
+    """Write the task-engine snapshot for the HUD plan panel (atomic)."""
+    try:
+        temporary = TASK_SNAPSHOT_FILE + ".tmp"
+        with open(temporary, "w", encoding="utf-8") as handle:
+            json.dump(snapshot or {}, handle)
+        os.replace(temporary, TASK_SNAPSHOT_FILE)
+    except OSError as error:
+        print(f"Could not publish task progress: {error}")
+
+
+def _announce_engine_approval(approval_id, summary, ttl_seconds):
+    """A plan step needs approval. Only this id may be approved next."""
+    global engine_approval
+    engine_approval = (approval_id, time.monotonic() + ttl_seconds)
+    notify_gui(
+        "confirmation",
+        confirmation={
+            "action": summary,
+            "expires_at": time.time() + ttl_seconds,
+            "approval_id": approval_id,
+            "tool": "task step",
+        },
+    )
+    speak_alert(f"Please say yes to {summary}, or no to cancel.")
+
+
+def _start_task_engine():
+    """Create the task engine and mark tasks left running by a crash."""
+    global task_engine
+    from sunday.engine import TaskStore
+    from sunday.engine.planner import Planner, RouterModel
+    from sunday.engine.service import TaskEngine
+
+    store = TaskStore(Path(RUNTIME_DIR) / "sunday_tasks.db")
+    planner = Planner(lambda: tool_registry, RouterModel(provider_router))
+    task_engine = TaskEngine(
+        lambda: tool_registry,
+        store,
+        planner,
+        speak=speak_alert,
+        notify=_publish_task_snapshot,
+        announce_approval=_announce_engine_approval,
+    )
+    interrupted = task_engine.recover()
+    if interrupted:
+        print(f"{len(interrupted)} task(s) were interrupted; say 'continue' to resume.")
+    return task_engine
+
+
+def _handle_engine_turn(command, normalized, confirmation_source, agent_id):
+    """Task-engine part of a turn. Returns True when the engine handled it."""
+    global engine_approval
+    from sunday.engine.router import is_cancel_request, is_resume_request, needs_task_engine
+
+    if task_engine is None:
+        return False
+    if engine_approval is not None:
+        approval_id, expires_at = engine_approval
+        if time.monotonic() > expires_at or task_engine.pending_approval_id != approval_id:
+            engine_approval = None
+        elif normalized in {"yes", "no", "cancel"}:
+            if confirmation_source != "voice":
+                speak("Please confirm this action aloud in voice mode, or use the Approve button.")
+                return True
+            engine_approval = None
+            notify_gui("idle", confirmation=None)
+            ok, message = task_engine.decide(approval_id, normalized == "yes", "voice")
+            if not ok:
+                speak(f"That confirmation is no longer valid ({message}).")
+            elif normalized != "yes":
+                speak("Okay, I won't do that step.")
+            return True
+    if normalized in {"stop", "stop speaking", "be quiet"} or is_cancel_request(normalized):
+        if task_engine.has_active_task() or task_engine.awaiting_input:
+            interrupt_speech()
+            engine_approval = None
+            notify_gui("idle", confirmation=None)
+            task_engine.cancel(reason="You asked me to stop.")
+            return True
+        return False
+    if task_engine.awaiting_input:
+        task_engine.answer(command)
+        return True
+    if is_resume_request(normalized):
+        task_engine.resume_latest()
+        return True
+    if normalized in {"quiet mode", "quiet mode on", "be quiet during tasks"}:
+        task_engine.quiet = True
+        speak("Quiet mode on. I'll only report when a task finishes.")
+        return True
+    if normalized in {"quiet mode off", "talk during tasks"}:
+        task_engine.quiet = False
+        speak("Quiet mode off.")
+        return True
+    if needs_task_engine(command):
+        task_engine.start(command, agent_id=agent_id or "sunday")
+        return True
+    return False
 
 
 def _unpack_pending(pending):
@@ -392,8 +497,21 @@ def _run_approved(tool_name, arguments, approval_id, *, channel):
 def _process_approval_decision(command):
     """HUD Approve/Deny. Acts only on the exact approval id currently shown."""
     global pending_confirmation
+    global engine_approval
     approval_id = str(command.get("approval_id", ""))
     decision = str(command.get("decision", "")).lower()
+    if (
+        task_engine is not None
+        and engine_approval is not None
+        and approval_id == engine_approval[0]
+        and decision in {"approve", "deny"}
+    ):
+        engine_approval = None
+        notify_gui("idle", confirmation=None)
+        ok, message = task_engine.decide(approval_id, decision == "approve", "hud")
+        if not ok:
+            notify_gui("error", error=f"That approval is no longer valid ({message}).")
+        return
     if pending_confirmation is None:
         notify_gui("error", error="There is no action waiting for approval.")
         return
@@ -556,6 +674,12 @@ def _process_gui_control(command):
         return
     if command_type == "approval_decision":
         _process_approval_decision(command)
+        return
+    if command_type == "cancel_task":
+        if task_engine is not None and task_engine.cancel(
+            str(command.get("task_id", "")) or None, reason="Cancelled from the HUD."
+        ):
+            notify_gui("idle", confirmation=None)
         return
     if command_type == "preview_agent_voice":
         agent_id = str(command.get("agent_id", ""))
@@ -2134,6 +2258,9 @@ def handle_system_command(
         speak("Please say yes or no to confirm the pending action.")
         return True
 
+    if _handle_engine_turn(command, normalized, confirmation_source, agent_id):
+        return True
+
     if normalized in {
         "forget that",
         "forget this",
@@ -2570,6 +2697,10 @@ def main():
     print(f"🎚️ Initial Mode: {current_mode}")
 
     threading.Thread(target=_gui_command_listener, daemon=True).start()
+    try:
+        _start_task_engine()
+    except Exception as error:  # the assistant still works without the engine
+        print(f"Task engine unavailable: {error}")
 
     sapi_ok = init_tts()
     if not sapi_ok:

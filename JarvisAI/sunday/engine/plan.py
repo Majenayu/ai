@@ -129,7 +129,8 @@ def _lookup(path: str, results: dict[str, dict[str, Any]]) -> Any:
 
 
 def validate_structure(plan: Plan, registry: Any, limits: Limits,
-                       agent_scope: set[str] | None = None) -> list[str]:
+                       agent_scope: set[str] | None = None, *,
+                       prior_ids: Any = (), reserved_ids: Any = ()) -> list[str]:
     """Code-side checks every plan must pass. Returns a list of error strings.
 
     Checks: step count, unique well-formed ids, known enabled tools, agent
@@ -144,12 +145,15 @@ def validate_structure(plan: Plan, registry: Any, limits: Limits,
         errors.append("The plan has no steps and no questions.")
     if len(plan.steps) > limits.max_steps:
         errors.append(f"The plan has {len(plan.steps)} steps; the limit is {limits.max_steps}.")
-    seen: list[str] = []
+    # prior_ids: steps that already succeeded (a replan may reference them).
+    # reserved_ids: every id already used in the task (new ids must differ).
+    seen: list[str] = list(prior_ids)
+    reserved = set(reserved_ids)
     for index, step in enumerate(plan.steps):
         label = f"step {index + 1} ({step.id or 'no id'})"
         if not STEP_ID_RE.match(step.id):
             errors.append(f"{label}: id must be lowercase letters, digits or _.")
-        if step.id in seen:
+        if step.id in seen or step.id in reserved:
             errors.append(f"{label}: duplicate id.")
         tool = registry.get(step.tool) if step.tool else None
         if tool is None or not getattr(tool, "enabled", False) or getattr(registry, "kill_switch", False):
