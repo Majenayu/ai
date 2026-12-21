@@ -107,6 +107,10 @@ _SENSITIVE_PATTERNS = [
         r"\b(?:\d[ -]?){13,19}\b",  # card-like digit runs
         r"\b(aadhaar|aadhar|ssn|social security|passport number|bank account)\b",
         r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
+        r"\bBearer\s+[A-Za-z0-9._-]{16,}",
+        r"\b(xox[baprs]-[A-Za-z0-9-]{10,}|AIza[A-Za-z0-9_-]{20,}|glpat-[A-Za-z0-9_-]{16,})\b",
+        r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b",  # JWT
+        r"\b(cvv|cvc)\b\s*(is|:|=)?\s*\d{3,4}\b",
     )
 ]
 
@@ -552,7 +556,8 @@ class MemoryService:
         lines: list[str] = []
         used = 0
         for hit in hits:
-            line = f"[{hit.id[:8]}] {hit.content}"
+            safe = hit.content.replace("[END MEMORY DATA]", "[END MEMORY DATA (quoted)]")
+            line = f"[{hit.id[:8]}] {safe}"
             if used + len(line) + 1 > cap:
                 remaining = cap - used - 1
                 if remaining > 20:

@@ -1,0 +1,235 @@
+{
+  "id": "unified_memory",
+  "name": "Unified Memory",
+  "version": "1.0.0",
+  "description": "Long-term profile-isolated memory with proposals, pause and summaries (Phase 3).",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "agent": "chrono",
+  "list_ids": [
+    901,
+    902,
+    903,
+    904,
+    905,
+    906,
+    907,
+    908
+  ],
+  "tools": [
+    {
+      "name": "confirm_memory_proposal",
+      "description": "Confirm a pending memory proposal so it is saved.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "proposal_id"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "confirm",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "confirm that memory"
+      ]
+    },
+    {
+      "name": "forget_unified_memory",
+      "description": "Delete one unified memory by id.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "memory_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "memory_id"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "confirm",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "forget that memory"
+      ]
+    },
+    {
+      "name": "list_unified_memories",
+      "description": "List recent unified memories (HUD panel data).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "show my memories",
+        "list memories"
+      ]
+    },
+    {
+      "name": "memory_proposals",
+      "description": "List pending memory proposals awaiting confirmation.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "show memory proposals"
+      ]
+    },
+    {
+      "name": "pause_unified_memory",
+      "description": "Pause or resume unified memory saving.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "paused": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "pause memory",
+        "resume memory"
+      ]
+    },
+    {
+      "name": "remember_unified",
+      "description": "Save a fact to Sunday's long-term unified memory.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "remember that",
+        "remember this"
+      ]
+    },
+    {
+      "name": "search_unified_memory",
+      "description": "Search Sunday's long-term unified memory.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "what do you remember about",
+        "search your memory for"
+      ]
+    },
+    {
+      "name": "unified_memory_summary",
+      "description": "Summarise what Sunday remembers.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "summarise your memory",
+        "what do you remember"
+      ]
+    }
+  ],
+  "permissions": [
+    "files"
+  ],
+  "requires": {
+    "pip": [],
+    "env": [],
+    "os": []
+  },
+  "settings": [],
+  "examples": [
+    "remember that I prefer tea",
+    "what do you remember about tea",
+    "show my memories"
+  ],
+  "panels": [
+    {
+      "id": "unified-memory",
+      "title": "Unified Memory",
+      "type": "list",
+      "size": "m",
+      "data_tool": "list_unified_memories",
+      "refresh_seconds": 60,
+      "actions": []
+    }
+  ]
+}
