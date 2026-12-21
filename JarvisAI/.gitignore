@@ -1,5 +1,11 @@
 # Secrets
 .env
+.env.*
+!.env.example
+credentials.json
+credentials.json.*
+token.json
+token.json.*
 
 # Virtual environments
 .venv/
@@ -9,10 +15,13 @@ env/
 # Python
 __pycache__/
 *.pyc
+.pytest_cache/
 
-# Local runtime artifacts
+# Local runtime artifacts / personal data
 sunday_status.json
 sunday_events.jsonl
+sunday_events.jsonl.*
+sunday_mode.json
 sunday_commands/
 sunday_window_commands/
 sunday_hud_control/
@@ -22,16 +31,14 @@ chat_history.json
 plugin_activity.json
 scheduled_jobs.json
 plugin_data/
+*.db
+*.db-*
 *.wav
 voices/
 screenshots/
 !ui/screenshots/
 temp/
 *.log
-credentials.json
-credentials.json.*
-token.json
-token.json.*
 provider_cooldowns.json
 sunday_audit.jsonl
 sunday_audit.jsonl.*
@@ -39,3 +46,7 @@ sunday_tasks.db
 sunday_tasks.db-*
 sunday_task.json
 sunday_task.json.tmp
+bat_*.txt
+test_output.txt
+testresults.txt
+summary.txt

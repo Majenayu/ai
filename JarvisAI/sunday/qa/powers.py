@@ -215,6 +215,14 @@ def _check_tool_output(
     return _check
 
 
+def _check_password_manager(ctx: dict[str, Any]) -> tuple[str, str, str]:
+    """0043: a missing password manager is NEEDS SETUP, not BROKEN."""
+    combined = f"{ctx['spoken_text']} {ctx['display_text']}".strip()
+    if "not installed" in combined.casefold() or "needs setup" in combined.casefold():
+        return STATUS_NEEDS_SETUP, f"reply={combined[:80]}", "Password manager app is not installed on this PC."
+    return _check_tool_output("open_password_manager", "password")(ctx)
+
+
 def _check_0001_assistant(ctx: dict[str, Any]) -> tuple[str, str, str]:
     reply = (ctx["display_text"] or ctx["spoken_text"] or "").strip()
     if "tokyo" in reply.casefold() and "sorry, i didn't get a reply" not in reply.casefold():
@@ -497,7 +505,7 @@ def build_audit_specs() -> list[AuditSpec]:
         AuditSpec("0040", "memory", "fact_memory", "List my remembered facts", _check_tool_output("fact_memory", "4829"), setup=_setup_forget_fact),
         AuditSpec("0041", "memory", "forget_memory", "Forget my locker code", _check_tool_output("forget_memory", "Forgot"), setup=_setup_forget_fact),
         AuditSpec("0042", "memory", "item_location_memory", "Where did I put my keys?", _check_tool_output("item_location_memory", "hallway hook"), setup=_setup_item_location),
-        AuditSpec("0043", "memory", "open_password_manager", "Open my password manager", _check_tool_output("open_password_manager", "password")),
+        AuditSpec("0043", "memory", "open_password_manager", "Open my password manager", _check_password_manager),
         AuditSpec("0044", "memory", "document_expiry_keeper", "Check my document expiry dates", _check_tool_output("document_expiry_keeper", "Passport"), setup=_setup_document_expiry),
         AuditSpec("0045", "reminders", "set_bill_reminder", "Remind me about my electric bill due 2026-12-20", _check_tool_and_db("set_bill_reminder", "reminders", "reminders.db", "SELECT * FROM reminders WHERE kind='bill'", "Bill reminder not saved in reminders.db.", require_job=True)),
         AuditSpec("0046", "reminders", "set_trial_guard", "Watch my streaming free trial ending 2026-12-25", _check_tool_and_db("set_trial_guard", "reminders", "reminders.db", "SELECT * FROM reminders WHERE kind='trial'", "Free trial guard not saved in reminders.db.", require_job=True)),
@@ -523,7 +531,7 @@ def build_audit_specs() -> list[AuditSpec]:
         AuditSpec("0066", "utilities", "name_pronouncer", "How do you pronounce Siobhan?", _check_tool_output("name_pronouncer", "shiv-AWN")),
         AuditSpec("0067", "utilities", "spelling_helper", "How do you spell rhythm?", _check_tool_output("spelling_helper", "R, H, Y, T, H, M")),
         AuditSpec("0068", "utilities", "dictionary_lookup", "Define serendipity", _check_tool_output("dictionary_lookup", "serendipity")),
-        AuditSpec("0069", "utilities", "thesaurus_lookup", "Give me synonyms for concise", _check_tool_output("thesaurus_lookup", "brief")),
+        AuditSpec("0069", "utilities", "thesaurus_lookup", "Give me synonyms for concise", _check_tool_output("thesaurus_lookup", any_of=("brief", "succinct", "terse", "short"))),
         AuditSpec("0070", "utilities", "unit_converter", "Convert 10 km to miles", _check_tool_output("unit_converter", "6.2137")),
         AuditSpec("0071", "utilities", "currency_converter", "Convert 100 USD to EUR", _check_tool_output("currency_converter", "EUR")),
         AuditSpec("0072", "core", "get_time", "What time is it?", _check_tool_output("get_time", any_of=("AM", "PM"))),

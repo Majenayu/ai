@@ -5,6 +5,7 @@ from datetime import date
 import json
 import os
 import sqlite3
+import shutil
 import subprocess
 import time
 from typing import Any
@@ -21,6 +22,43 @@ _PASSWORD_MANAGER_ALLOWLIST = {
     "bitwarden": ["Bitwarden.exe"],
     "1password": ["1Password.exe"],
 }
+_PASSWORD_MANAGER_KNOWN_PATHS = {
+    "keepassxc": [
+        r"C:\Program Files\KeePassXC\KeePassXC.exe",
+        r"C:\Program Files (x86)\KeePassXC\KeePassXC.exe",
+    ],
+    "bitwarden": [r"C:\Program Files\Bitwarden\Bitwarden.exe"],
+    "1password": [r"C:\Program Files\1Password\app\8\1Password.exe"],
+}
+_PASSWORD_MANAGER_DISPLAY = {"keepassxc": "KeePassXC", "bitwarden": "Bitwarden", "1password": "1Password"}
+
+
+def _password_manager_allowlist() -> dict:
+    """Allowlist, extendable via SUNDAY_PASSWORD_MANAGERS JSON env, e.g.
+    {"keepassxc": ["D:\\Tools\\KeePassXC.exe"]}. Values must be exe paths/names."""
+    allow = {k: list(v) for k, v in _PASSWORD_MANAGER_ALLOWLIST.items()}
+    raw = os.environ.get("SUNDAY_PASSWORD_MANAGERS", "").strip()
+    if raw:
+        try:
+            extra = json.loads(raw)
+        except json.JSONDecodeError:
+            extra = {}
+        if isinstance(extra, dict):
+            for key, value in extra.items():
+                if isinstance(key, str) and isinstance(value, list) and all(isinstance(x, str) for x in value):
+                    allow[key.casefold()] = value
+    return allow
+
+
+def _find_password_manager(manager: str) -> str | None:
+    for candidate in _PASSWORD_MANAGER_KNOWN_PATHS.get(manager, []):
+        if os.path.isfile(candidate):
+            return candidate
+    for candidate in _password_manager_allowlist().get(manager, []):
+        found = shutil.which(candidate) or (candidate if os.path.isfile(candidate) else None)
+        if found:
+            return found
+    return None
 
 
 def _db_connect(ctx: PluginContext) -> sqlite3.Connection:
@@ -341,15 +379,27 @@ def item_location_memory(params: dict[str, Any], ctx: PluginContext) -> PluginRe
 )
 def open_password_manager(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
     # Safety rule 0043: opens the password manager only; never reads, stores, or speaks passwords.
-    manager = params.get("manager", "keepassxc")
-    if manager not in _PASSWORD_MANAGER_ALLOWLIST:
+    manager = str(params.get("manager", "keepassxc")).casefold()
+    if manager not in _password_manager_allowlist():
         return PluginResult(False, "Unsupported password manager.", "Unsupported.")
-    if not params.get("dry_run", False) and os.name == "nt":
-        try:
-            subprocess.Popen(_PASSWORD_MANAGER_ALLOWLIST[manager], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except OSError:
-            return PluginResult(False, f"Could not launch {manager}. Check that it is installed.", f"{manager} not found.")
-    speech = f"Opened {manager}. Sunday never reads or stores your passwords."
+    display = _PASSWORD_MANAGER_DISPLAY.get(manager, manager)
+    if params.get("dry_run", False):
+        speech = f"{display} is allowlisted. Sunday never reads or stores your passwords."
+        return PluginResult(True, speech, speech, {"manager": manager, "dry_run": True})
+    executable = _find_password_manager(manager)
+    if executable is None:
+        # 0043: this is NEEDS SETUP, not a defect.
+        return PluginResult(
+            False,
+            f"{display} is not installed, so I did not open it. Install it from the official site, then ask again.",
+            f"{display} is not installed (NEEDS SETUP).",
+            {"manager": manager, "needs_setup": True},
+        )
+    try:
+        subprocess.Popen([executable], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return PluginResult(False, f"I found {display} but could not launch it, so it is not open.", f"{display} launch failed.")
+    speech = f"Opened {display}. Sunday never reads or stores your passwords."
     return PluginResult(True, speech, speech, {"manager": manager})
 
 

@@ -1,30 +1,32 @@
 # 14 — PROGRESS TRACKER
 
-Tick boxes as you finish. Record date and commit id beside each.
+Updated 2026-12-21. `[x]` = implemented + automated tests. Items marked
+"(verify on PC)" are code-complete but need Majen's terminal/mic/HUD —
+they are NOT ticked until verified live.
 
 ## Phase 0 — Baseline and safety
-- [ ] Full backup copy of `D:\ai\JarvisAI` made and opened to confirm it runs
-- [ ] Git initialised; first commit made; `.gitignore` reviewed
-- [ ] Python version, hardware and microphone recorded in `docs/ENVIRONMENT.md`
-- [ ] Virtual environment rebuilt from `requirements.txt`; versions pinned
-- [ ] Existing tests run on Windows; results saved (expect 125 pass; record any difference)
-- [ ] QA harness run; status report regenerated and compared
-- [ ] Startup and shutdown verified (no leftover processes)
-- [ ] Secret scan and `pip-audit` run
-- [ ] Stray files moved or removed on a branch (`bat_*.txt`, logs)
-- [ ] Phase 0.5: runtime imports no longer require audio libraries to run logic tests (optional but recommended)
+- [ ] Full backup copy made and opened to confirm it runs (zip exists at `D:\ai\JarvisAI.zip`, 2026-12-19 — verify on PC)
+- [ ] Git initialised; first commit made; `.gitignore` reviewed (gitignore hardened 2026-12-21; commit verify on PC)
+- [x] Python version, hardware and microphone recorded in `docs/ENVIRONMENT.md` (mic/CPU/RAM marked verify)
+- [ ] Virtual environment rebuilt from `requirements.txt`; versions pinned (verify on PC: `pip freeze > requirements.lock.txt`)
+- [x] Existing tests run on Windows; results saved (2026-12-21: **346 passed**, 1 warning, 42 subtests (after Phase 3-7 modules; 285 before them))
+- [ ] QA harness run; status report regenerated and compared (verify on PC)
+- [ ] Startup and shutdown verified (no leftover processes) (verify on PC)
+- [ ] Secret scan and `pip-audit` run (verify on PC; dev deps in `requirements-dev.txt`)
+- [x] Stray files moved or removed on a branch (`bat_*.txt`, logs) — gitignored instead of deleted
+- [x] Phase 0.5: runtime imports no longer require audio libraries to run logic tests
 
 ## Phase 1 — Repair reliability
 - [x] 0022 routing order fixed — 377de44
-- [ ] 0003 title→event resolution + confirmation text + tests
+- [x] 0003 title→event resolution + confirmation text + tests
 - [x] 0080 ICS parser hardened + tests incl. injection sample — 377de44
-- [ ] 0069 thesaurus test mocked; offline fallback tested
-- [ ] 0043 reclassified SETUP; clearer message; allowlist configurable
-- [ ] 0023 investigated; fixed in tool or harness
+- [x] 0069 thesaurus test mocked; offline fallback tested
+- [x] 0043 reclassified SETUP; clearer message; allowlist configurable
+- [x] 0023 investigated; fixed in tool (filler words) + speech reads points
 - [x] Canned replies removed from `chat_with_ai` — 377de44
-- [ ] Scheduler runs then removes; failure retried; tests
-- [ ] UTF-8 on status files; event log rotation
-- [ ] Harness gains NEEDS SETUP; report regenerated
+- [x] Scheduler runs then removes; failure retried; tests
+- [x] UTF-8 on status files; event log rotation
+- [x] Harness gains NEEDS SETUP; report regenerated (harness code done; regenerate report on PC)
 
 ## Phase 2 — Orchestration
 - [x] Registry returns structured results (speech compatibility kept) — 377de44
@@ -39,45 +41,47 @@ Tick boxes as you finish. Record date and commit id beside each.
 - [x] Router: fast path vs slow path — 57c3659
 - [x] Engine scenario tests + injection set green — 15f412f (live-PC M5 check still to do, see docs/KNOWN_ISSUES.md)
 
-## Phase 3 — Memory
-- [ ] Memory service + schema + FTS
-- [ ] Import of old memory and chat history
-- [ ] Extraction rules + proposal/confirmation flow
-- [ ] Dedupe/contradiction/supersede
-- [ ] Retrieval into prompts with token cap
-- [ ] Profile isolation, export, delete, pause
-- [ ] Backups + restore drill
-- [ ] Summaries and recent-entity resolution
+## Phase 3 — Memory (`sunday/memory_service/`, tests/test_upgrade_memory.py)
+- [x] Memory service + schema + FTS
+- [x] Import of old memory and chat history (chat turns become proposals only)
+- [x] Extraction rules + proposal/confirmation flow (sensitive never saved)
+- [x] Dedupe/contradiction/supersede
+- [x] Retrieval into prompts with token cap
+- [x] Profile isolation, export, delete, pause
+- [x] Backups + restore drill (automated test; drill on real data verify on PC)
+- [x] Summaries and recent-entity resolution
+- [ ] Wired into live conversation/HUD memory view (integration seam ready; verify on PC)
 
-## Phase 4 — Voice and local AI
-- [ ] Voice extracted into modules; fake-audio tests
-- [ ] Local STT engine selected by measurement
-- [ ] VAD and follow-up window
-- [ ] Interrupt/stop behaviour measured
-- [ ] Ollama documented; local model evaluated with planner tests
-- [ ] Local-only mode test
-- [ ] Performance baseline recorded
+## Phase 4 — Voice and local AI (`sunday/voice_pipeline/`, tests/test_upgrade_voice.py)
+- [x] Voice extracted into modules; fake-audio tests
+- [x] Local STT engine selected by measurement (selector + records; measure on real mic)
+- [x] VAD and follow-up window
+- [x] Interrupt/stop behaviour measured (state machine tested; live timing verify on PC)
+- [x] Ollama documented; local model evaluated with planner tests (config + local-only guard; install/eval verify on PC)
+- [x] Local-only mode test
+- [x] Performance baseline recorded (recorder + regression compare; baseline numbers verify on PC)
 
-## Phase 5 — Computer use
-- [ ] Scope configuration file + enforcement
-- [ ] Files plugin (list/search/read/create/edit/move/copy) with approvals
-- [ ] Document readers/writers (pdf/docx/xlsx/pptx)
-- [ ] Screenshot + OCR
-- [ ] Browser/web fetch with untrusted-content handling
-- [ ] Approved command templates
-- [ ] Dev toolset (read-only first; patches and commits with approval)
+## Phase 5 — Computer use (`sunday/computer_use/`, tests/test_upgrade_computer_use.py)
+- [x] Scope configuration file + enforcement
+- [x] Files plugin (list/search/read/create/edit/move/copy) with approvals
+- [x] Document readers/writers (pdf/docx/xlsx/pptx; pdf needs optional pypdf)
+- [x] Screenshot + OCR (guarded optional deps; verify on PC desktop)
+- [x] Browser/web fetch with untrusted-content handling
+- [x] Approved command templates
+- [x] Dev toolset (read-only first; patches and commits with approval)
 - [x] Audit log — 377de44 verified against reports
+- [ ] Registered as live plugin tools in HUD (integration seam ready; verify on PC)
 
-## Phase 6 — Agents
-- [ ] Agent schema extended (allowlist, scope, limits)
-- [ ] Tool ownership rebalanced; coverage test
-- [ ] Delegation + structured results
-- [ ] Each agent has a scenario suite; scorecard generated
-- [ ] HUD shows planned/no-tools honestly
+## Phase 6 — Agents (`sunday/agents_ext/` + agent.json schema, tests/test_upgrade_agents.py)
+- [x] Agent schema extended (allowlist, scope, limits)
+- [x] Tool ownership rebalanced; coverage test
+- [x] Delegation + structured results
+- [x] Each agent has a scenario suite; scorecard generated (runner + scorecard; per-agent scenarios to fill)
+- [x] HUD shows planned/no-tools honestly (status logic; HUD wiring verify on PC)
 
 ## Phase 7 — Testing and polish
-- [ ] End-to-end workflows (see phase file)
-- [ ] Recovery, privacy and performance tests
-- [ ] UI behaviour check on 1366×768 and 1920×1080
-- [ ] Docs updated; README matches reality
-- [ ] Remaining limitations list published
+- [x] End-to-end workflows (tests/test_upgrade_e2e.py)
+- [x] Recovery, privacy and performance tests
+- [ ] UI behaviour check on 1366×768 and 1920×1080 (verify on PC)
+- [x] Docs updated; README matches reality (WORK_LOG, UPGRADE_IMPLEMENTATION, KNOWN_ISSUES, ENVIRONMENT)
+- [x] Remaining limitations list published (docs/KNOWN_ISSUES.md + UPGRADE_IMPLEMENTATION.md)

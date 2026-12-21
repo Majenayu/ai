@@ -21,11 +21,19 @@ class JobScheduler:
         start_worker: bool = True,
         clock: Callable[[], float] = time.time,
         logger: logging.Logger | None = None,
+        max_attempts: int = 3,
+        backoff_seconds: float = 60.0,
+        missed_grace_seconds: float = 3600.0,
+        notify_missed: Callable[[dict], None] | None = None,
     ):
         self.storage_path = Path(storage_path)
         self.execute = execute
         self.clock = clock
         self.logger = logger or logging.getLogger("sunday.scheduler")
+        self.max_attempts = max(1, int(max_attempts))
+        self.backoff_seconds = max(0.0, float(backoff_seconds))
+        self.missed_grace_seconds = max(0.0, float(missed_grace_seconds))
+        self.notify_missed = notify_missed
         self._lock = threading.RLock()
         self._wake = threading.Event()
         self._stopping = threading.Event()
@@ -85,6 +93,9 @@ class JobScheduler:
             "run_at": float(run_at),
             "tool_name": tool_name,
             "arguments": arguments,
+            "attempts": 0,
+            "status": "pending",
+            "last_error": "",
         }
         json.dumps(job)
         with self._lock:
@@ -116,36 +127,96 @@ class JobScheduler:
         if self._worker is not None:
             self._worker.join(timeout)
 
+    def run_due(self, now: float | None = None) -> dict:
+        """Run due jobs once. Jobs are removed only after success.
+
+        On failure the job is kept with an incremented attempt count and an
+        exponential backoff, up to max_attempts, then marked failed.
+        Jobs overdue by more than missed_grace_seconds are not run; they are
+        marked missed and notify_missed is called once.
+        Returns counts: ran, succeeded, retried, failed, missed.
+        """
+        now = self.clock() if now is None else now
+        counts = {"ran": 0, "succeeded": 0, "retried": 0, "failed": 0, "missed": 0}
+        with self._lock:
+            due = [
+                job for job in self.jobs.values()
+                if job.get("status", "pending") == "pending" and job["run_at"] <= now
+            ]
+        for job in sorted(due, key=lambda j: j["run_at"]):
+            key = job["id"]
+            # Cancel-during-run / reschedule check: only run if still pending.
+            with self._lock:
+                current = self.jobs.get(key)
+                if current is None or current.get("status", "pending") != "pending":
+                    continue
+                if now - current["run_at"] > self.missed_grace_seconds and current.get("attempts", 0) == 0:
+                    current["status"] = "missed"
+                    self._save()
+                    missed_job = dict(current)
+                else:
+                    missed_job = None
+            if missed_job is not None:
+                counts["missed"] += 1
+                self.logger.warning("Scheduled job %s missed (overdue).", key)
+                if self.notify_missed is not None:
+                    try:
+                        self.notify_missed(missed_job)
+                    except Exception:
+                        self.logger.exception("Missed-job notification failed for %s.", key)
+                continue
+            counts["ran"] += 1
+            try:
+                result = self.execute(job["plugin_id"], job["tool_name"], job["arguments"])
+                ok = getattr(result, "ok", True)
+                if ok is False:
+                    raise RuntimeError(getattr(result, "speech", "tool reported failure"))
+            except Exception as error:
+                with self._lock:
+                    current = self.jobs.get(key)
+                    if current is None:
+                        continue
+                    current["attempts"] = int(current.get("attempts", 0)) + 1
+                    current["last_error"] = str(error)[:500]
+                    if current["attempts"] >= self.max_attempts:
+                        current["status"] = "failed"
+                        counts["failed"] += 1
+                        self.logger.error(
+                            "Scheduled job %s failed permanently after %s attempts: %s",
+                            key, current["attempts"], error,
+                        )
+                    else:
+                        current["run_at"] = now + self.backoff_seconds * (2 ** (current["attempts"] - 1))
+                        counts["retried"] += 1
+                        self.logger.warning(
+                            "Scheduled job %s failed (attempt %s), retrying at %s: %s",
+                            key, current["attempts"], current["run_at"], error,
+                        )
+                    self._save()
+            else:
+                with self._lock:
+                    # Remove only after success, and only if not rescheduled meanwhile.
+                    current = self.jobs.get(key)
+                    if current is not None and current.get("run_at") == job["run_at"]:
+                        del self.jobs[key]
+                        self._save()
+                counts["succeeded"] += 1
+        return counts
+
     def _run(self) -> None:
         while not self._stopping.is_set():
-            due = []
+            self.run_due()
             with self._lock:
-                now = self.clock()
-                for key, job in list(self.jobs.items()):
-                    if job["run_at"] <= now:
-                        due.append(job)
-                        del self.jobs[key]
-                if due:
-                    self._save()
-                next_time = min(
-                    (job["run_at"] for job in self.jobs.values()),
-                    default=None,
-                )
-            for job in due:
-                try:
-                    self.execute(
-                        job["plugin_id"], job["tool_name"], job["arguments"]
-                    )
-                except Exception:
-                    self.logger.exception(
-                        "Scheduled plugin job %s failed.", job["id"]
-                    )
+                pending = [
+                    job["run_at"] for job in self.jobs.values()
+                    if job.get("status", "pending") == "pending"
+                ]
+                next_time = min(pending, default=None)
             timeout = 60.0 if next_time is None else max(
                 0.01, min(60.0, next_time - self.clock())
             )
             self._wake.wait(timeout)
             self._wake.clear()
-
 
 def new_job_id() -> str:
     return uuid.uuid4().hex

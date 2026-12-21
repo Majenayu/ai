@@ -81,7 +81,50 @@ def validate_agent(value: Any, expected_id: str | None = None) -> dict:
     normalized["exclude_list_ids"] = _optional_ids(
         value.get("exclude_list_ids", []), "exclude_list_ids"
     )
+    # Phase 6: optional tool allowlist, permission scope, and execution limits.
+    # Absent means "not yet scoped" (legacy behaviour); present means enforced
+    # by the engine/policy layer. Sunday (main) may declare ["*"].
+    allowlist = value.get("tool_allowlist", [])
+    if not isinstance(allowlist, list) or not all(
+        isinstance(item, str) and item.strip() for item in allowlist
+    ):
+        raise ValueError("Agent tool_allowlist must be an array of non-empty strings.")
+    normalized["tool_allowlist"] = list(dict.fromkeys(allowlist))
+    scope = value.get("scope", {})
+    if not isinstance(scope, dict):
+        raise ValueError("Agent scope must be an object.")
+    permissions = scope.get("permissions", [])
+    if not isinstance(permissions, list) or not all(
+        isinstance(item, str) and item.strip() for item in permissions
+    ):
+        raise ValueError("Agent scope.permissions must be an array of non-empty strings.")
+    normalized["scope"] = {"permissions": list(dict.fromkeys(permissions))}
+    limits = value.get("limits", {})
+    if not isinstance(limits, dict):
+        raise ValueError("Agent limits must be an object.")
+    clean_limits = {}
+    for key, lo, hi in (("max_steps", 1, 50), ("max_tool_calls", 1, 100),
+                        ("timeout_seconds", 1, 3600)):
+        if key in limits:
+            val = limits[key]
+            if not isinstance(val, int) or isinstance(val, bool) or not lo <= val <= hi:
+                raise ValueError(f"Agent limits.{key} must be an integer from {lo} to {hi}.")
+            clean_limits[key] = val
+    normalized["limits"] = clean_limits
     return normalized
+
+
+def agent_can_use_tool(agent: dict, tool_name: str, permissions=()) -> tuple[bool, str]:
+    """Phase 6 enforcement helper: allowlist + scope check for one tool call."""
+    allowlist = agent.get("tool_allowlist") or []
+    if allowlist and "*" not in allowlist and tool_name not in allowlist:
+        return False, f"Agent {agent.get('id')} is not allowlisted for tool {tool_name}."
+    scoped = (agent.get("scope") or {}).get("permissions") or []
+    if scoped and "*" not in scoped:
+        missing = [perm for perm in permissions if perm not in scoped]
+        if missing:
+            return False, f"Agent {agent.get('id')} scope lacks permission(s): {', '.join(missing)}."
+    return True, ""
 
 
 def _optional_ids(value: Any, key: str) -> list[int]:

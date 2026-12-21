@@ -9,7 +9,8 @@ time (10:00 America/New_York is stored as 10:00); there is no time-zone
 conversion yet.
 
 ### Phase 1.6 — Scheduler robustness
-Not started.
+Fixed 2026-12-21: jobs removed only after success, retry with backoff,
+missed-while-off policy. See docs/WORK_LOG.md.
 
 ## Phase 2 — Orchestration engine (M1–M5 done in code)
 
@@ -40,3 +41,20 @@ Limitations:
 - The voice "yes" for a task step approves only the step most recently
   read aloud; if a single-tool confirmation is also pending, that one is
   answered first.
+
+## 2026-12-21 upgrade pass — remaining limitations
+
+- Windows suite green at 285 passed before the Phase 3-7 modules were copied;
+  re-run `python -m pytest tests -q` (expect 346) to confirm on Windows.
+- New packages (`memory_service`, `computer_use`, `voice_pipeline`,
+  `agents_ext`) are tested services with approval-callback seams; they are not
+  yet wired into the live plugin registry, conversation prompt, or HUD views.
+- Voice pipeline is primitives (VAD/follow-up/interrupt/fake audio), not a
+  live mic loop; STT choice and VAD thresholds must be measured on the real mic.
+- Screenshot/OCR/PDF need optional installs (mss/Pillow, pytesseract, pypdf)
+  and a real desktop session to verify.
+- Ollama/local model not installed/evaluated yet; local-only guard is tested.
+- KeePassXC not installed => 0043 correctly reports NEEDS SETUP.
+- Python 3.10.10 venv: google api_core warns it is unsupported; plan 3.11+.
+- Backup zip, git commit, pip-audit, QA harness regeneration, startup/shutdown
+  and HUD layout checks still need Majen on the PC (see tracker).

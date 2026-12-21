@@ -269,18 +269,25 @@ def thesaurus_lookup(params: dict[str, Any], ctx: PluginContext) -> PluginResult
     word = params["word"].strip()
     entry = _dictionary_api(word)
     syns, ants = [], []
+    source = "online dictionary"
     if entry:
         for meaning in entry.get("meanings", []):
             syns.extend(meaning.get("synonyms", []))
             ants.extend(meaning.get("antonyms", []))
+            for definition in meaning.get("definitions", []):
+                syns.extend(definition.get("synonyms", []))
+                ants.extend(definition.get("antonyms", []))
     if not syns and not ants and word.casefold() in _FALLBACK_DICT:
         _, syns, ants = _FALLBACK_DICT[word.casefold()]
+        source = "offline fallback"
+    syns = list(dict.fromkeys(s for s in syns if s and s.casefold() != word.casefold()))
+    ants = list(dict.fromkeys(a for a in ants if a and a.casefold() != word.casefold()))
     if not syns and not ants:
-        return PluginResult(False, f"No synonyms or antonyms found for '{word}'.", "None found.")
+        return PluginResult(False, f"No synonyms or antonyms found for '{word}'. I may be offline or the word is not in my dictionary.", "None found.")
     syn_text = ", ".join(syns[:5]) if syns else "none"
     ant_text = ", ".join(ants[:5]) if ants else "none"
     speech = f"For {word}: synonyms are {syn_text}; antonyms are {ant_text}."
-    return PluginResult(True, speech, speech, {"synonyms": syns[:8], "antonyms": ants[:8]})
+    return PluginResult(True, speech, speech, {"synonyms": syns[:8], "antonyms": ants[:8], "source": source})
 
 
 @skill(

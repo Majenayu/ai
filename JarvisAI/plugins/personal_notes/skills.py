@@ -155,9 +155,11 @@ def clean_note(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
                 return PluginResult(False, "No note found to clean.", "No note found.")
             note_id = row["id"]
             raw_text = row["content"]
-    cleaned = re.sub(r"\b(?:um+|uh+|like|you know|basically|actually|so yeah)\b", "", raw_text, flags=re.IGNORECASE)
+    # Remove only standalone filler at phrase boundaries; never delete
+    # meaningful words like "like"/"actually" inside a sentence (0023).
+    cleaned = re.sub(r"(?:^|(?<=[.!?\n]))\s*(?:um+|uh+|you know|so yeah)[,\s]+", " ", raw_text, flags=re.IGNORECASE)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
-    parts = [s.strip(" ,;") for s in re.split(r"[.!?\n]+|\band also\b|\bthen\b", cleaned, flags=re.IGNORECASE) if s.strip(" ,;")]
+    parts = [s.strip(" ,;") for s in re.split(r"[.!?\n]+|\band also\b", cleaned, flags=re.IGNORECASE) if s.strip(" ,;")]
     seen = set()
     bullets = []
     for part in parts:
@@ -169,7 +171,11 @@ def clean_note(params: dict[str, Any], ctx: PluginContext) -> PluginResult:
     if note_id:
         with _db_connect(ctx) as conn:
             conn.execute("UPDATE notes SET content=? WHERE id=?", (summary, note_id))
-    return PluginResult(True, f"Cleaned note into {len(bullets)} point(s).", summary, {"bullets": bullets, "summary": summary})
+    if 0 < len(bullets) <= 3:
+        speech = "Cleaned note: " + "; ".join(bullets) + "."
+    else:
+        speech = f"Cleaned note into {len(bullets)} point(s)."
+    return PluginResult(True, speech, summary, {"bullets": bullets, "summary": summary})
 
 
 @skill(

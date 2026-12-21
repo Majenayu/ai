@@ -1,5 +1,11 @@
-import speech_recognition as sr
-import pyttsx3
+try:  # Phase 0.5: logic/tests must import without audio libraries.
+    import speech_recognition as sr
+except Exception:  # pragma: no cover - depends on PC audio stack
+    sr = None
+try:
+    import pyttsx3
+except Exception:  # pragma: no cover
+    pyttsx3 = None
 import requests
 import json
 import re
@@ -176,7 +182,7 @@ _NOT_SET = object()
 # Load persisted mode
 if os.path.exists(mode_file):
     try:
-        with open(mode_file, 'r') as f:
+        with open(mode_file, 'r', encoding='utf-8') as f:
             current_mode = json.load(f).get("mode", "speak")
     except Exception:
         current_mode = "speak"
@@ -186,7 +192,7 @@ def load_chat_history():
     """Load chat history from file"""
     try:
         if os.path.exists(chat_history_file):
-            with open(chat_history_file, 'r') as f:
+            with open(chat_history_file, 'r', encoding='utf-8') as f:
                 content = f.read().strip()
                 history = json.loads(content) if content else []
                 if isinstance(history, list):
@@ -203,8 +209,8 @@ def save_chat_history(history):
     try:
         with status_file_lock:
             temp_file = chat_history_file + '.tmp'
-            with open(temp_file, 'w') as f:
-                json.dump(history, f)
+            with open(temp_file, 'w', encoding='utf-8') as f:
+                json.dump(history, f, ensure_ascii=False)
             os.replace(temp_file, chat_history_file)
     except Exception as e:
         print(f"Error saving chat history: {e}")
@@ -212,8 +218,9 @@ def save_chat_history(history):
 def save_mode(mode):
     """Save current mode to file"""
     try:
-        with open(mode_file, 'w') as f:
-            json.dump({"mode": mode}, f)
+        with open(mode_file + '.tmp', 'w', encoding='utf-8') as f:
+            json.dump({"mode": mode}, f, ensure_ascii=False)
+        os.replace(mode_file + '.tmp', mode_file)
     except Exception as e:
         print(f"Error saving mode: {e}")
 
@@ -280,8 +287,8 @@ def notify_gui(
             last_status_timestamp = status_data['timestamp']
             if status_file:
                 temp_file = status_file + '.tmp'
-                with open(temp_file, 'w') as f:
-                    json.dump(status_data, f)
+                with open(temp_file, 'w', encoding='utf-8') as f:
+                    json.dump(status_data, f, ensure_ascii=False)
                 # On Windows the swap fails with "Access is denied" while the GUI or
                 # HUD has the file open for reading; retry briefly, and never let a
                 # status-file hiccup stop the event below from being recorded.
@@ -299,8 +306,17 @@ def notify_gui(
                 event_id += 1
                 status_data["event_id"] = event_id
                 os.makedirs(os.path.dirname(os.path.abspath(event_file)), exist_ok=True)
+                try:
+                    _max_event_bytes = int(os.environ.get("SUNDAY_EVENT_MAX_BYTES", "5000000"))
+                except ValueError:
+                    _max_event_bytes = 5000000
+                if _max_event_bytes > 0 and os.path.exists(event_file) and os.path.getsize(event_file) >= _max_event_bytes:
+                    try:
+                        os.replace(event_file, event_file + ".1")
+                    except OSError:
+                        pass
                 with open(event_file, "a", encoding="utf-8") as event_stream:
-                    event_stream.write(json.dumps(status_data) + "\n")
+                    event_stream.write(json.dumps(status_data, ensure_ascii=False) + "\n")
 
             if user_command and user_command != last_logged_message:
                 print(f"[{datetime.now().strftime('%H:%M:%S')}] User: {user_command}")
