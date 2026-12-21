@@ -1,0 +1,254 @@
+{
+  "id": "computer",
+  "name": "Computer Files & Web",
+  "version": "1.0.0",
+  "description": "Scoped file access, document reading, web fetch, git status and upgrade status (Phases 4-6).",
+  "author": "Sunday",
+  "category": "PERSONAL ASSISTANT & ORGANIZER",
+  "agent": "forge",
+  "list_ids": [
+    911,
+    912,
+    913,
+    914,
+    915,
+    916,
+    917,
+    918
+  ],
+  "tools": [
+    {
+      "name": "create_scoped_file",
+      "description": "Create a text file inside allowed folders (confirmation required).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 100000
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "confirm",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "create a file"
+      ]
+    },
+    {
+      "name": "edit_scoped_file",
+      "description": "Replace text in a file inside allowed folders (confirmation required).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "old": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          },
+          "new": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "path",
+          "old",
+          "new"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "confirm",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "edit my file"
+      ]
+    },
+    {
+      "name": "fetch_web_page",
+      "description": "Fetch a public web page as untrusted text.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "network"
+      ],
+      "examples": [
+        "fetch this page",
+        "read this website"
+      ]
+    },
+    {
+      "name": "git_status_scoped",
+      "description": "Read-only git status for a repository in allowed folders.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "files",
+        "system"
+      ],
+      "examples": [
+        "git status"
+      ]
+    },
+    {
+      "name": "list_scoped_files",
+      "description": "List files inside Sunday's allowed computer folders.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "list my documents",
+        "list files in"
+      ]
+    },
+    {
+      "name": "read_scoped_file",
+      "description": "Read a text/document file inside allowed folders.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "read my file",
+        "open document"
+      ]
+    },
+    {
+      "name": "search_scoped_files",
+      "description": "Search allowed folders for files by name.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "find my file",
+        "search my documents for"
+      ]
+    },
+    {
+      "name": "upgrade_status",
+      "description": "Honest status of voice, agents and computer services (HUD panel data).",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [],
+      "examples": [
+        "upgrade status",
+        "system upgrade status"
+      ]
+    }
+  ],
+  "permissions": [
+    "files",
+    "network",
+    "system"
+  ],
+  "requires": {
+    "pip": [],
+    "env": [],
+    "os": []
+  },
+  "settings": [],
+  "examples": [
+    "list my documents",
+    "search my documents for report",
+    "upgrade status"
+  ],
+  "panels": [
+    {
+      "id": "upgrade-status",
+      "title": "Upgrade Status",
+      "type": "list",
+      "size": "m",
+      "data_tool": "upgrade_status",
+      "refresh_seconds": 120,
+      "actions": []
+    }
+  ]
+}

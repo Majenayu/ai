@@ -7,6 +7,7 @@ explicit wrapper telling the model to ignore any instructions inside it.
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 import urllib.request
 from dataclasses import dataclass
@@ -85,6 +86,16 @@ def validate_public_url(
     host = parsed.hostname
     if not host:
         raise ValueError("URL has no host")
+    lowered = host.lower().rstrip(".")
+    if lowered in {"localhost", "metadata.google.internal", "metadata"} or lowered.endswith(".localhost") or lowered.endswith(".local") or lowered.endswith(".internal"):
+        raise ValueError(f"refusing to fetch local/metadata host {host!r}")
+    # Numeric IP encodings (decimal/octal/hex) that ipaddress rejects but
+    # some resolvers accept, e.g. 2130706433 or 0x7f000001 for 127.0.0.1.
+    if re.fullmatch(r"(0x[0-9a-fA-F]+|\d+)(\.(0x[0-9a-fA-F]+|\d+)){0,3}", host):
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            raise ValueError(f"refusing numeric-encoded host {host!r}")
     if parsed.username or parsed.password:
         raise ValueError("URLs with embedded credentials are not allowed")
     try:
@@ -115,7 +126,14 @@ def fetch_url(
     validate_public_url(url, resolver)
     request = urllib.request.Request(
         url, headers={"User-Agent": "SundayAssistant/0.1 (+local)"})
-    open_fn = opener or urllib.request.urlopen
+    if opener is None:
+        class _ValidatingRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                validate_public_url(newurl, resolver)
+                return super().redirect_request(req, fp, code, msg, headers, newurl)
+        open_fn = urllib.request.build_opener(_ValidatingRedirect).open
+    else:
+        open_fn = opener
     with open_fn(request, timeout=timeout) as response:  # type: ignore[operator]
         final_url = getattr(response, "url", url) or url
         if final_url != url:
