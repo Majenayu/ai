@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 import json
 import sqlite3
+from contextlib import contextmanager
 import time
 from typing import Any
 import uuid
@@ -11,7 +12,8 @@ from sunday.core.windows_notify import show_windows_toast
 from sunday.plugins import PluginContext, PluginResult, skill
 
 
-def _db_connect(ctx: PluginContext) -> sqlite3.Connection:
+@contextmanager
+def _db_connect(ctx: PluginContext):
     db_path = ctx.profile_storage_path("reminders.db")
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path)
@@ -44,7 +46,11 @@ def _db_connect(ctx: PluginContext) -> sqlite3.Connection:
         """
     )
     conn.commit()
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def _reminder_row_active(ctx: PluginContext, reminder_id: Any) -> bool:

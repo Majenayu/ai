@@ -13,7 +13,7 @@ python-dotenv
 requests
 SpeechRecognition
 sounddevice
-pillow
+pillow>=13.0.0  # security fix; requires Python 3.11+ (use .venv312)
 pywebview
 psutil
 cryptography  # local AES/Fernet encryption for Document Vault (0092)

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+from contextlib import contextmanager
 import tempfile
 import time
 from typing import Any
@@ -20,7 +21,8 @@ CREDENTIALS_PATH = _BASE_DIR / "credentials.json"
 TOKEN_PATH = _BASE_DIR / "token.calendar.json"
 
 
-def _db_connect(ctx: PluginContext, shared: bool = False) -> sqlite3.Connection:
+@contextmanager
+def _db_connect(ctx: PluginContext, shared: bool = False):
     path = ctx.storage_path("family_calendar.db") if shared else ctx.profile_storage_path("calendar_cache.db")
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
@@ -42,7 +44,11 @@ def _db_connect(ctx: PluginContext, shared: bool = False) -> sqlite3.Connection:
         """
     )
     conn.commit()
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def _google_calendar_service():

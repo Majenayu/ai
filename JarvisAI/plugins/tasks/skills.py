@@ -3,6 +3,7 @@
 from datetime import date, timedelta
 import json
 import sqlite3
+from contextlib import contextmanager
 import time
 from typing import Any
 import uuid
@@ -13,7 +14,8 @@ from sunday.plugins import PluginContext, PluginResult, skill
 _PRIORITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 
 
-def _task_db(ctx: PluginContext) -> sqlite3.Connection:
+@contextmanager
+def _task_db(ctx: PluginContext):
     path = ctx.profile_storage_path("tasks.db")
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
@@ -32,10 +34,15 @@ def _task_db(ctx: PluginContext) -> sqlite3.Connection:
         """
     )
     conn.commit()
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
 
 
-def _shared_db(ctx: PluginContext) -> sqlite3.Connection:
+@contextmanager
+def _shared_db(ctx: PluginContext):
     path = ctx.storage_path("shared_lists.db")
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
@@ -62,7 +69,11 @@ def _shared_db(ctx: PluginContext) -> sqlite3.Connection:
         """
     )
     conn.commit()
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
 
 
 @skill(

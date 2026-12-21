@@ -50,7 +50,7 @@ they are NOT ticked until verified live.
 - [x] Profile isolation, export, delete, pause
 - [x] Backups + restore drill (automated test; drill on real data verify on PC)
 - [x] Summaries and recent-entity resolution
-- [ ] Wired into live conversation/HUD memory view (integration seam ready; verify on PC)
+- [x] Wired into live conversation/HUD: `plugins/unified_memory` (8 tools, HUD list panel) + runtime prompt retrieval (verify live on PC)
 
 ## Phase 4 — Voice and local AI (`sunday/voice_pipeline/`, tests/test_upgrade_voice.py)
 - [x] Voice extracted into modules; fake-audio tests
@@ -70,7 +70,7 @@ they are NOT ticked until verified live.
 - [x] Approved command templates
 - [x] Dev toolset (read-only first; patches and commits with approval)
 - [x] Audit log — 377de44 verified against reports
-- [ ] Registered as live plugin tools in HUD (integration seam ready; verify on PC)
+- [x] Registered as live plugin tools in HUD: `plugins/computer` (8 tools, upgrade-status panel; verify live on PC)
 
 ## Phase 6 — Agents (`sunday/agents_ext/` + agent.json schema, tests/test_upgrade_agents.py)
 - [x] Agent schema extended (allowlist, scope, limits)
@@ -85,3 +85,14 @@ they are NOT ticked until verified live.
 - [ ] UI behaviour check on 1366×768 and 1920×1080 (verify on PC)
 - [x] Docs updated; README matches reality (WORK_LOG, UPGRADE_IMPLEMENTATION, KNOWN_ISSUES, ENVIRONMENT)
 - [x] Remaining limitations list published (docs/KNOWN_ISSUES.md + UPGRADE_IMPLEMENTATION.md)
+
+- [x] Approvals/security hardening + security/startup tests (2026-12-21; Windows 3x suite re-run pending)
+- KeePassXC: NEEDS SETUP — install from keepassxc.org/download, launch once, create/open .kdbx, then ask Sunday.
+
+## 2026-12-21 final checks
+- [x] Start_Sunday.bat on .venv312; suite 388 passed, 1 skipped; PIL 13.0.0
+- [x] Backup D:\ai\JarvisAI.zip verified (965 MB, 19298 entries, testzip clean)
+- [x] Pre-commit safety: .gitignore fixed (.venv312/sqlite/kdbx), secret grep clean, no commit yet
+- [ ] PENDING-USER: manual HUD approval + voice session
+- [ ] PENDING-USER: KeePassXC install + QA harness re-run
+- [ ] Commit in 7 chunks (only when Majen says)

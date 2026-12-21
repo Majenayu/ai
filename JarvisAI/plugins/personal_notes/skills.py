@@ -4,6 +4,7 @@ from datetime import date
 import json
 import re
 import sqlite3
+from contextlib import contextmanager
 import time
 from typing import Any
 import uuid
@@ -19,7 +20,8 @@ _PROMPTS = (
 )
 
 
-def _db_connect(ctx: PluginContext) -> sqlite3.Connection:
+@contextmanager
+def _db_connect(ctx: PluginContext):
     path = ctx.profile_storage_path("notes_journal.db")
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
@@ -47,7 +49,11 @@ def _db_connect(ctx: PluginContext) -> sqlite3.Connection:
         """
     )
     conn.commit()
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
 
 
 @skill(
