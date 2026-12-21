@@ -164,7 +164,7 @@ class Executor:
         self.store.set_step_meta(task_id, seq, risk=risk.level, tainted=bool(tainted_from))
 
         approval_token = None
-        if risk.needs_approval and getattr(self.registry, "enforce_confirmations", True):
+        if risk.needs_approval or tool.requires_confirmation or tool.risk in {"confirm", "dangerous"}:
             provenance = (f"Values come from untrusted results of step(s) {', '.join(tainted_from)}."
                           if tainted_from else "")
             outcome, detail = self._await_approval(task_id, step, tool, arguments, limits, cancel,
@@ -172,9 +172,6 @@ class Executor:
             if outcome != "approved":
                 return outcome, detail
             approval_token = detail
-        elif tool.requires_confirmation or tool.risk in {"confirm", "dangerous"}:
-            # enforce_confirmations is off (tests only); nothing to approve.
-            pass
 
         retries_left = limits.max_retries_per_step
         while True:

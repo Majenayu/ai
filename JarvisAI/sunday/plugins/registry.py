@@ -1,5 +1,6 @@
 """Validated tool schemas and the core-enforced plugin execution registry."""
 
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import math
@@ -52,6 +53,14 @@ class ToolSpec:
     idempotent: bool = False
 
 
+# Set only while an already-authorized tool handler runs, so a legacy
+# plugin's inner registry can execute the exact same tool+arguments the
+# outer registry approved -- and nothing else. Direct handle() calls
+# without outer approval still hit the inner gate.
+_authorized_call: ContextVar[tuple[str, dict] | None] = ContextVar(
+    "sunday_authorized_call", default=None)
+
+
 def needs_approval_for(tool: ToolSpec) -> bool:
     return bool(tool.requires_confirmation or tool.risk in {"confirm", "dangerous"})
 
@@ -82,7 +91,9 @@ class PluginRegistry:
         audit_log: Any = None,
     ):
         self._tools: dict[str, ToolSpec] = {}
-        self.enforce_confirmations = enforce_confirmations
+        # Approvals are never optional: the flag is kept for API compatibility
+        # but a confirm/dangerous tool always goes through ApprovalManager.
+        self.enforce_confirmations = True
         self.kill_switch = kill_switch
         self.activity: list[dict[str, Any]] = []
         self.activity_callback = activity_callback
@@ -188,9 +199,9 @@ class PluginRegistry:
         Gates, in order: kill switch, tool exists and is enabled, argument
         schema, plugin-granted permissions, agent scope, approval. A
         confirm/dangerous tool runs only with an approval token that matches
-        this exact tool and these exact arguments, or (legacy voice flow)
-        with spoken_confirmation=True, which the compatibility shim turns
-        into an approval that is created, approved and consumed at once.
+        this exact tool and these exact arguments, or with
+        spoken_confirmation=True settling an already-staged approval for
+        that exact call (never for dangerous tools; HUD required there).
         """
         started = time.monotonic()
         tool = self.get(name)
@@ -211,6 +222,7 @@ class PluginRegistry:
             self._audit(audit, outcome="refused", error_code=error.code, started=started)
             raise
 
+        token = _authorized_call.set((tool.name, dict(validated)))
         try:
             result = _normalize_result(tool.run(**validated))
         except Exception as error:
@@ -225,6 +237,8 @@ class PluginRegistry:
             code = getattr(error, "code", "tool_error")
             self._audit(audit, outcome="error", error_code=code, started=started)
             raise
+        finally:
+            _authorized_call.reset(token)
 
         verified = None
         if tool.verify_hook is not None:
@@ -297,8 +311,12 @@ class PluginRegistry:
         spoken_confirmation: bool,
         approval_token: str | None,
     ) -> str | None:
-        if not (self.enforce_confirmations and needs_approval_for(tool)):
+        if not needs_approval_for(tool):
             return None
+        authorized = _authorized_call.get()
+        if authorized is not None and authorized[0] == tool.name \
+                and authorized[1] == validated:
+            return None  # outer registry already consumed the approval
         if approval_token:
             ok, message = self.approval_manager.consume(approval_token, tool.name, validated)
             if not ok:
@@ -308,16 +326,37 @@ class PluginRegistry:
                 )
             return approval_token
         if spoken_confirmation:
-            # Compatibility shim for the existing spoken-yes flow: the yes has
-            # already been heard, so record it as a one-shot approval.
-            record = self.approval_manager.create(
-                tool.name, validated, tool.risk, "voice", expiry_seconds=5
+            # A spoken yes only settles an approval that was already staged
+            # for this exact tool+arguments. A bare yes with nothing pending
+            # is rejected; it never creates its own approval.
+            if tool.risk == "dangerous":
+                raise ToolError(
+                    "Dangerous actions require HUD approval, not voice.",
+                    code="approval_invalid",
+                )
+            for record in self.approval_manager.list_pending():
+                if (
+                    record.state == "pending"
+                    and record.tool_name == tool.name
+                    and record.arguments == validated
+                    and record.channel in {"voice", "both"}
+                ):
+                    ok, message = self.approval_manager.approve(
+                        record.approval_id, "voice")
+                    if not ok:
+                        raise ToolError(
+                            f"Approval failed ({message}).", code="approval_invalid")
+                    ok, message = self.approval_manager.consume(
+                        record.approval_id, tool.name, validated)
+                    if not ok:
+                        raise ToolError(
+                            f"Approval failed ({message}).", code="approval_invalid")
+                    return record.approval_id
+            raise ToolError(
+                "No pending approval matches this action; spoken confirmation "
+                "alone cannot authorize it.",
+                code="approval_invalid",
             )
-            self.approval_manager.approve(record.approval_id, "voice")
-            ok, message = self.approval_manager.consume(record.approval_id, tool.name, validated)
-            if not ok:
-                raise ToolError(f"Approval failed ({message}).", code="approval_invalid")
-            return record.approval_id
         raise ToolError("This action requires a spoken confirmation.", code="approval_required")
 
     def _audit(self, base: dict[str, Any], *, outcome: str, error_code: str | None,
@@ -464,7 +503,7 @@ def parse_intent(response_text: str, registry: PluginRegistry) -> tuple[str | No
 
 
 def build_registry(*registrars: Callable[[PluginRegistry], None]) -> PluginRegistry:
-    registry = PluginRegistry(enforce_confirmations=False)
+    registry = PluginRegistry()
     for register in registrars:
         register(registry)
     return registry

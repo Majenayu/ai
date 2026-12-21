@@ -192,6 +192,8 @@ class ApprovalManager:
                 return False, f'already {record.state}'
             if record.channel != 'both' and record.channel != channel:
                 return False, 'channel mismatch'
+            if record.risk_level == 'dangerous' and channel == 'voice':
+                return False, 'dangerous actions require HUD approval, not voice'
             record.approve(channel)
             return True, f'approved {record.tool_name}'
 
@@ -242,6 +244,8 @@ class ApprovalManager:
                 return False, 'invalid token'
             if record.state != 'approved':
                 return False, f'not approved; state is {record.state!r}'
+            if record.risk_level == 'dangerous' and record.approved_by == 'voice':
+                return False, 'dangerous actions require HUD approval, not voice'
             if self._is_expired(record):
                 # Lazy expiry flip
                 record.expire()
