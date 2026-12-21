@@ -1,0 +1,1207 @@
+{
+  "id": "cybersecurity",
+  "name": "Cybersecurity (Aegis)",
+  "version": "1.0.0",
+  "description": "Defensive cybersecurity abilities 0501-0600: posture checks, password/breach/phishing tools, website and code security scans, incident guides. Risky actions approval-gated; dangerous need HUD.",
+  "author": "Sunday",
+  "category": "CYBERSECURITY & ETHICAL HACKER (YOUR OWN SYSTEMS ONLY)",
+  "agent": "aegis",
+  "list_ids": [
+    501,
+    502,
+    503,
+    504,
+    505,
+    506,
+    507,
+    508,
+    509,
+    510,
+    511,
+    512,
+    513,
+    514,
+    515,
+    516,
+    517,
+    518,
+    519,
+    520,
+    521,
+    522,
+    523,
+    524,
+    525,
+    526,
+    527,
+    528,
+    529,
+    530,
+    531,
+    532,
+    533,
+    534,
+    535,
+    536,
+    537,
+    538,
+    539,
+    540,
+    541,
+    542,
+    543,
+    544,
+    545,
+    546,
+    547,
+    548,
+    549,
+    550,
+    551,
+    552,
+    553,
+    554,
+    555,
+    556,
+    557,
+    558,
+    559,
+    560,
+    561,
+    562,
+    563,
+    564,
+    565,
+    566,
+    567,
+    568,
+    569,
+    570,
+    571,
+    572,
+    573,
+    574,
+    575,
+    576,
+    577,
+    578,
+    579,
+    580,
+    581,
+    582,
+    583,
+    584,
+    585,
+    586,
+    587,
+    588,
+    589,
+    590,
+    591,
+    592,
+    593,
+    594,
+    595,
+    596,
+    597,
+    598,
+    599,
+    600
+  ],
+  "tools": [
+    {
+      "name": "access_control",
+      "description": "Honest status of Sunday's access controls: voice lock and PIN (not implemented \u2014 setup guidance), confirmation guard, permission model, and a kill-switch flag. Covers 0583, 0584, 0585, 0587, 0588.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "voice_lock_status",
+              "pin_status",
+              "confirmation_status",
+              "permissions",
+              "kill_switch"
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "confirm",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "is voice lock on",
+        "set up a pin for risky actions",
+        "how do confirmations work"
+      ]
+    },
+    {
+      "name": "account_security_guide",
+      "description": "Step-by-step account security guides: 2FA, recovery codes, forgotten accounts, privacy settings, login alerts, password rotation. Covers 0517, 0518, 0519, 0520, 0539, 0578.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "enum": [
+              "forgotten_accounts",
+              "login_alerts",
+              "password_rotation",
+              "privacy_settings",
+              "recovery_codes",
+              "two_factor"
+            ],
+            "default": "two_factor"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "help me turn on two factor",
+        "where do I keep recovery codes",
+        "find my forgotten accounts"
+      ]
+    },
+    {
+      "name": "app_permissions_audit",
+      "description": "List Windows apps allowed camera/microphone/location via the CapabilityAccessManager registry, or give settings guidance. Covers 0521, 0522, 0523.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "camera",
+              "mic",
+              "location",
+              "all"
+            ],
+            "default": "all"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "which apps use my camera",
+        "microphone permissions",
+        "apps with location access"
+      ]
+    },
+    {
+      "name": "attachment_safety",
+      "description": "Inspect an attachment/script WITHOUT executing it: type, macro and script red flags, plain-English explanation and sandbox guidance. Covers 0529, 0589, 0590.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "is this attachment safe",
+        "explain this script before running",
+        "sandbox this file"
+      ]
+    },
+    {
+      "name": "breach_check",
+      "description": "Check breach exposure: password via Have I Been Pwned k-anonymity (only a 5-char hash prefix leaves this PC), email via HIBP API key, or a digital-footprint guide. Covers 0515, 0557, 0558.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "password",
+              "email",
+              "footprint"
+            ],
+            "default": "password"
+          },
+          "password": {
+            "type": "string",
+            "description": "Checked via k-anonymity; never sent or stored."
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "has my password been breached",
+        "check my email in data breaches",
+        "what does the web know about me"
+      ]
+    },
+    {
+      "name": "browser_extensions_audit",
+      "description": "List installed Chrome/Edge/Firefox extension IDs found in browser profile folders (names/IDs only - no browsing data or credentials are read) with review guidance (ID 512).",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "files",
+        "browser"
+      ],
+      "examples": [
+        "audit browser extensions",
+        "check extensions",
+        "risky extensions"
+      ]
+    },
+    {
+      "name": "code_security_scan",
+      "description": "Scan the user's own code folder for leaked secrets (values always redacted), risky code patterns, and unpinned/outdated dependencies. Covers 0544 code scanner, 0545 secret leak finder, 0546 dependency advisor.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Scoped folder or file of the user's own code to scan."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "scan my code for security issues",
+        "find leaked api keys in my project",
+        "check my dependencies for updates"
+      ]
+    },
+    {
+      "name": "data_removal_guide",
+      "description": "Draft a data-deletion request (template letter) and steps to get personal data removed from a site/broker. Covers 0559.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string",
+            "description": "Site/company holding the data."
+          },
+          "your_name": {
+            "type": "string"
+          },
+          "your_email": {
+            "type": "string",
+            "description": "Email linked to the account; used only in the draft."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "remove my data from this site",
+        "draft a data deletion request",
+        "opt out of data brokers"
+      ]
+    },
+    {
+      "name": "defender_scan",
+      "description": "Run a Microsoft Defender quick/full scan, show protection status, or list quarantined/detected threats for review (IDs 507, 509). Listing only - never deletes anything.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "quick",
+              "full",
+              "status",
+              "quarantine_list"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "risk": "confirm",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "run antivirus scan",
+        "defender quick scan",
+        "full virus scan"
+      ]
+    },
+    {
+      "name": "disk_backup_check",
+      "description": "Check disk encryption (BitLocker), verify a backup file you point to (zip integrity test when possible), and report ransomware folder-protection status with guidance (IDs 532, 533, 534).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "backup_path": {
+            "type": "string",
+            "description": "Optional path to a backup file inside your allowed folders."
+          }
+        },
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system",
+        "files"
+      ],
+      "examples": [
+        "is bitlocker on",
+        "check my backup",
+        "verify backup"
+      ]
+    },
+    {
+      "name": "download_safety_check",
+      "description": "Check a downloaded file: SHA-256 (optional expected hash), extension vs magic mismatch, Office macro markers, removable-drive note. Covers 0527, 0551, 0553, 0591.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "expected_sha256": {
+            "type": "string",
+            "description": "Official SHA-256 from the publisher, if known."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "scan this download",
+        "verify this file hash",
+        "does this document have macros"
+      ]
+    },
+    {
+      "name": "email_header_analyze",
+      "description": "Analyse pasted email headers: From/Reply-To/Return-Path alignment, SPF/DKIM/DMARC results, Received chain. Covers 0528.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "headers": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "headers"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "analyse these email headers",
+        "where did this email really come from"
+      ]
+    },
+    {
+      "name": "family_safety_guide",
+      "description": "Family safety guides: parental controls, screen time, safe search, with settings links. Covers 0554, 0555, 0556.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "enum": [
+              "parental",
+              "safe_search",
+              "screen_time"
+            ],
+            "default": "parental"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "set up parental controls",
+        "limit screen time for kids",
+        "turn on safe search"
+      ]
+    },
+    {
+      "name": "file_encryption_helper",
+      "description": "Encrypt/decrypt a file or secure note, encrypt a message, or get secure-sharing guidance (Fernet + PBKDF2, passphrase never echoed). Covers 0530, 0579, 0580, 0581.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "encrypt_file",
+              "decrypt_file",
+              "secure_note",
+              "share_guide",
+              "message_encrypt"
+            ],
+            "default": "share_guide"
+          },
+          "path": {
+            "type": "string"
+          },
+          "passphrase": {
+            "type": "string",
+            "description": "Never echoed or stored; losing it means losing the data."
+          },
+          "text": {
+            "type": "string",
+            "description": "Note/message text for secure_note or message_encrypt."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "confirm",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "encrypt this file",
+        "decrypt my file",
+        "keep a secure note"
+      ]
+    },
+    {
+      "name": "file_integrity_monitor",
+      "description": "Create a SHA-256 baseline for the user's own file/folder and later report added, removed, or changed files. Covers 0552.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "baseline",
+              "check"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "Scoped file or folder owned by the user."
+          }
+        },
+        "required": [
+          "mode",
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "files"
+      ],
+      "examples": [
+        "baseline my important files",
+        "check if my files changed",
+        "file integrity check"
+      ]
+    },
+    {
+      "name": "firewall_adjust",
+      "description": "Enable or disable a Windows Firewall profile (ID 506). Dangerous: only runs after the approval gate. Disabling the firewall leaves the PC exposed - prefer enable.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "enable",
+              "disable"
+            ]
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "allprofiles",
+              "domainprofile",
+              "privateprofile",
+              "publicprofile"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "dangerous",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "turn on firewall",
+        "enable firewall",
+        "disable firewall"
+      ]
+    },
+    {
+      "name": "firewall_status",
+      "description": "Show whether the firewall profiles are on (ID 506).",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "firewall status",
+        "is my firewall on",
+        "check firewall"
+      ]
+    },
+    {
+      "name": "incident_guide",
+      "description": "Calm step-by-step playbooks for identity theft, account recovery, suspected hacks, evidence preservation, cybercrime reporting (cybercrime.gov.in / 1930), bank fraud, SIM swap, and lost devices. Covers 0563-0570.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "enum": [
+              "identity_theft",
+              "account_recovery",
+              "suspected_hack",
+              "preserve_evidence",
+              "cybercrime_report",
+              "bank_fraud",
+              "sim_swap",
+              "lost_device"
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "description": "Optional brief detail about what happened."
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "my identity was stolen",
+        "my account was hacked",
+        "i think i've been hacked"
+      ]
+    },
+    {
+      "name": "login_events",
+      "description": "Summarise recent failed sign-ins / Windows security events from your own PC, or show the tail of Sunday's own audit log with secrets redacted (IDs 540, 541, 582, 586).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "failed_logins",
+              "security_log",
+              "audit_trail"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system",
+        "files"
+      ],
+      "examples": [
+        "failed login attempts",
+        "who tried to sign in",
+        "security log"
+      ]
+    },
+    {
+      "name": "network_devices",
+      "description": "List devices your PC has recently seen on your home network (from the ARP cache) and warn about devices not in your saved baseline (IDs 502, 503). Read-only; no active scanning.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "update_baseline": {
+            "type": "boolean",
+            "description": "Save the current device list as the trusted baseline."
+          }
+        },
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "network",
+        "system"
+      ],
+      "examples": [
+        "what devices are on my network",
+        "unknown device on my wifi",
+        "list network devices"
+      ]
+    },
+    {
+      "name": "open_ports_check",
+      "description": "List ports your own PC is listening on and explain risky ones (FTP, Telnet, SMB, RDP, VNC...) (ID 505). Local read-only check.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system",
+        "network"
+      ],
+      "examples": [
+        "check open ports",
+        "what ports are open",
+        "listening ports"
+      ]
+    },
+    {
+      "name": "password_generator",
+      "description": "Generate a strong random password or passphrase with the secrets module. Covers 0514.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "length": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 64,
+            "default": 20
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "password",
+              "passphrase"
+            ],
+            "default": "password"
+          },
+          "word_count": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 10,
+            "default": 6
+          },
+          "include_upper": {
+            "type": "boolean",
+            "default": true
+          },
+          "include_lower": {
+            "type": "boolean",
+            "default": true
+          },
+          "include_digits": {
+            "type": "boolean",
+            "default": true
+          },
+          "include_symbols": {
+            "type": "boolean",
+            "default": true
+          },
+          "separator": {
+            "type": "string",
+            "maxLength": 3,
+            "default": "-"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "generate a strong password",
+        "make me a passphrase",
+        "new random password"
+      ]
+    },
+    {
+      "name": "password_strength_check",
+      "description": "Rate a password's strength locally (entropy, common/pattern checks) and give reuse guidance. The password is never stored or echoed. Covers 0513 and 0516.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Password to rate; never stored or echoed."
+          },
+          "sites_used": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "How many sites use this same password, if known."
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "check my password strength",
+        "is this password strong",
+        "password reused everywhere"
+      ]
+    },
+    {
+      "name": "phishing_check",
+      "description": "Heuristic phishing/scam check of a message and/or URL (lookalike domains, IP hosts, @ trick, punycode, urgency/OTP phrases). Never fetches the URL. Covers 0524, 0525, 0526, 0597, 0598.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "is this link safe",
+        "check this scam message",
+        "fake website check"
+      ]
+    },
+    {
+      "name": "privacy_cleanup",
+      "description": "Privacy cleanup guidance and report: clear-cookies steps, tracker blocking, privacy report. Non-destructive: never deletes browser data silently. Covers 0560, 0561, 0562.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "clear_cookies_guide",
+              "tracker_blocking",
+              "privacy_report"
+            ],
+            "default": "privacy_report"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "risk": "confirm",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "clear tracking cookies",
+        "block web trackers",
+        "privacy report"
+      ]
+    },
+    {
+      "name": "router_wifi_guide",
+      "description": "Step-by-step defensive guides for your router, public Wi-Fi, smart home, cameras, guest network and changing your Wi-Fi password, plus your detected gateway/DNS (IDs 504, 537, 575, 576, 577, 600). Never asks for any password.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "enum": [
+              "router",
+              "public_wifi",
+              "smart_home",
+              "camera",
+              "guest_network",
+              "wifi_password"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "network"
+      ],
+      "examples": [
+        "secure my router",
+        "public wifi safety",
+        "smart home security"
+      ]
+    },
+    {
+      "name": "screen_privacy",
+      "description": "Lock the PC now, clear the clipboard, or get guides for lock timer, proximity lock, and screen-share privacy. Covers 0592-0595.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "lock_now",
+              "lock_timer_guide",
+              "proximity_guide",
+              "share_mode_guide",
+              "clear_clipboard"
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "confirm",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "lock my pc now",
+        "clear my clipboard",
+        "lock screen when i walk away"
+      ]
+    },
+    {
+      "name": "secure_delete",
+      "description": "Permanently overwrite (1-3 random passes) then delete one scoped file. Refuses folders, credential files and files over 500 MB. Covers 0531.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "passes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "default": 1
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "dangerous",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "securely delete this file",
+        "permanently erase this file"
+      ]
+    },
+    {
+      "name": "security_posture_check",
+      "description": "Defensive check of your own PC: firewall, antivirus, disk encryption and platform basics, with a 0-100 security score and a fix-it checklist (IDs 501, 571, 572).",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "check my security",
+        "security score",
+        "security checklist"
+      ]
+    },
+    {
+      "name": "security_tutor",
+      "description": "Defensive security lessons: CTF coaching, how attacks work, safe lab building, social-engineering awareness, and consent-based family drills. Covers 0548, 0549, 0550, 0596, 0599.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "enum": [
+              "ctf",
+              "how_attacks_work",
+              "lab_builder",
+              "social_engineering",
+              "family_drill"
+            ]
+          },
+          "focus": {
+            "type": "string",
+            "description": "Optional specific question or focus area."
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "teach me ctf",
+        "how do attacks work",
+        "help me build a security lab"
+      ]
+    },
+    {
+      "name": "startup_entries_check",
+      "description": "List programs set to start at sign-in (registry Run keys and Startup folders) and flag suspicious locations/commands (ID 511). Read-only.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system",
+        "files"
+      ],
+      "examples": [
+        "startup programs",
+        "what starts with windows",
+        "check startup entries"
+      ]
+    },
+    {
+      "name": "suspicious_processes",
+      "description": "List the heaviest running programs and flag ones running from temp/AppData/Downloads-style locations (ID 510). Read-only; never kills anything.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "suspicious processes",
+        "what is using my cpu",
+        "unknown program running"
+      ]
+    },
+    {
+      "name": "threat_intel",
+      "description": "Explain malware types/families, look up CVEs via the NVD API, or get honest guidance on tracking threat news (no invented headlines). Covers 0508, 0573, 0574.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "malware_explain",
+              "threat_news",
+              "cve_lookup"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "description": "Malware name/type, CVE ID, or product/keyword to look up."
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "network"
+      ],
+      "examples": [
+        "what does this malware do",
+        "look up this cve",
+        "explain this vulnerability"
+      ]
+    },
+    {
+      "name": "threat_model_helper",
+      "description": "Build a STRIDE-lite threat model for an asset the user owns: likely threats per category, tailored by detected surfaces, with mitigations. Covers 0549 (security tutor).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string",
+            "description": "What to protect, e.g. 'my college project web app with student logins'."
+          },
+          "context": {
+            "type": "string",
+            "description": "Optional extra context: users, data, where it runs."
+          }
+        },
+        "required": [
+          "asset"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "threat model my app",
+        "what could go wrong with my website",
+        "stride threat model"
+      ]
+    },
+    {
+      "name": "update_status",
+      "description": "Report recent installed updates / last update check where the OS allows, with guidance to enable automatic security patches (ID 538).",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "system"
+      ],
+      "examples": [
+        "check for updates",
+        "are updates installed",
+        "security patches"
+      ]
+    },
+    {
+      "name": "vpn_dns_status",
+      "description": "Show the DNS servers in use and whether a VPN-style network adapter appears active, with guidance on safe DNS/VPN use (IDs 535, 536). Read-only; changes nothing, needs no credentials.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "network",
+        "system"
+      ],
+      "examples": [
+        "vpn status",
+        "is my vpn on",
+        "what dns am i using"
+      ]
+    },
+    {
+      "name": "website_security_check",
+      "description": "Check the user's own website (or one they are authorised to test) for TLS certificate expiry and common security response headers, then grade it. Covers 0542 website checker, 0543 SSL expiry, 0547 security headers.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "HTTPS URL of the user's own site, e.g. https://example.com"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "risk": "safe",
+      "permissions": [
+        "network"
+      ],
+      "examples": [
+        "check my website security",
+        "is my ssl certificate expiring",
+        "check security headers on my site"
+      ]
+    }
+  ],
+  "permissions": [
+    "browser",
+    "files",
+    "network",
+    "system"
+  ],
+  "requires": {
+    "pip": [],
+    "env": [],
+    "os": []
+  },
+  "settings": [],
+  "examples": [
+    "run a security check",
+    "check this password",
+    "is this link a scam",
+    "security score"
+  ],
+  "panels": [
+    {
+      "id": "security-posture",
+      "title": "Security Posture",
+      "type": "list",
+      "size": "m",
+      "data_tool": "security_posture_check",
+      "refresh_seconds": 3600,
+      "actions": []
+    }
+  ]
+}

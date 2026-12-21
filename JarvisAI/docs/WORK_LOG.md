@@ -100,3 +100,14 @@ Majen re-ran on Windows after the CRLF fix: **346 passed**, 1 warning, 42 subtes
 - 2026-12-21 flake fix: engine service wait_idle tracked only executor thread; now tracks planning/answer/resume workers, speaks final report before unregistering, prunes dead threads, start() waits up to 2s for task id. Engine tests 43 passed x3, full suite 388 passed/1 skipped on .venv312. pip-audit task complete: 95 findings -> 0 in .venv312.
 
 - 2026-12-21 startup/backup/pre-commit: Start_Sunday.bat switched to .venv312 (only launch script; .venv fallback untouched), import check PIL 13.0.0, suite 388 passed/1 skipped. Backup D:\ai\JarvisAI.zip verified: 965 MB, 19298 entries, testzip None, top-level JarvisAI/. Pre-commit: git root D:\ai, 27 modified + 15 untracked after .gitignore fix (added .venv312/, *.sqlite*, *.kdbx, pre_upgrade_freeze.txt, git_status.txt, git_tracked.txt); secret-pattern grep clean; no suspicious tracked files. NO commit made. Pending-user: manual HUD approval/voice session, KeePassXC install + QA harness.
+
+## 2026-12-21 night — Cybersecurity category 0501-0600 (Aegis)
+Majen authorized while sleeping. New plugins/cybersecurity: 37 tools,
+list_ids exactly 501-600 (63 real checks/actions, 37 structured guides,
+needs-setup where key/dependency/hardware required). Defensive only;
+CyberSentinel offensive sunday.ts NOT ported. Confirm: defender_scan,
+file_encryption_helper, privacy_cleanup, access_control, screen_privacy.
+Dangerous (HUD): secure_delete, firewall_adjust. Tests:
+tests/test_cybersecurity.py (12 tests, sandbox stub green x3).
+Coverage: docs/CYBERSECURITY.md. NOT committed/pushed; Majen to run
+pytest on .venv312 and HUD hand-test. Voice lock/PIN = needs-setup only.
