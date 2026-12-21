@@ -5,6 +5,7 @@ from datetime import date
 import json
 import os
 import sqlite3
+from contextlib import contextmanager
 import shutil
 import subprocess
 import time
@@ -61,7 +62,8 @@ def _find_password_manager(manager: str) -> str | None:
     return None
 
 
-def _db_connect(ctx: PluginContext) -> sqlite3.Connection:
+@contextmanager
+def _db_connect(ctx: PluginContext):
     path = ctx.profile_storage_path("memory.db")
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
@@ -88,7 +90,11 @@ def _db_connect(ctx: PluginContext) -> sqlite3.Connection:
         "CREATE TABLE IF NOT EXISTS vault (doc_key TEXT PRIMARY KEY, doc_name TEXT NOT NULL, salt_b64 TEXT NOT NULL, ciphertext TEXT NOT NULL, updated_at REAL NOT NULL)"
     )
     conn.commit()
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def _derive_fernet(passphrase: str, salt: bytes) -> Fernet:
@@ -391,7 +397,7 @@ def open_password_manager(params: dict[str, Any], ctx: PluginContext) -> PluginR
         # 0043: this is NEEDS SETUP, not a defect.
         return PluginResult(
             False,
-            f"{display} is not installed, so I did not open it. Install it from the official site, then ask again.",
+            f"{display} is not configured: it is not installed, so I did not open it. Install it from keepassxc.org, create or open your database once, then ask again.",
             f"{display} is not installed (NEEDS SETUP).",
             {"manager": manager, "needs_setup": True},
         )

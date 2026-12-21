@@ -50,3 +50,11 @@ bat_*.txt
 test_output.txt
 testresults.txt
 summary.txt
+
+.venv312/
+*.sqlite
+*.sqlite3
+*.kdbx
+pre_upgrade_freeze.txt
+git_status.txt
+git_tracked.txt
