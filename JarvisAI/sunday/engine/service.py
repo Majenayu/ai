@@ -105,13 +105,17 @@ class TaskEngine:
                 self._run(task_id, agent_scope)
             finally:
                 ready.set()
+                with self._lock:
+                    self._threads.pop(f"worker-{id(threading.current_thread())}", None)
 
         thread = threading.Thread(target=worker, daemon=True, name="sunday-task-engine")
+        with self._lock:
+            self._threads[f"worker-{id(thread)}"] = thread
         thread.start()
         if wait:
             thread.join()
         else:
-            ready.wait(timeout=0.05)
+            ready.wait(timeout=2.0)  # planner may be slow under load; task id matters
         return created.get("id")
 
     def answer(self, text: str, *, agent_scope: set[str] | None = None, wait: bool = False) -> bool:
@@ -132,11 +136,15 @@ class TaskEngine:
                                           else "; ".join(outcome.errors[:2]))
                 self._publish(task_id)
                 self.speak(build_report(self.store, task_id)["text"])
+                with self._lock:
+                    self._threads.pop(f"worker-{id(threading.current_thread())}", None)
                 return
             self.store.replace_remaining_steps(task_id, outcome.plan.steps)
             self._run(task_id, agent_scope)
 
         thread = threading.Thread(target=worker, daemon=True, name="sunday-task-answer")
+        with self._lock:
+            self._threads[f"worker-{id(thread)}"] = thread
         thread.start()
         if wait:
             thread.join()
@@ -165,6 +173,8 @@ class TaskEngine:
         self.speak(f"Continuing: {candidates[0]['goal'][:120]}") if not self.quiet else None
         thread = threading.Thread(target=self._run, args=(task_id, None), daemon=True,
                                   name="sunday-task-resume")
+        with self._lock:
+            self._threads[task_id] = thread
         thread.start()
         if wait:
             thread.join()
@@ -202,6 +212,8 @@ class TaskEngine:
         end = time.monotonic() + timeout
         while time.monotonic() < end:
             with self._lock:
+                for key in [k for k, t in self._threads.items() if not t.is_alive()]:
+                    self._threads.pop(key, None)
                 threads = list(self._threads.values())
             if not threads:
                 return True
@@ -261,14 +273,16 @@ class TaskEngine:
                 except Exception:  # noqa: BLE001
                     pass
         finally:
-            with self._lock:
-                self._active.pop(task_id, None)
-                self._threads.pop(task_id, None)
-                if self._pending_approval and self._pending_approval[0] == task_id:
-                    self._pending_approval = None
             self._publish(task_id)
             report = build_report(self.store, task_id)
             self.speak(report["text"])
+            with self._lock:
+                self._active.pop(task_id, None)
+                current = threading.current_thread()
+                for key in [k for k, t in self._threads.items() if t is current]:
+                    self._threads.pop(key, None)
+                if self._pending_approval and self._pending_approval[0] == task_id:
+                    self._pending_approval = None
 
     def _replanner(self, agent_scope):
         if self.planner is None:
