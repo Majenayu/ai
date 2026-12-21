@@ -65,6 +65,7 @@ class BriefingsPluginTests(unittest.TestCase):
             ))
             with self.assertRaisesRegex(ToolError, "spoken confirmation"):
                 registry.run("send_invitation", {"event_title": "Party", "guests": ["Sam"]})
+            registry.request_approval("send_invitation", {"event_title": "Party", "guests": ["Sam"]})
             res = registry.execute("send_invitation", {"event_title": "Party", "guests": ["Sam"]}, spoken_confirmation=True)
             self.assertTrue(res.ok)
             rsvp = plugin.handle("track_invitation_rsvp", {"event_title": "Party", "guest": "Sam", "status": "accepted"})

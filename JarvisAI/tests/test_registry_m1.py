@@ -147,6 +147,9 @@ class ApprovalTokenTests(unittest.TestCase):
         self.assertEqual(record.summary, "send a message to bob")
 
     def test_spoken_confirmation_shim_still_works(self):
+        # A spoken yes settles a staged approval for the exact call; a bare
+        # yes with nothing pending is rejected (see test_registry_approvals).
+        self.registry.request_approval("fake_send", {"to": "bob"})
         result = self.registry.execute("fake_send", {"to": "bob"}, spoken_confirmation=True)
         self.assertTrue(result.ok)
         self.assertIsNotNone(result.approval_id)
@@ -331,17 +334,21 @@ class RuntimeApprovalFlowTests(unittest.TestCase):
         record = self.a.tool_registry.approval_manager.get(approval_id)
         self.assertEqual(record.state, "denied")
 
-    def test_voice_yes_then_real_registry_consumes_token(self):
-        approval_id = self._stage()
+    def test_voice_yes_rejected_for_dangerous_then_hud_consumes_token(self):
+        approval_id = self._stage()  # shutdown is dangerous
         with (
             patch.object(self.a, "speak"),
             patch.object(self.a, "notify_gui"),
-            patch.object(self.a.tool_registry, "execute") as execute,
+            patch.object(self.a.tool_registry, "run", return_value="bye") as run,
         ):
-            execute.return_value = PluginResult(True, "bye", "bye")
             self.a.handle_system_command("yes", "voice")
-        execute.assert_called_once()
-        self.assertEqual(execute.call_args.kwargs["approval_token"], approval_id)
+            run.assert_not_called()
+            self.assertIsNotNone(self.a.pending_confirmation)
+            self.a._process_gui_control(
+                {"type": "approval_decision", "approval_id": approval_id,
+                 "decision": "approve"})
+        run.assert_called_once()
+        self.assertEqual(run.call_args.kwargs["approval_token"], approval_id)
 
 
 if __name__ == "__main__":

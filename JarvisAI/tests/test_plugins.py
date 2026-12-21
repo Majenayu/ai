@@ -156,8 +156,15 @@ class PluginManifestTests(unittest.TestCase):
             ),
             ("change_system", {"value": 2}),
         )
+        # Dangerous tools reject voice-only approval; HUD token required.
+        with self.assertRaisesRegex(ToolError, "HUD"):
+            registry.run("change_system", {"value": 1}, spoken_confirmation=True)
+        record = registry.request_approval("change_system", {"value": 1})
+        ok, _ = registry.approval_manager.approve(record.approval_id, "hud")
+        self.assertTrue(ok)
         self.assertEqual(
-            registry.run("change_system", {"value": 1}, spoken_confirmation=True),
+            registry.run("change_system", {"value": 1},
+                         approval_token=record.approval_id),
             "changed",
         )
         self.assertTrue(registry.activity[-1]["confirmation_used"])

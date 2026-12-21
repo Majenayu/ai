@@ -81,6 +81,7 @@ class CalendarPluginTests(unittest.TestCase):
                 with self.assertRaisesRegex(ToolError, "spoken confirmation"):
                     registry.run("reschedule_meeting", {"event_id": "gcal_123", "new_start_iso": "2026-12-16T16:00:00"})
 
+                registry.request_approval("reschedule_meeting", {"event_id": "gcal_123", "new_start_iso": "2026-12-16T16:00:00"})
                 res = registry.execute("reschedule_meeting", {"event_id": "gcal_123", "new_start_iso": "2026-12-16T16:00:00"}, spoken_confirmation=True)
                 self.assertTrue(res.ok)
                 mock_service.events.return_value.patch.assert_called_once()

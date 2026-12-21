@@ -46,7 +46,7 @@ class ConfirmationTests(unittest.TestCase):
     def tearDown(self):
         assistant1.pending_confirmation = None
 
-    def test_sensitive_tool_needs_spoken_yes(self):
+    def test_sensitive_tool_needs_hud_approval(self):
         with (
             patch.object(assistant1, "classify_tool_intent", return_value=("shutdown", {})),
             patch.object(assistant1, "speak") as speak,
@@ -54,12 +54,17 @@ class ConfirmationTests(unittest.TestCase):
         ):
             self.assertTrue(assistant1.handle_system_command("shut down", "voice"))
             speak.assert_called_once_with(
-                "Please say yes to shut down this computer, or no to cancel."
+                "Please tap Approve in the HUD to shut down this computer, or say no to cancel."
             )
             run.assert_not_called()
             assistant1.handle_system_command("yes", "text")
             run.assert_not_called()
             assistant1.handle_system_command("yes", "voice")
+            run.assert_not_called()  # dangerous: voice yes is not enough
+            approval_id = assistant1.pending_confirmation[3]
+            assistant1._process_gui_control(
+                {"type": "approval_decision", "approval_id": approval_id,
+                 "decision": "approve"})
             run.assert_called_once_with("shutdown", {}, approval_token=ANY)
 
     def test_expired_confirmation_cannot_execute(self):

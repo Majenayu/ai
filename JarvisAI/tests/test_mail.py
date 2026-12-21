@@ -157,7 +157,7 @@ class MailConfirmationTests(unittest.TestCase):
         handler = plugin._legacy_registry.get(tool_name).run
         return sys.modules[handler.__globals__["__name__"]]
 
-    def test_send_email_executes_only_after_spoken_yes(self):
+    def test_send_email_executes_only_after_hud_approval(self):
         service = Mock()
         actions = self.plugin_actions("send_email_draft")
         with (
@@ -173,10 +173,16 @@ class MailConfirmationTests(unittest.TestCase):
             assistant1.handle_system_command("yes", "text")
             service.users.return_value.drafts.return_value.send.assert_not_called()
             assistant1.handle_system_command("yes", "voice")
+            # send_email_draft is dangerous: voice yes must not execute it.
+            service.users.return_value.drafts.return_value.send.assert_not_called()
+            approval_id = assistant1.pending_confirmation[3]
+            assistant1._process_gui_control(
+                {"type": "approval_decision", "approval_id": approval_id,
+                 "decision": "approve"})
 
         service.users.return_value.drafts.return_value.send.assert_called_once()
 
-    def test_trashing_email_executes_only_after_spoken_yes(self):
+    def test_trashing_email_executes_only_after_hud_approval(self):
         service = Mock()
         actions = self.plugin_actions("trash_email")
         actions._reported_email_ids = ["message-123"]
@@ -193,6 +199,11 @@ class MailConfirmationTests(unittest.TestCase):
             assistant1.handle_system_command("yes", "text")
             service.users.return_value.messages.return_value.trash.assert_not_called()
             assistant1.handle_system_command("yes", "voice")
+            service.users.return_value.messages.return_value.trash.assert_not_called()
+            approval_id = assistant1.pending_confirmation[3]
+            assistant1._process_gui_control(
+                {"type": "approval_decision", "approval_id": approval_id,
+                 "decision": "approve"})
 
         service.users.return_value.messages.return_value.trash.assert_called_once_with(
             userId="me", id="message-123"
